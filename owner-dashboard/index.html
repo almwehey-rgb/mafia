@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<meta name="referrer" content="no-referrer">
+<title>المباريات الجارية</title>
+<style>
+  :root { color-scheme: dark; font: 17px/1.55 system-ui; background: #121218; color: #f5f2eb; }
+  body { max-width: 38rem; margin: 4vh auto; padding: 1rem; }
+  h1 { font-size: 1.65rem; }
+  button, input { font: inherit; padding: .65rem .8rem; border: 1px solid #66616b; border-radius: .5rem; }
+  button { cursor: pointer; background: #302b35; color: inherit; }
+  form, nav { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+  label { flex-basis: 100%; }
+  ul { list-style: none; padding: 0; }
+  li { padding: .55rem 0; border-bottom: 1px solid #413a46; }
+  #status { min-height: 1.6em; }
+</style>
+<h1>المباريات الجارية</h1>
+<form id="login">
+  <label for="pin">رمز مالك اللعبة</label>
+  <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required maxlength="8" dir="ltr">
+  <button>دخول</button>
+</form>
+<section id="dashboard" hidden>
+  <nav><button id="refresh">تحديث</button><button id="back" hidden>كل المباريات</button><button id="exit">خروج</button></nav>
+  <h2 id="heading">الغرف</h2>
+  <ul id="entries"></ul>
+  <button id="more" hidden>مباريات أخرى</button>
+</section>
+<p id="status" role="status"></p>
+<script>
+const base = 'https://unsxzbrpqvppecjnirqx.supabase.co/functions/v1/';
+const phases = { reveal:'كشف البطاقات', night:'الليل', day:'النهار', nomination:'ترشيح', trial:'محاكمة', verdict:'الحكم', vote:'تصويت', paused:'متوقفة مؤقتًا' };
+const roles = { mafia_boss:'زعيم المافيا', mafia:'مافيا', detective:'المحقق', doctor:'الطبيب', lawyer:'المحامي', jailer:'السجّان', vigilante:'القنّاص', witch:'الساحرة', serial_killer:'القاتل المتسلسل', jester:'المهرج', cupid:'كيوبيد', escort:'المعطّل', citizen:'المواطن', revealer:'الكاشف' };
+const el = id => document.getElementById(id);
+let token = '', selected, offset = 0, revision = 0;
+async function post(endpoint, body) {
+  const response = await fetch(base + endpoint, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
+    cache:'no-store', signal:AbortSignal.timeout(15000)
+  });
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error || 'SERVER_ERROR');
+  return result;
+}
+function reset() {
+  revision++;
+  token = '';
+  selected = undefined;
+  el('entries').replaceChildren();
+  el('dashboard').hidden = true;
+  el('login').hidden = false;
+  el('pin').value = '';
+}
+function roomTitle(room) {
+  return 'غرفة ' + room.code + ' · ' + (phases[room.phase] || room.phase) + ' · الجولة ' + room.round;
+}
+function append(content) {
+  const item = document.createElement('li');
+  item.append(content);
+  el('entries').append(item);
+}
+async function load(appendPage = false) {
+  const request = ++revision;
+  const room = selected;
+  const start = appendPage ? offset : 0;
+  el('more').hidden = true;
+  el('back').hidden = !room;
+  el('heading').textContent = room ? 'غرفة ' + room.code : 'الغرف';
+  if (!appendPage) el('entries').replaceChildren();
+  el('status').textContent = 'جاري التحديث…';
+  try {
+    const result = await post('mafia-owner-roles', room
+      ? { token, action:'roles', code:room.code, matchId:room.match_id }
+      : { token, action:'rooms', offset:start });
+    if (request !== revision) return;
+    el('status').textContent = '';
+    if (room) {
+      el('heading').textContent = roomTitle(result.room);
+      for (const player of result.room.mafia_players) {
+        append(player.name + ' — ' + (roles[player.role] || player.role || 'لم يتحدد الدور') + (player.alive ? '' : ' (خارج اللعب)'));
+      }
+    } else {
+      for (const activeRoom of result.rooms) {
+        const button = document.createElement('button');
+        button.textContent = roomTitle(activeRoom);
+        button.onclick = () => { selected = activeRoom; load(); };
+        append(button);
+      }
+      offset = start + result.rooms.length;
+      el('more').hidden = result.rooms.length < 50 || offset > 9999;
+      if (!offset) el('status').textContent = 'ما فيه مباريات جارية حاليًا.';
+    }
+  } catch (error) {
+    if (request !== revision) return;
+    if (error.message === 'UNAUTHORIZED') reset();
+    el('status').textContent = ({
+      UNAUTHORIZED:'سجّل الدخول برمز المالك.',
+      ROOM_INACTIVE:'انتهت المباراة أو بدأت مباراة جديدة في الغرفة. ارجع إلى القائمة.'
+    })[error.message] || 'تعذر التحديث. جرّب مرة ثانية.';
+  }
+}
+el('login').onsubmit = async event => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const submit = form.querySelector('button');
+  submit.disabled = true;
+  const pin = el('pin').value.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  el('pin').value = '';
+  el('status').textContent = 'جاري تسجيل الدخول…';
+  try {
+    const result = await post('mafia-room', { action:'hostLogin', pin });
+    if (!result.hostAccess?.isOwner || !result.hostAccessToken) throw new Error('INVALID_PIN');
+    token = result.hostAccessToken;
+    form.hidden = true;
+    el('dashboard').hidden = false;
+    load();
+  } catch (error) {
+    el('status').textContent = ({
+      INVALID_PIN:'رمز المالك غير صحيح.',
+      LOGIN_RATE_LIMITED:'محاولات كثيرة. جرّب مرة ثانية بعد ١٥ دقيقة.'
+    })[error.message] || 'تعذر تسجيل الدخول.';
+  } finally { submit.disabled = false; }
+};
+el('back').onclick = () => { selected = undefined; load(); };
+el('refresh').onclick = () => load();
+el('more').onclick = () => load(true);
+el('exit').onclick = async () => {
+  const previous = token;
+  reset();
+  el('status').textContent = 'تم الخروج من الصفحة.';
+  try { await post('mafia-room', { action:'hostLogout', hostAccessToken:previous, rooms:[] }); }
+  catch { /* The browser already discarded the token. */ }
+};
+window.addEventListener('pagehide', reset);
+</script>
+<style>[hidden] { display: none !important; }</style>
+</html>
