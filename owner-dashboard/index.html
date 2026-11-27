@@ -15,6 +15,7 @@
   label { flex-basis: 100%; }
   ul { list-style: none; padding: 0; }
   li { padding: .55rem 0; border-bottom: 1px solid #413a46; }
+  .recruitment { display: inline-block; margin-inline-start: .55rem; padding: .12rem .55rem; border: 1px solid #f07b83; border-radius: .45rem; background: #4e1e29; color: #ffe1e4; font-size: .88rem; font-weight: 700; }
   #status { min-height: 1.6em; }
 </style>
 <h1>المباريات الجارية</h1>
@@ -34,6 +35,11 @@
 const base = 'https://unsxzbrpqvppecjnirqx.supabase.co/functions/v1/';
 const phases = { reveal:'كشف البطاقات', night:'الليل', day:'النهار', nomination:'ترشيح', trial:'محاكمة', verdict:'الحكم', vote:'تصويت', paused:'متوقفة مؤقتًا' };
 const roles = { mafia_boss:'زعيم المافيا', mafia:'مافيا', detective:'المحقق', doctor:'الطبيب', lawyer:'المحامي', jailer:'السجّان', vigilante:'القنّاص', witch:'الساحرة', serial_killer:'القاتل المتسلسل', jester:'المهرج', cupid:'كيوبيد', escort:'المعطّل', citizen:'المواطن', revealer:'الكاشف' };
+const recruitmentLabels = {
+  joined: 'تجنّد مع المافيا',
+  attempted: 'محاولة تجنيد',
+  unsuccessful: 'محاولة تجنيد ما نجحت'
+};
 const el = id => document.getElementById(id);
 let token = '', selected, offset = 0, revision = 0;
 async function post(endpoint, body) {
@@ -57,9 +63,9 @@ function reset() {
 function roomTitle(room) {
   return 'غرفة ' + room.code + ' · ' + (phases[room.phase] || room.phase) + ' · الجولة ' + room.round;
 }
-function append(content) {
+function append(...content) {
   const item = document.createElement('li');
-  item.append(content);
+  item.append(...content);
   el('entries').append(item);
 }
 async function load(appendPage = false) {
@@ -80,7 +86,16 @@ async function load(appendPage = false) {
     if (room) {
       el('heading').textContent = roomTitle(result.room);
       for (const player of result.room.mafia_players) {
-        append(player.name + ' — ' + (roles[player.role] || player.role || 'لم يتحدد الدور') + (player.alive ? '' : ' (خارج اللعب)'));
+        const nameAndRole = player.name + ' — ' + (roles[player.role] || player.role || 'لم يتحدد الدور') + (player.alive ? '' : ' (خارج اللعب)');
+        const label = recruitmentLabels[player.recruitment];
+        if (label) {
+          const badge = document.createElement('span');
+          badge.className = 'recruitment';
+          badge.textContent = label;
+          append(nameAndRole, badge);
+        } else {
+          append(nameAndRole);
+        }
       }
     } else {
       for (const activeRoom of result.rooms) {
