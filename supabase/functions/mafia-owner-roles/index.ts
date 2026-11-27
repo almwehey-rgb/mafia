@@ -38,8 +38,9 @@ Deno.serve(async (request) => {
     if (body.action === "rooms") {
       const offset = body.offset ?? 0;
       if (!Number.isInteger(offset) || offset < 0 || offset > 9999) return reply({ error: "BAD_REQUEST" }, 400);
-      const { data, error } = await db.from("mafia_rooms").select("code,phase,round,match_id")
-        .in("phase", active).not("match_id", "is", null)
+      const phases = body.status === "finished" ? ["finished"] : active;
+      const { data, error } = await db.from("mafia_rooms").select("code,phase,round,match_id,phase_started_at")
+        .in("phase", phases).not("match_id", "is", null)
         .order("phase_started_at", { ascending: false }).order("code").range(offset, offset + 49);
       if (error) throw error;
       return reply({ rooms: data });
@@ -47,13 +48,13 @@ Deno.serve(async (request) => {
     if (body.action === "roles" && typeof body.code === "string" && /^\d{4}$/.test(body.code)
       && typeof body.matchId === "string" && /^[\da-f-]{36}$/.test(body.matchId)) {
       const { data, error } = await db.from("mafia_rooms")
-        .select("code,phase,round,recruitment:enabled_roles->recruitment_state,mafia_players(id,name,role,alive,recruited:role_state->recruited)")
-        .eq("code", body.code).eq("match_id", body.matchId).in("phase", active).maybeSingle();
+        .select("code,phase,round,phase_started_at,recruitment:enabled_roles->recruitment_state,mafia_players(id,name,role,alive,recruited:role_state->recruited)")
+        .eq("code", body.code).eq("match_id", body.matchId).in("phase", [...active, "finished"]).maybeSingle();
       if (error) throw error;
       if (!data) return reply({ error: "ROOM_INACTIVE" }, 404);
-      const { code, phase, round, recruitment, mafia_players } = data;
+      const { code, phase, round, phase_started_at, recruitment, mafia_players } = data;
       return reply({ room: {
-        code, phase, round,
+        code, phase, round, phase_started_at,
         mafia_players: mafia_players.map((player) => ({
           name: player.name,
           role: player.role,
