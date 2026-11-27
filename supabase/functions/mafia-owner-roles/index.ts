@@ -10,6 +10,14 @@ const headers = {
 const reply = (body: unknown, status = 200) => Response.json(body, { status, headers });
 const active = ["reveal", "night", "day", "nomination", "trial", "verdict", "vote", "paused"];
 
+function recruitmentLabel(player: any, attempt: any) {
+  if (player.recruited === true || (attempt?.targetId === player.id && attempt.joined === true)) {
+    return "joined";
+  }
+  if (attempt?.targetId === player.id) return attempt.resolved === true ? "unsuccessful" : "attempted";
+  return null;
+}
+
 Deno.serve(async (request) => {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
   if (request.method !== "POST") return reply({ error: "METHOD" }, 405);
@@ -39,10 +47,20 @@ Deno.serve(async (request) => {
     if (body.action === "roles" && typeof body.code === "string" && /^\d{4}$/.test(body.code)
       && typeof body.matchId === "string" && /^[\da-f-]{36}$/.test(body.matchId)) {
       const { data, error } = await db.from("mafia_rooms")
-        .select("code,phase,round,mafia_players(name,role,alive)")
+        .select("code,phase,round,recruitment:enabled_roles->recruitment_state,mafia_players(id,name,role,alive,recruited:role_state->recruited)")
         .eq("code", body.code).eq("match_id", body.matchId).in("phase", active).maybeSingle();
       if (error) throw error;
-      return data ? reply({ room: data }) : reply({ error: "ROOM_INACTIVE" }, 404);
+      if (!data) return reply({ error: "ROOM_INACTIVE" }, 404);
+      const { code, phase, round, recruitment, mafia_players } = data;
+      return reply({ room: {
+        code, phase, round,
+        mafia_players: mafia_players.map((player) => ({
+          name: player.name,
+          role: player.role,
+          alive: player.alive,
+          recruitment: recruitmentLabel(player, recruitment),
+        })),
+      } });
     }
     return reply({ error: "BAD_REQUEST" }, 400);
   } catch (error) {
