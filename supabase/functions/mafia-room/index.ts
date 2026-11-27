@@ -982,17 +982,30 @@ async function routeReturnToLobby(context:RoomRouteContext) {
     
   }
 }
-function drawInitialMafia(playerIds: string[], mafiaCount: number, previousMafia: Set<string>) {
-  const available = playerIds.map(id => ({id, weight: previousMafia.has(id) ? 1 : 2}));
+type PreviousDraw = { player_id: string; initial_role: string | null; started_as_mafia: boolean };
+
+function drawWeightedPlayer(available: string[], repeatsRole: (id: string) => boolean) {
+  const weights = available.map(id => repeatsRole(id) ? 1 : 2);
+  let ticket = Math.floor(Math.random() * weights.reduce((total, weight) => total + weight, 0));
+  const index = weights.findIndex(weight => (ticket -= weight) < 0);
+  return available.splice(index, 1)[0];
+}
+
+function drawInitialRoles(playerIds: string[], mafiaCount: number, otherRoles: string[], previous: Map<string, PreviousDraw>) {
+  const available = [...playerIds];
+  const assigned = new Map<string, string>();
   const team: string[] = [];
   for (let seat = 0; seat < mafiaCount; seat++) {
-    let ticket = Math.floor(Math.random() * available.reduce((total, player) => total + player.weight, 0));
-    const index = available.findIndex(player => (ticket -= player.weight) < 0);
-    const [player] = available.splice(index, 1);
-    team.push(player.id);
+    team.push(drawWeightedPlayer(available, id => previous.get(id)?.started_as_mafia === true));
   }
-  const boss = randomItem(team);
-  return new Map<string, string>(team.map(id => [id, id === boss ? "mafia_boss" : "mafia"]));
+  const boss = drawWeightedPlayer(team, id => previous.get(id)?.initial_role === "mafia_boss");
+  assigned.set(boss, "mafia_boss");
+  for (const id of team) assigned.set(id, "mafia");
+  for (const role of shuffle(otherRoles)) {
+    const id = drawWeightedPlayer(available, id => previous.get(id)?.initial_role === role);
+    assigned.set(id, role);
+  }
+  return assigned;
 }
 
 async function routeStart(context:RoomRouteContext) {
@@ -1030,15 +1043,14 @@ async function routeStart(context:RoomRouteContext) {
       const detectiveQuestions = selectedRoles.kids_mode ? 1 : detectiveQuestionCount(body.detectiveQuestions ?? room.detective_questions);
       const totalRoles = mafiaCount + fixed + detectiveCount;
       if (totalRoles > players.length) return out({ error: "TOO_MANY_ROLES" }, 400);
-      const {data: priorMafia, error: priorMafiaError} = await db.rpc('mafia_previous_mafia_players', {p_room: code});
-      if (priorMafiaError) throw priorMafiaError;
-      const previousMafia = new Set<string>((priorMafia || []).map((player: {player_id:string}) => player.player_id));
-      const mafiaRoles = drawInitialMafia(players.map(player => player.id), mafiaCount, previousMafia);
-      const roles = shuffle([...Array(doctor).fill("doctor"), ...Array(lawyer).fill("lawyer"), ...Array(jailer).fill("jailer"), ...Array(vigilante).fill("vigilante"), ...Array(witch).fill("witch"), ...Array(serialKiller).fill("serial_killer"), ...Array(jester).fill("jester"), ...Array(cupid).fill("cupid"), ...Array(escort).fill("escort"), ...Array(revealer).fill("revealer"), ...Array(detectiveCount).fill("detective"), ...Array(players.length - totalRoles).fill("citizen")]);
-      let nextRole = 0;
+      const {data: previousDraws, error: previousDrawError} = await db.rpc('mafia_previous_role_draws', {p_room: code});
+      if (previousDrawError) throw previousDrawError;
+      const previous = new Map<string, PreviousDraw>((previousDraws || []).map((draw: PreviousDraw) => [draw.player_id, draw]));
+      const otherRoles = [...Array(doctor).fill("doctor"), ...Array(lawyer).fill("lawyer"), ...Array(jailer).fill("jailer"), ...Array(vigilante).fill("vigilante"), ...Array(witch).fill("witch"), ...Array(serialKiller).fill("serial_killer"), ...Array(jester).fill("jester"), ...Array(cupid).fill("cupid"), ...Array(escort).fill("escort"), ...Array(revealer).fill("revealer"), ...Array(detectiveCount).fill("detective"), ...Array(players.length - totalRoles).fill("citizen")];
+      const roles = drawInitialRoles(players.map(player => player.id), mafiaCount, otherRoles, previous);
       (selectedRoles as any).leader_election = null;
       const assignments = players.map(player => {
-        const role = mafiaRoles.get(player.id) ?? roles[nextRole++];
+        const role = roles.get(player.id);
         const ack = player.is_bot === true;
         const state = role === "vigilante" ? { bullets: 1, ack } : role === "witch" ? { life: true, poison: true, ack } : { ack };
         return { id: player.id, role, state };
