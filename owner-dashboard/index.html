@@ -4,12 +4,14 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<title>المباريات الجارية</title>
+<title>مباريات مافيا</title>
 <style>
   :root { color-scheme: dark; font: 17px/1.55 system-ui; background: #121218; color: #f5f2eb; }
   body { max-width: 38rem; margin: 4vh auto; padding: 1rem; }
   h1 { font-size: 1.65rem; }
   button, input { font: inherit; padding: .65rem .8rem; border: 1px solid #66616b; border-radius: .5rem; }
+  nav { margin-block: .5rem; }
+  button[aria-pressed="true"] { border-color: #e8bd75; color: #ffe2ae; }
   button { cursor: pointer; background: #302b35; color: inherit; }
   form, nav { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
   label { flex-basis: 100%; }
@@ -18,7 +20,7 @@
   .recruitment { display: inline-block; margin-inline-start: .55rem; padding: .12rem .55rem; border: 1px solid #f07b83; border-radius: .45rem; background: #4e1e29; color: #ffe1e4; font-size: .88rem; font-weight: 700; }
   #status { min-height: 1.6em; }
 </style>
-<h1>المباريات الجارية</h1>
+<h1>مباريات مافيا</h1>
 <form id="login">
   <label for="pin">رمز مالك اللعبة</label>
   <input id="pin" type="password" inputmode="numeric" autocomplete="current-password" required maxlength="8" dir="ltr">
@@ -26,14 +28,18 @@
 </form>
 <section id="dashboard" hidden>
   <nav><button id="refresh">تحديث</button><button id="back" hidden>كل المباريات</button><button id="exit">خروج</button></nav>
-  <h2 id="heading">الغرف</h2>
+  <nav id="filters" aria-label="حالة المباراة">
+    <button id="active" aria-pressed="true">الجارية</button>
+    <button id="finished" aria-pressed="false">المنتهية</button>
+  </nav>
+  <h2 id="heading">الغرف الجارية</h2>
   <ul id="entries"></ul>
   <button id="more" hidden>مباريات أخرى</button>
 </section>
 <p id="status" role="status"></p>
 <script>
 const base = 'https://unsxzbrpqvppecjnirqx.supabase.co/functions/v1/';
-const phases = { reveal:'كشف البطاقات', night:'الليل', day:'النهار', nomination:'ترشيح', trial:'محاكمة', verdict:'الحكم', vote:'تصويت', paused:'متوقفة مؤقتًا' };
+const phases = { reveal:'كشف البطاقات', night:'الليل', day:'النهار', nomination:'ترشيح', trial:'محاكمة', verdict:'الحكم', vote:'تصويت', paused:'متوقفة مؤقتًا', finished:'انتهت' };
 const roles = { mafia_boss:'زعيم المافيا', mafia:'مافيا', detective:'المحقق', doctor:'الطبيب', lawyer:'المحامي', jailer:'السجّان', vigilante:'القنّاص', witch:'الساحرة', serial_killer:'القاتل المتسلسل', jester:'المهرج', cupid:'كيوبيد', escort:'المعطّل', citizen:'المواطن', revealer:'الكاشف' };
 const recruitmentLabels = {
   joined: 'تجنّد مع المافيا',
@@ -41,7 +47,10 @@ const recruitmentLabels = {
   unsuccessful: 'محاولة تجنيد ما نجحت'
 };
 const el = id => document.getElementById(id);
-let token = '', selected, offset = 0, revision = 0;
+const roomDate = new Intl.DateTimeFormat('ar-KW-u-ca-gregory', {
+  timeZone: 'Asia/Kuwait', dateStyle: 'medium', timeStyle: 'short'
+});
+let token = '', selected, offset = 0, revision = 0, statusFilter = 'active';
 async function post(endpoint, body) {
   const response = await fetch(base + endpoint, {
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body),
@@ -61,7 +70,9 @@ function reset() {
   el('pin').value = '';
 }
 function roomTitle(room) {
-  return 'غرفة ' + room.code + ' · ' + (phases[room.phase] || room.phase) + ' · الجولة ' + room.round;
+  const finishedAt = room.phase === 'finished' && room.phase_started_at
+    ? ' · ' + roomDate.format(new Date(room.phase_started_at)) : '';
+  return 'غرفة ' + room.code + ' · ' + (phases[room.phase] || room.phase) + ' · الجولة ' + room.round + finishedAt;
 }
 function append(...content) {
   const item = document.createElement('li');
@@ -72,15 +83,19 @@ async function load(appendPage = false) {
   const request = ++revision;
   const room = selected;
   const start = appendPage ? offset : 0;
+  const filter = statusFilter;
   el('more').hidden = true;
   el('back').hidden = !room;
-  el('heading').textContent = room ? 'غرفة ' + room.code : 'الغرف';
+  el('filters').hidden = Boolean(room);
+  el('active').setAttribute('aria-pressed', String(filter === 'active'));
+  el('finished').setAttribute('aria-pressed', String(filter === 'finished'));
+  el('heading').textContent = room ? 'غرفة ' + room.code : filter === 'finished' ? 'المباريات المنتهية' : 'الغرف الجارية';
   if (!appendPage) el('entries').replaceChildren();
   el('status').textContent = 'جاري التحديث…';
   try {
     const result = await post('mafia-owner-roles', room
       ? { token, action:'roles', code:room.code, matchId:room.match_id }
-      : { token, action:'rooms', offset:start });
+      : { token, action:'rooms', status:filter, offset:start });
     if (request !== revision) return;
     el('status').textContent = '';
     if (room) {
@@ -106,14 +121,14 @@ async function load(appendPage = false) {
       }
       offset = start + result.rooms.length;
       el('more').hidden = result.rooms.length < 50 || offset > 9999;
-      if (!offset) el('status').textContent = 'ما فيه مباريات جارية حاليًا.';
+      if (!offset) el('status').textContent = filter === 'finished' ? 'ما فيه مباريات منتهية محفوظة.' : 'ما فيه مباريات جارية حاليًا.';
     }
   } catch (error) {
     if (request !== revision) return;
     if (error.message === 'UNAUTHORIZED') reset();
     el('status').textContent = ({
       UNAUTHORIZED:'سجّل الدخول برمز المالك.',
-      ROOM_INACTIVE:'انتهت المباراة أو بدأت مباراة جديدة في الغرفة. ارجع إلى القائمة.'
+      ROOM_INACTIVE:'المباراة ما عادت محفوظة في الغرفة. ارجع إلى القائمة.'
     })[error.message] || 'تعذر التحديث. جرّب مرة ثانية.';
   }
 }
@@ -139,6 +154,9 @@ el('login').onsubmit = async event => {
     })[error.message] || 'تعذر تسجيل الدخول.';
   } finally { submit.disabled = false; }
 };
+for (const filter of ['active', 'finished']) {
+  el(filter).onclick = () => { statusFilter = filter; selected = undefined; load(); };
+}
 el('back').onclick = () => { selected = undefined; load(); };
 el('refresh').onclick = () => load();
 el('more').onclick = () => load(true);
