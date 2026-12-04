@@ -1,8 +1,9 @@
 async function routeAct(context:RoomRouteContext) {
   let {body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator}=context;
   {
-      if (room.round === 1 && me?.role !== "detective") return out({ error: "FIRST_NIGHT_DETECTIVE_ONLY" }, 409);
-      if (room.phase !== "night" || !me?.alive || (room.round !== 1 && me.id === room.jailed_player)) return out({ error: "INVALID_ACTION" }, 400);
+      const revealSwitcher = room.phase === "reveal" && room.round === 1 && me?.role === "switcher";
+      if (room.round === 1 && me?.role !== "detective" && !revealSwitcher) return out({ error: "FIRST_NIGHT_DETECTIVE_ONLY" }, 409);
+      if ((!revealSwitcher && room.phase !== "night") || !me?.alive || (!revealSwitcher && room.round !== 1 && me.id === room.jailed_player)) return out({ error: "INVALID_ACTION" }, 400);
       const target = players.find((x) => x.id === body.target);
       if (mafiaRole(me.role)) {
         if (isMafiaLocked(room, players)) return out({ error: "MAFIA_LOCKED" }, 409);
@@ -15,8 +16,19 @@ async function routeAct(context:RoomRouteContext) {
         const {data,error}=await query.select("id");if(error)throw error;
         if(!data?.length)return out({error:"STALE_ACTION"},409);
       } else if (me.role === "switcher") {
-        if (room.round < 2 || roleState(me).switcherUsed === true || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
-        await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));
+        if (!revealSwitcher || roleState(me).ack === true || !enabledRoles(room.enabled_roles).switcher || roleState(me).switcherUsed === true || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
+        const switcherRole = me.role;
+        const switcherInvestigation = me.investigation_result || "[]";
+        const targetRole = target.role;
+        const targetInvestigation = target.investigation_result || "[]";
+        const stateForIdentity = (cardState: any, identity: any) => ({ ...cardState, ack: identity.is_bot === true, warnings: roleState(identity).warnings || [], muted: roleState(identity).muted === true });
+        const switcherCard = { ...roleState(me), switcherUsed: true, ack: false };
+        const newSwitcherState = { ...stateForIdentity(roleState(target), me), ack: false, roleSwapNotice: { round: room.round, success: true, joinedMafia: mafiaRole(targetRole) } };
+        const newTargetState = { ...stateForIdentity(switcherCard, target), ack: target.is_bot === true, roleSwapNotice: { round: room.round, success: true, leftMafia: mafiaRole(targetRole) } };
+        const firstSwap = await db.from("mafia_players").update({ role: targetRole, role_state: newSwitcherState, investigation_result: targetInvestigation }).eq("room_code", code).eq("id", me.id);
+        if (firstSwap.error) throw firstSwap.error;
+        const secondSwap = await db.from("mafia_players").update({ role: switcherRole, role_state: newTargetState, investigation_result: switcherInvestigation }).eq("room_code", code).eq("id", target.id);
+        if (secondSwap.error) throw secondSwap.error;
       } else if (me.role === "tracker") {
         if (room.round === 1 || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
         await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));

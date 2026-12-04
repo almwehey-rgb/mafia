@@ -44,7 +44,7 @@ async function routeStart(context:RoomRouteContext) {
       (selectedRoles as any).leader_election = null;
       const assignments = players.map((player, i) => {
         const ack = player.is_bot === true;
-        const state = roles[i] === "vigilante" ? { bullets: 1, ack } : roles[i] === "witch" ? { life: true, poison: true, ack } : roles[i] === "survivor" ? { startingPlayers: players.length, ack } : roles[i] === "switcher" ? { switcherUsed: false, ack } : { ack };
+        const state = roles[i] === "vigilante" ? { bullets: 1, ack } : roles[i] === "witch" ? { life: true, poison: true, ack } : roles[i] === "survivor" ? { startingPlayers: players.length, ack } : roles[i] === "switcher" ? { switcherUsed: player.is_bot === true, ack } : { ack };
         return { id: player.id, role: roles[i], state };
       });
       const { data: transition, error } = await db.rpc(action === "restart" ? "mafia_restart_match" : "mafia_start_match", {

@@ -27,11 +27,11 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     if (x.role === "vigilante") return false;
     if (x.role === "revealer") return !roleState(x).mafiaCountResult;
     if (x.role === "tracker") return true;
-    if (x.role === "switcher") return room.round >= 2 && roleState(x).switcherUsed !== true;
+
     if (x.role === "doctor") return doctorAvailable(room);
     if (x.role === "witch") return roleState(x).life !== false || roleState(x).poison !== false;
     if (x.role === "cupid") return room.round === 2 && selected(x).length < 2;
-    return ["doctor", "detective", "serial_killer", "escort", "revealer", "tracker", "switcher"].includes(x.role);
+    return ["doctor", "detective", "serial_killer", "escort", "revealer", "tracker"].includes(x.role);
   });
   const nightReady = nightRoles.every((x) => x.role === "detective" ? selected(x).length >= limit : x.role === "cupid" ? selected(x).length >= 2 : Boolean(x.action_target));
   return {
@@ -86,7 +86,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       charges: ["vigilante", "witch"].includes(me.role) ? roleState(me) : undefined,
       questionsUsed: me.role === "detective" ? selected(me).length : undefined,
       questionLimit: me.role === "detective" ? limit : undefined,
-      mafiaTeam: mafiaRole(me.role) ? players.filter((x) => mafiaRole(x.role)).map((x) => ({ id: x.id, name: x.name, role: x.role })) : undefined,
+      mafiaTeam: mafiaRole(me.role) && (room.phase === "night" || (room.phase === "paused" && settings.paused_phase === "night")) ? players.filter((x) => mafiaRole(x.role)).map((x) => ({ id: x.id, name: x.name, role: x.role })) : undefined,
       leaderElection: mafiaRole(me.role) && room.enabled_roles?.leader_election?.pending === true,
       leaderVote: mafiaRole(me.role) ? (room.enabled_roles?.leader_election?.former ? room.enabled_roles.leader_election.votes?.[me.id] : roleState(me).leaderVote) || null : undefined,
       leaderFormer: mafiaRole(me.role) ? room.enabled_roles?.leader_election?.former : undefined,
