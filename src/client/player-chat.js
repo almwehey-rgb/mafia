@@ -126,6 +126,11 @@ function renderNight() {
     $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames[me.role]}</div><div class="status wait">فريقك: ${(me.mafiaTeam || []).map((x) => escapeHtml(x.name)).join('، ')}</div>${me.acted ? '<h2 class="ok">تم تسجيل اختيارك ✅</h2>' : `<h2>اختر هدف الاغتيال</h2>${choiceButtons(targets, 'confirmNightTarget', { icon: '🔪' })}<button class="pick skip" onclick="nightAction('SKIP')">⏭️ تخطي الاغتيال / Skip kill</button>`}<p class="muted">${game.enabledRoles?.mafia_no_repeat ? 'لا يمكن تكرار هدف الليلة الماضية. ' : ''}اختيار زعيم المافيا هو النهائي عند الاختلاف.</p></div>`;
     return;
   }
+  if (me.role === 'tracker') {
+    const targets=alivePlayers().filter(p=>p.id!==playerId);
+    $('#app').innerHTML=`<div class="card"><div class="role-title">${roleNames.tracker}</div><p>اختر لاعبًا لتتبّع نشاطه. النتيجة تظهر لك صباحًا.</p>${me.acted?'<h2 class="ok">تم تسجيل التتبّع ✅</h2>':choiceButtons(targets,'nightAction',{icon:'🦉'})}</div>`;
+    return;
+  }
   if (me.role === 'doctor') {
     if (!me.doctorAvailable) {
     $('#app').innerHTML = `<div class="card" data-no-translate><h2>${discussionText('🩺 الطبيب','🩺 Doctor')}</h2><p>${discussionText('تبدأ الحماية من الليلة الثانية وتستمر حتى نهاية القيم.','Protection starts on night two and continues until the game ends.')}</p></div>`;
@@ -185,6 +190,7 @@ function renderNight() {
 }
 
 function investigationPanel() {
+  if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
   if(game.me?.role!=='detective')return '';
   const results=(game.me?.investigationResults||[]).filter(r=>r.round===game.round);
   return `<section class="card investigation-results" data-no-translate aria-label="نتائج التحقيق الخاصة"><header><h2>${discussionText('نتيجة تحقيقك','Your investigation')}</h2><span>${discussionText('خاص بك فقط','Only you can see this')} · ${discussionText('الجولة','Round')} ${game.round}</span></header>${results.map(r=>`<article class="investigation-result ${r.result==='مافيا'?'result-mafia':'result-innocent'}"><strong class="investigated-name">${escapeHtml(r.name)}</strong><b class="investigation-verdict">${r.result==='مافيا'?'✕':'✓'} ${discussionText(r.result,r.result==='مافيا'?'Mafia':'Innocent')}</b><small>${discussionText('نتيجة الفحص حسب قواعد الغرفة','Investigation result under room rules')}</small></article>`).join('')||`<p class="investigation-empty">${(game.round>detectiveQuestionCount(game.detectiveQuestions)?discussionText('انتهت فرص التحقيق المحددة.','Your investigation rounds are over.'):discussionText('لا توجد نتيجة هذه الليلة؛ قد تكون القدرة معطّلة أو لم يُسجّل اختيار.','No result tonight; your ability may have been blocked or no choice was recorded.'))}</p>`}</section>`;

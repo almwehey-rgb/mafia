@@ -11,6 +11,8 @@ const eventText = {
   lawyer_saved: '⚖️ أنقذ المحامي اللاعب من نتيجة التصويت.',
   vote_eliminated: '🗳️ تم استبعاد اللاعب صاحب أعلى تصويت.',
   vote_tie: '🤝 تعادل التصويت ولم يُستبعد أحد.',
+  judge_tiebreak: '⚖️ حسم القاضي التعادل وأُقصي اللاعب الذي صوّت له.',
+  judge_tiebreak_saved: '⚖️ حسم القاضي التعادل، لكن المحامي أنقذ الهدف.',
   serial_kill: '🩸 نفّذ القاتل المتسلسل جريمته.',
   vigilante_kill: '🎯 أطلق القناص طلقته الأخيرة. / The sniper took their final shot.',
   vigilante_skipped: '🎯 تم تخطي طلقة القناص. / The final shot was skipped.',

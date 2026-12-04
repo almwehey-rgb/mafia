@@ -61,7 +61,7 @@ async function routeResolveVote(context:RoomRouteContext) {
       await prepareLastShot(code, voteCauses, "night", room.round + 1);
         await persist(db.from("mafia_players").update({ vote_target: null, action_target: null }).eq("room_code", code));
         const jesterWinner = eliminated ? players.find((x) => x.id === eliminated)?.role === "jester" : false;
-        await persist(db.from("mafia_rooms").update({ phase: jesterWinner ? "finished" : "verdict", winner: jesterWinner ? "jester" : room.winner, winner_player: jesterWinner ? eliminated : room.winner_player, accused_player: null, last_event: jesterWinner ? "jester_won" : event, last_deaths: voteDeaths, last_eliminated: eliminated, last_saved: event === "lawyer_saved", jailed_player: eliminated === room.jailed_player ? null : room.jailed_player }).eq("code", code));
+        await persist(db.from("mafia_rooms").update({ phase: jesterWinner ? "finished" : "verdict", winner: jesterWinner ? "jester" : room.winner, winner_player: jesterWinner ? eliminated : room.winner_player, accused_player: null, last_event: jesterWinner ? "jester_won" : event, last_deaths: voteDeaths, last_eliminated: eliminated, last_saved: ["lawyer_saved", "judge_tiebreak_saved"].includes(event), jailed_player: eliminated === room.jailed_player ? null : room.jailed_player }).eq("code", code));
         let winner: string | null = jesterWinner ? "jester" : null;
         if (jesterWinner) { ({ room, players } = await load(code)); await recordStats(room, players); }
         if (!winner) { await promoteMafia(code); winner = await checkWin(code); }
@@ -79,6 +79,15 @@ async function routeResolveVote(context:RoomRouteContext) {
       if (top.length === 1 && top[0] !== "SKIP") {
         if (top[0] === lawyerTarget) event = "lawyer_saved";
         else { eliminated = top[0]; event = "vote_eliminated"; }
+      } else {
+        const judge = alive.find((x) => x.role === "judge" && !roleState(x).judgeUsed && top.includes(x.vote_target));
+        if (judge && top.length > 1 && !top.includes("SKIP")) {
+          eliminated = judge.vote_target;
+          event = eliminated === lawyerTarget ? "judge_tiebreak_saved" : "judge_tiebreak";
+          if (eliminated === lawyerTarget) eliminated = null;
+          judge.role_state = { ...roleState(judge), judgeUsed: true };
+          await persist(db.from("mafia_players").update({ role_state: judge.role_state }).eq("room_code", code).eq("id", judge.id));
+        }
       }
       const voteDeaths: string[] = eliminated ? [eliminated] : [];
       const linkedPlayers: string[] = Array.isArray(room.linked_players) ? room.linked_players : [];

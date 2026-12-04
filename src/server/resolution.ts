@@ -31,6 +31,13 @@ async function checkWin(code: string) {
   const serialKillers = alive.filter((x) => x.role === "serial_killer").length;
   const others = alive.length - mafia - serialKillers;
   let winner: string | null = null;
+  if (room.enabled_roles?.survivor && alive.length <= 3) {
+    const survivor = alive.find((p) => p.role === "survivor" && Number(roleState(p).startingPlayers) >= 4);
+    if (survivor) {
+      await persist(db.from("mafia_rooms").update({ phase: "finished", winner: "survivor", winner_player: survivor.id }).eq("code", code));
+      const final = await load(code); await recordStats(final.room, final.players); return "survivor";
+    }
+  }
   if (alive.length === 0) winner = "draw";
   else if (serialKillers > 0 && mafia === 0 && serialKillers >= others) winner = "serial_killer";
   else if (mafia === 0 && serialKillers === 0) winner = "village";
