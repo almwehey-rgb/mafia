@@ -11,9 +11,17 @@ function personalRoleCard(compact=false) {
   if(personalCardState.key!==key)personalCardState={key,open:false};
   return interactiveRoleCard(role,{personal:true,compact,open:personalCardState.open});
 }
+function switcherRevealControls() {
+  if (game?.phase !== 'reveal' || game.me?.role !== 'switcher' || game.me?.switcherUsed) return '';
+  const targets=(game.players||[]).filter(player=>player.alive&&player.id!==game.me.id);
+  return `<section class="switcher-reveal"><h2>${discussionText('تبديل قبل بداية اللعب','Switch before the game starts')}</h2><p>${discussionText('اختر لاعبًا حيًا لتبديل بطاقتكما. إذا اخترت لاعبًا من المافيا، تتبدل البطاقتان قبل ظهور أسماء الفريق.','Choose a living player to exchange cards with. If you choose a Mafia player, the exchange happens before the team names appear.')}</p><div class="actions">${targets.map(player=>`<button class="btn" type="button" onclick='switchRoleDuringReveal(${JSON.stringify(player.id)})'>${discussionText('تبديل مع','Swap with')} ${escapeHtml(player.name)}</button>`).join('')}</div><p class="muted">${discussionText('أو اضغط «أبقي دوري» لتثبيت بطاقتك الحالية واستهلاك القدرة.','Or choose “Keep my role” to lock your current card and use up the ability.')}</p></section>`;
+}
+function switchRoleDuringReveal(targetId) { return playerAction('act',targetId); }
 function roleReveal() {
   document.querySelector('.player-tools')?.remove();
-  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()}<div class="role-acknowledge"><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${discussionText('فهمت دوري','I understand my role')}</button></div></section>`;
+  const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. هذه بطاقتك الجديدة؛ أكدها قبل بدء الليل.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
+  const acknowledgeLabel=game.me?.role==='switcher'?discussionText('أبقي دوري بدون تبديل','Keep my role'):discussionText('فهمت دوري','I understand my role');
+  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
 }
 function mafiaRoleClient(role){return role==='mafia'||role==='mafia_boss'}
 function renderPlayerContent() {
