@@ -1,7 +1,7 @@
 const reviewCardViews = new Map();
 const mafiaTeamViews = new Map();
 const kidsCardRoles = new Set(['mafia_boss','mafia','detective','doctor','citizen']);
-function roleCardAsset(role,thumbnail=false,kids=false){const assetRole=role==='framed_citizen'?'citizen':role;return `/assets/${kids&&kidsCardRoles.has(role)?'role-cards-kids':'role-cards-v3'}/${assetRole}${thumbnail?'-thumb':''}.webp`;}
+function roleCardAsset(role,thumbnail=false,kids=false){const assetRole=role;return `/assets/${kids&&kidsCardRoles.has(role)?'role-cards-kids':'role-cards-v3'}/${assetRole}${thumbnail?'-thumb':''}.webp`;}
 function selectRoleView(card,open){
  card=card.closest('.role-reader');
  card.dataset.view=open?'details':'image';
