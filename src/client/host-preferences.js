@@ -14,6 +14,7 @@ function normalizeEnabledRoles(value = {}) {
     cupid: value.cupid === true,
     revealer: value.revealer === true,
     escort: value.escort === true,
+    framed_citizen: value.framed_citizen === true,
     godfather_innocent: value.godfather_innocent !== false,
     mafia_kill_start_round: killStartRound,
     mafia_kill_mode: killStartRound === 0 ? 'disabled' : killStartRound === 1 ? 'always' : killStartRound === 2 ? 'after_first' : 'scheduled',

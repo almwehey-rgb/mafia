@@ -18,7 +18,7 @@ async function routeResolveNight(context:RoomRouteContext) {
         const history = results(detective).filter((r: any) => r.round !== room.round);
         if (canAct(detective)) for (const id of selected(detective).slice(0, detectiveLimit(room, players))) {
           const target = players.find((p) => p.id === id);
-          if (target) history.push({ round: room.round, name: target.name, result: target.role === "mafia" || (target.role === "mafia_boss" && !enabledRoles(room.enabled_roles).godfather_innocent) ? "مافيا" : "بريء" });
+          if (target) history.push({ round: room.round, name: target.name, result: target.role === "mafia" || target.role === "framed_citizen" || (target.role === "mafia_boss" && !enabledRoles(room.enabled_roles).godfather_innocent) ? "مافيا" : "بريء" });
         }
         const {error} = await db.from("mafia_players").update({ investigation_result: JSON.stringify(history) }).eq("room_code",code).eq("id",detective.id);
         if (error) throw error;

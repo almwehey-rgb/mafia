@@ -32,11 +32,14 @@ function roleDistribution() {
   const cupid = enabledRoles.cupid ? 1 : 0;
   const escort = enabledRoles.escort ? 1 : 0;
   const revealer = enabledRoles.revealer ? 1 : 0;
-  const fixed = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer;
-  const maxDetectives = count < 3 ? 0 : Math.max(0, count - mafia - fixed);
+  const fixedBase = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer;
+  const reserveFramedCitizen = enabledRoles.framed_citizen && enabledRoles.detective ? 1 : 0;
+  const maxDetectives = count < 3 ? 0 : Math.max(0, count - mafia - fixedBase - reserveFramedCitizen);
   const detectives = enabledRoles.detective ? Math.min(maxDetectives, detectiveCount) : 0;
+  const framedCitizen = detectives > 0 ? reserveFramedCitizen : 0;
+  const fixed = fixedBase + framedCitizen;
   const selectedTotal = mafia + fixed + (enabledRoles.detective ? detectiveCount : 0);
-  return { mafia, doctor, lawyer, jailer, detectives, vigilante, witch, serialKiller, jester, cupid, escort, revealer, selectedTotal, valid: selectedTotal <= count, citizens: Math.max(0, count - mafia - fixed - detectives) };
+  return { mafia, doctor, lawyer, jailer, detectives, vigilante, witch, serialKiller, jester, cupid, escort, revealer, framedCitizen, selectedTotal, valid: selectedTotal <= count, citizens: Math.max(0, count - mafia - fixed - detectives) };
 }
 function roleCard(role, icon, label, count, locked = false) {
   const active = Boolean(locked || enabledRoles[role]);
@@ -81,7 +84,7 @@ function eventCards() {
 }
 
 function applyPreset(kind) {
-  const simpleRules = { lawyer: false, jailer: false, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, revealer: false, escort: false };
+  const simpleRules = { lawyer: false, jailer: false, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, revealer: false, escort: false, framed_citizen: false };
   const standardRules = { kids_mode: false, reveal_dead_roles: false, allow_no_vote: true, full_trial: true, godfather_innocent: true, mafia_kill_start_round: 2, mafia_kill_mode: 'after_first', mafia_kill_enabled: true };
   const presets = {
     quick: { mafia: Math.max(1, Math.round(game.players.length / 4)), detective: 1, roles: { ...simpleRules, ...standardRules, doctor: true, detective: true } },
@@ -107,6 +110,7 @@ function setupRoleCards(roles, review = false) {
     ['mafia','◆',enabledRoles.kids_mode?'الفريق الغامض':'فرد المافيا',Math.max(0,roles.mafia-1),true],
     ['doctor','🩺','الطبيب',roles.doctor],
     ['detective','🕵️','المحقق',roles.detectives],
+    ['framed_citizen','🕶️','المواطن المشبوه',roles.framedCitizen],
     ['lawyer','⚖️','المحامي',roles.lawyer],
     ['jailer','🔐','السجّان',roles.jailer],
     ['vigilante','🎯','القناص',roles.vigilante],
