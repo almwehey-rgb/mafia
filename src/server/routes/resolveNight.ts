@@ -84,6 +84,29 @@ async function routeResolveNight(context:RoomRouteContext) {
         if (error) throw error;
       }
       await eliminatePlayers(room, players, causes);
+      const switcher = players.find((p) => p.alive && p.role === "switcher" && p.action_target && roleState(p).switcherUsed !== true && canAct(p));
+      const switchTarget = switcher ? players.find((p) => p.id === switcher.action_target) : null;
+      if (switcher) {
+        const swapSucceeded = Boolean(switchTarget?.alive && !deaths.includes(switchTarget.id) && !deaths.includes(switcher.id));
+        const switcherCard = { ...roleState(switcher), switcherUsed: true, ack: true };
+        if (swapSucceeded && switchTarget) {
+          const switcherRole = switcher.role;
+          const switcherInvestigation = switcher.investigation_result || "[]";
+          const targetRole = switchTarget.role;
+          const targetInvestigation = switchTarget.investigation_result || "[]";
+          const stateForIdentity = (cardState: any, identity: any) => ({ ...cardState, ack: true, warnings: roleState(identity).warnings || [], muted: roleState(identity).muted === true });
+          const newSwitcherState = { ...stateForIdentity(roleState(switchTarget), switcher), roleSwapNotice: { round: room.round, success: true, joinedMafia: mafiaRole(targetRole) } };
+          const newTargetState = { ...stateForIdentity(switcherCard, switchTarget), roleSwapNotice: { round: room.round, success: true, leftMafia: mafiaRole(switchTarget.role) } };
+          await persist(db.from("mafia_players").update({ role: targetRole, role_state: newSwitcherState, investigation_result: targetInvestigation }).eq("room_code", code).eq("id", switcher.id));
+          await persist(db.from("mafia_players").update({ role: switcherRole, role_state: newTargetState, investigation_result: switcherInvestigation }).eq("room_code", code).eq("id", switchTarget.id));
+          switcher.role = targetRole; switcher.role_state = newSwitcherState; switcher.investigation_result = targetInvestigation;
+          switchTarget.role = switcherRole; switchTarget.role_state = newTargetState; switchTarget.investigation_result = switcherInvestigation;
+        } else if (!deaths.includes(switcher.id)) {
+          const failedState = { ...switcherCard, roleSwapNotice: { round: room.round, success: false } };
+          await persist(db.from("mafia_players").update({ role_state: failedState }).eq("room_code", code).eq("id", switcher.id));
+          switcher.role_state = failedState;
+        }
+      }
       // Remember the faction's final choice, including a target saved by the doctor.
       // Keep this in Mafia-only role state, never in public room settings.
       const resolvedPlayers = (await load(code)).players;

@@ -14,6 +14,9 @@ async function routeAct(context:RoomRouteContext) {
         query=me.action_target==null?query.is("action_target",null):query.eq("action_target",me.action_target);
         const {data,error}=await query.select("id");if(error)throw error;
         if(!data?.length)return out({error:"STALE_ACTION"},409);
+      } else if (me.role === "switcher") {
+        if (room.round < 2 || roleState(me).switcherUsed === true || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
+        await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));
       } else if (me.role === "tracker") {
         if (room.round === 1 || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
         await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));

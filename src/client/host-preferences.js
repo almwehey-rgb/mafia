@@ -18,6 +18,7 @@ function normalizeEnabledRoles(value = {}) {
     tracker: value.tracker === true,
     survivor: value.survivor === true,
     judge: value.judge === true,
+    switcher: value.switcher === true,
     godfather_innocent: value.godfather_innocent !== false,
     mafia_kill_start_round: killStartRound,
     mafia_kill_mode: killStartRound === 0 ? 'disabled' : killStartRound === 1 ? 'always' : killStartRound === 2 ? 'after_first' : 'scheduled',
