@@ -48,6 +48,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     pendingShot: room.phase !== "finished" && room.enabled_roles?.pending_shot ? { id: room.enabled_roles.pending_shot.id, playerId: room.enabled_roles.pending_shot.playerId, resolving: room.enabled_roles.pending_shot.resolving === true, target: (host || me?.id === room.enabled_roles.pending_shot.playerId) ? room.enabled_roles.pending_shot.target : undefined } : null,
     lastEliminated: room.last_eliminated, lastSaved: room.last_saved, winner: room.winner,
     winnerPlayer: room.winner_player,
+    survivorWinner: ["mafia", "village"].includes(room.winner) ? players.find((x) => x.alive && x.role === "survivor")?.id || null : null,
     accusedPlayer: room.accused_player,
     players: players.map((x) => ({
       id: x.id, name: x.name, alive: x.alive,

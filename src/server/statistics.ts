@@ -4,7 +4,7 @@ async function recordStats(room: any, players: any[]) {
   if(plan){plan.stats=true;return;}
   for (const player of players.filter((x) => x.profile_token && !x.is_bot)) {
     const team = mafiaRole(player.role) ? "mafia" : player.role === "serial_killer" || player.role === "jester" || player.role === "survivor" ? "independent" : "village";
-    const won = room.winner === team || (room.winner === "serial_killer" && player.role === "serial_killer") || (room.winner === "jester" && player.id === room.winner_player) || (room.winner === "survivor" && player.id === room.winner_player);
+    const won = room.winner === team || (room.winner === "serial_killer" && player.role === "serial_killer") || (room.winner === "jester" && player.id === room.winner_player) || (room.winner === "survivor" && player.id === room.winner_player) || (player.role === "survivor" && player.alive && ["mafia", "village"].includes(room.winner));
     const { data: profile } = await db.from("mafia_profiles").select("*").eq("profile_token", player.profile_token).maybeSingle();
     const base = profile || { games: 0, wins: 0, village_wins: 0, mafia_wins: 0, independent_wins: 0 };
     await persist(db.from("mafia_profiles").upsert({ profile_token: player.profile_token, nickname: player.name, games: base.games + 1, wins: base.wins + (won ? 1 : 0), village_wins: base.village_wins + (won && team === "village" ? 1 : 0), mafia_wins: base.mafia_wins + (won && team === "mafia" ? 1 : 0), independent_wins: base.independent_wins + (won && team === "independent" ? 1 : 0), updated_at: new Date().toISOString() }));
