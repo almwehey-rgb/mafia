@@ -218,11 +218,11 @@ function renderHostContent() {
 function winnerTitle() {
   if (game.winner === 'draw') return discussionText('⚖️ تعادل — لم يبقَ أحد حيًا','⚖️ Draw — no survivors');
   if (game.winner === 'cancelled') return '⛔ انتهت المباراة بدون نتيجة';
-  if (game.winner === 'mafia') return `🔴 فازت المافيا${game.survivorWinner?` · 🛡️ والناجي ${escapeHtml(nameOf(game.survivorWinner))} فاز معهم`:''}`;
+  if (game.winner === 'mafia') return `🔴 فازت المافيا${game.survivorWinner?` · 🛡️ الناجي ${escapeHtml(nameOf(game.survivorWinner))} نجا`:''}`;
   if (game.winner === 'jester') return `🃏 فاز المهرج${game.winnerPlayer ? `: ${escapeHtml(nameOf(game.winnerPlayer))}` : ''}`;
   if (game.winner === 'serial_killer') return '🩸 فاز القاتل المتسلسل';
   if (game.winner === 'survivor') return `🛡️ فاز الناجي${game.winnerPlayer ? `: ${escapeHtml(nameOf(game.winnerPlayer))}` : ''}`;
-  return `🏘️ فازت القرية${game.survivorWinner?` · 🛡️ والناجي ${escapeHtml(nameOf(game.survivorWinner))} فاز معهم`:''}`;
+  return `🏘️ فازت القرية${game.survivorWinner?` · 🛡️ الناجي ${escapeHtml(nameOf(game.survivorWinner))} نجا`:''}`;
 }
 function settingRow(label, key, value, min, max) {
   return `<div class="setting"><h3>${label}</h3><div class="step"><button aria-label="تقليل" onclick="changeSetting('${key}',-1,${min},${max})">−</button><span class="number">${value}</span><button aria-label="زيادة" onclick="changeSetting('${key}',1,${min},${max})">+</button></div></div>`;
