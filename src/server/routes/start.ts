@@ -11,7 +11,7 @@ async function routeStart(context:RoomRouteContext) {
         if (body[key] != null && (!Number.isInteger(body[key]) || body[key] < (key === "mafiaCount" ? 1 : 0) || body[key] > 20)) return out({ error: "INVALID_SETTINGS" }, 400);
       }
       let selectedRoles = { ...enabledRoles(body.enabledRoles || room.enabled_roles || defaultEnabledRoles), admin_access:room.enabled_roles?.admin_access || null };
-      if (selectedRoles.kids_mode) selectedRoles = { ...selectedRoles, doctor: players.length >= 5, detective: players.length >= 4, lawyer: false, jailer: false, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, revealer: false, escort: false, framed_citizen: false, tracker: false, survivor: false, judge: false, reveal_dead_roles: true, allow_no_vote: true, full_trial: false, godfather_innocent: false };
+      if (selectedRoles.kids_mode) selectedRoles = { ...selectedRoles, doctor: players.length >= 5, detective: players.length >= 4, lawyer: false, jailer: false, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, revealer: false, escort: false, framed_citizen: false, tracker: false, survivor: false, judge: false, switcher: false, reveal_dead_roles: true, allow_no_vote: true, full_trial: false, godfather_innocent: false };
       const requestedMafia = selectedRoles.kids_mode ? Math.min(2, Math.max(1, Math.round(players.length / 4))) : Math.max(1, Number(body.mafiaCount) || room.mafia_count);
       const mafiaCount = players.length < 4 ? 1 : Math.min(Math.floor((players.length - 1) / 2), requestedMafia);
       const doctor = selectedRoles.doctor && players.length >= 4 ? 1 : 0;
@@ -27,8 +27,10 @@ async function routeStart(context:RoomRouteContext) {
       const tracker = selectedRoles.tracker ? 1 : 0;
       const survivor = selectedRoles.survivor && players.length >= 4 ? 1 : 0;
       const judge = selectedRoles.judge ? 1 : 0;
+      const switcher = selectedRoles.switcher && players.length >= 5 ? 1 : 0;
+      selectedRoles.switcher = switcher === 1;
       selectedRoles.survivor = survivor === 1;
-      const fixedBase = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer + tracker + survivor + judge;
+      const fixedBase = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer + tracker + survivor + judge + switcher;
       const reserveFramedCitizen = selectedRoles.framed_citizen && selectedRoles.detective ? 1 : 0;
       const maxDetectives = players.length < 3 ? 0 : Math.min(8, Math.max(0, players.length - mafiaCount - fixedBase - reserveFramedCitizen));
       const detectiveCount = selectedRoles.detective ? Math.min(maxDetectives, Math.max(0, Number.isFinite(+body.detectiveCount) ? +body.detectiveCount : room.detective_count)) : 0;
@@ -38,11 +40,11 @@ async function routeStart(context:RoomRouteContext) {
       selectedRoles.framed_citizen = framedCitizen === 1;
       const totalRoles = mafiaCount + fixed + detectiveCount;
       if (totalRoles > players.length) return out({ error: "TOO_MANY_ROLES" }, 400);
-      const roles = shuffle(["mafia_boss", ...Array(Math.max(0, mafiaCount - 1)).fill("mafia"), ...Array(doctor).fill("doctor"), ...Array(lawyer).fill("lawyer"), ...Array(jailer).fill("jailer"), ...Array(vigilante).fill("vigilante"), ...Array(witch).fill("witch"), ...Array(serialKiller).fill("serial_killer"), ...Array(jester).fill("jester"), ...Array(cupid).fill("cupid"), ...Array(escort).fill("escort"), ...Array(revealer).fill("revealer"), ...Array(tracker).fill("tracker"), ...Array(survivor).fill("survivor"), ...Array(judge).fill("judge"), ...Array(detectiveCount).fill("detective"), ...Array(framedCitizen).fill("framed_citizen"), ...Array(players.length - totalRoles).fill("citizen")]);
+      const roles = shuffle(["mafia_boss", ...Array(Math.max(0, mafiaCount - 1)).fill("mafia"), ...Array(doctor).fill("doctor"), ...Array(lawyer).fill("lawyer"), ...Array(jailer).fill("jailer"), ...Array(vigilante).fill("vigilante"), ...Array(witch).fill("witch"), ...Array(serialKiller).fill("serial_killer"), ...Array(jester).fill("jester"), ...Array(cupid).fill("cupid"), ...Array(escort).fill("escort"), ...Array(revealer).fill("revealer"), ...Array(tracker).fill("tracker"), ...Array(survivor).fill("survivor"), ...Array(judge).fill("judge"), ...Array(switcher).fill("switcher"), ...Array(detectiveCount).fill("detective"), ...Array(framedCitizen).fill("framed_citizen"), ...Array(players.length - totalRoles).fill("citizen")]);
       (selectedRoles as any).leader_election = null;
       const assignments = players.map((player, i) => {
         const ack = player.is_bot === true;
-        const state = roles[i] === "vigilante" ? { bullets: 1, ack } : roles[i] === "witch" ? { life: true, poison: true, ack } : roles[i] === "survivor" ? { startingPlayers: players.length, ack } : { ack };
+        const state = roles[i] === "vigilante" ? { bullets: 1, ack } : roles[i] === "witch" ? { life: true, poison: true, ack } : roles[i] === "survivor" ? { startingPlayers: players.length, ack } : roles[i] === "switcher" ? { switcherUsed: false, ack } : { ack };
         return { id: player.id, role: roles[i], state };
       });
       const { data: transition, error } = await db.rpc(action === "restart" ? "mafia_restart_match" : "mafia_start_match", {
