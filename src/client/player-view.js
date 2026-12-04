@@ -37,7 +37,7 @@ function renderPlayerContent() {
   if (game.phase === 'reveal') { if (!roleAcknowledged()) roleReveal(); else $('#app').innerHTML = `${phaseBar()}<div class="card hero"><div class="role-title">✅ جاهز</div><p>انتظر بقية اللاعبين ثم يبدأ الليل.</p><div class="counter">${game.roleReadyCount} / ${game.players.length}</div></div>`; return; }
   if (!roleAcknowledged()) { roleReveal(); return; }
   if (game.phase === 'night') renderNight();
-  else if (game.phase === 'day') { renderDay(); $('#app').insertAdjacentHTML('afterbegin', discussionPanel(false)+(me.role==='detective'?investigationPanel():'')); }
+  else if (game.phase === 'day') { renderDay(); $('#app').insertAdjacentHTML('afterbegin', discussionPanel(false)+(['detective','tracker'].includes(me.role)?investigationPanel():'')); }
   else if (game.phase === 'trial') renderTrialPlayer();
   else if (game.phase === 'verdict') renderVerdict();
   else renderVote();

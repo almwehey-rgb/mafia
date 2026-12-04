@@ -26,10 +26,11 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     if (x.role === "jailer") return players.some((p) => p.alive && p.id === room.jailed_player) && room.jailer_executions > 0;
     if (x.role === "vigilante") return false;
     if (x.role === "revealer") return !roleState(x).mafiaCountResult;
+    if (x.role === "tracker") return true;
     if (x.role === "doctor") return doctorAvailable(room);
     if (x.role === "witch") return roleState(x).life !== false || roleState(x).poison !== false;
     if (x.role === "cupid") return room.round === 2 && selected(x).length < 2;
-    return ["doctor", "detective", "serial_killer", "escort", "revealer"].includes(x.role);
+    return ["doctor", "detective", "serial_killer", "escort", "revealer", "tracker"].includes(x.role);
   });
   const nightReady = nightRoles.every((x) => x.role === "detective" ? selected(x).length >= limit : x.role === "cupid" ? selected(x).length >= 2 : Boolean(x.action_target));
   return {
@@ -75,6 +76,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       doctorProtectionRounds: me.role === "doctor" ? null : undefined,
       mafiaLocked: mafiaRole(me.role) ? locked : undefined,
       mafiaCountResult: me.role === "revealer" ? roleState(me).mafiaCountResult || null : undefined,
+      trackerResults: me.role === "tracker" ? roleState(me).trackerResults || [] : undefined,
       investigationResults: me.role === "detective" ? results(me).filter((r: any) => r.round < room.round || !(room.phase === "night" || (room.phase === "paused" && settings.paused_phase === "night"))) : undefined,
       selectedIds: me.role === "detective" || me.role === "cupid" ? selected(me) : undefined,
       charges: ["vigilante", "witch"].includes(me.role) ? roleState(me) : undefined,
