@@ -1,7 +1,7 @@
 const reviewCardViews = new Map();
 const mafiaTeamViews = new Map();
 const kidsCardRoles = new Set(['mafia_boss','mafia','detective','doctor','citizen']);
-function roleCardAsset(role,thumbnail=false,kids=false){return `/assets/${kids&&kidsCardRoles.has(role)?'role-cards-kids':'role-cards-v3'}/${role}${thumbnail?'-thumb':''}.webp`;}
+function roleCardAsset(role,thumbnail=false,kids=false){const assetRole=role==='framed_citizen'?'citizen':role;return `/assets/${kids&&kidsCardRoles.has(role)?'role-cards-kids':'role-cards-v3'}/${assetRole}${thumbnail?'-thumb':''}.webp`;}
 function selectRoleView(card,open){
  card=card.closest('.role-reader');
  card.dataset.view=open?'details':'image';
@@ -49,7 +49,7 @@ function mountHomeCharacters() {
  homeGalleryObserver.observe(gallery);
 }
 let homeCardIndex=0, homeCardPointer=null, homeCardWheelAt=0;
-const homeCardRoles=['mafia_boss','detective','mafia','citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
+const homeCardRoles=['mafia_boss','detective','mafia','citizen','framed_citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
 function homeCharacters() {
  return `<section class="home-carousel" aria-label="شخصيات اللعبة — اسحب للتنقل أو استخدم الأسهم" tabindex="0" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();moveHomeCard(1)}if(event.key==='ArrowRight'){event.preventDefault();moveHomeCard(-1)}"><div class="home-carousel-stage" onpointerdown="startHomeCardDrag(event)" onpointermove="dragHomeCard(event)" onpointerup="endHomeCardDrag(event)" onpointercancel="endHomeCardDrag(event,true)" onlostpointercapture="if(homeCardPointer)endHomeCardDrag(event,true)" onwheel="wheelHomeCard(event)">${homeCardRoles.map((role,i)=>`<figure class="carousel-card" style="${homeCardStyle(i,homeCardIndex)}" aria-hidden="${i!==homeCardIndex}"><img src="${roleCardAsset(role,true)}" alt="${escapeHtml(roleLabel(role))}" width="512" height="768" draggable="false"></figure>`).join('')}</div><span class="home-carousel-announcement" aria-live="polite">${escapeHtml(roleLabel(homeCardRoles[homeCardIndex]))}</span></section>`;
 }
