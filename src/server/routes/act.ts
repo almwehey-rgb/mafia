@@ -16,7 +16,7 @@ async function routeAct(context:RoomRouteContext) {
         const {data,error}=await query.select("id");if(error)throw error;
         if(!data?.length)return out({error:"STALE_ACTION"},409);
       } else if (me.role === "switcher") {
-        if (!revealSwitcher || !enabledRoles(room.enabled_roles).switcher || roleState(me).switcherUsed === true || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
+        if (!revealSwitcher || roleState(me).ack === true || !enabledRoles(room.enabled_roles).switcher || roleState(me).switcherUsed === true || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
         const switcherRole = me.role;
         const switcherInvestigation = me.investigation_result || "[]";
         const targetRole = target.role;
