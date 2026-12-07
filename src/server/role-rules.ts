@@ -29,6 +29,7 @@ const enabledRoles = (value: any) => {
   mafia_kill_mode: mafiaKillStartRound === 0 ? "disabled" : mafiaKillStartRound === 1 ? "always" : mafiaKillStartRound === 2 ? "after_first" : "scheduled",
   mafia_kill_enabled: mafiaKillStartRound > 0,
   mafia_no_repeat: value?.mafia_no_repeat === true,
+  mafia_recruitment: value?.mafia_recruitment === true && value?.kids_mode !== true,
   doctor_no_repeat: value?.doctor_no_repeat !== false,
   reveal_dead_roles: value?.reveal_dead_roles === true,
   allow_no_vote: value?.allow_no_vote !== false,
@@ -53,6 +54,25 @@ const mafiaKillEnabledForRound = (room: any) => {
 };
 const roleState = (player: any) => player?.role_state && typeof player.role_state === "object" ? player.role_state : {};
 const mafiaLastTarget = (players: any[]) => players.find((player) => mafiaRole(player.role) && roleState(player).lastMafiaTarget)?.role_state.lastMafiaTarget || null;
+const currentRecruitment = (room:any) => room.enabled_roles?.recruitment_state?.round === room.round ? room.enabled_roles.recruitment_state : null;
+function recruitmentWaiting(room:any) {
+  const attempt=currentRecruitment(room);
+  const at=room.phase==='paused'?new Date(room.phase_paused_at).getTime():Date.now();
+  // Use the same response window for every target, even an ineligible role or
+  // an early refusal. Readiness must not become an oracle for secret roles.
+  return Boolean(attempt&&!attempt.resolved&&at<attempt.deadline);
+}
+function canOfferRecruitment(room:any,players:any[],player:any) {
+  return Boolean(enabledRoles(room.enabled_roles).mafia_recruitment&&room.phase==='night'&&mafiaKillEnabledForRound(room)&&!phaseExpired(room)
+    &&player?.alive&&player.role==='mafia_boss'&&!player.action_target&&!room.enabled_roles?.recruitment_state&&!isMafiaLocked(room,players)
+    &&player.id!==room.jailed_player&&!players.some(p=>p.alive&&p.role==='escort'&&p.id!==room.jailed_player&&p.action_target===player.id));
+}
+function recruitmentView(room:any,players:any[],player:any) {
+  const attempt=room.enabled_roles?.recruitment_state;
+  return {used:Boolean(attempt),canOffer:canOfferRecruitment(room,players,player),active:Boolean(currentRecruitment(room)&&!attempt.resolved),
+    targetName:attempt?players.find(p=>p.id===attempt.targetId)?.name||'':null,
+    outcome:attempt?.resolved?(attempt.joined?'joined':'failed'):null};
+}
 // Merge a small state change without erasing a concurrent vote, charge or claim.
 async function patchRoleState(code: string, player: any, patch: Record<string, any>) {
   let state = roleState(player);
@@ -73,6 +93,17 @@ const phaseSeconds = (room: any) => [30,60,90].includes(+room.enabled_roles?.pha
 const phaseDeadline = (room: any) => new Date(room.phase_started_at).getTime() + phaseSeconds(room) * 1000;
 const phaseExpired = (room: any) => !(room.enabled_roles?.automatic_game && room.enabled_roles?.action_deadline === false) && room.phase !== "paused" && !room.enabled_roles?.pending_shot && Number.isFinite(phaseDeadline(room)) && Date.now() >= phaseDeadline(room);
 
+function discussionTiming(saved, at) {
+  let index = saved.cursor, currentTurnStartedAt = saved.turnStartedAt;
+  const duration = i => (saved.turnSeconds?.[i] || saved.seconds) * 1000;
+  if (saved.mode === 'turns') {
+    while (index < saved.order.length && at >= currentTurnStartedAt + duration(index)) {
+      currentTurnStartedAt += duration(index++);
+    }
+  }
+  const deadline = saved.mode === 'group' ? saved.endsAt : currentTurnStartedAt + (index < saved.order.length ? duration(index) : 0);
+  return { index, currentTurnStartedAt, deadline, turnKind: saved.turnKinds?.[index] || 'normal' };
+}
 function discussionView(room: any, now = Date.now()) {
   const settings = enabledRoles(room.enabled_roles);
   if(settings.automatic_game)return {status:'off',complete:true};
@@ -80,8 +111,7 @@ function discussionView(room: any, now = Date.now()) {
   if (settings.discussion_mode === "off") return { status: "off", complete: true };
   if (!saved || saved.round !== room.round) return { status: "waiting", complete: false, mode: settings.discussion_mode };
   const at = saved.pausedAt || now;
-  const index = saved.cursor + (saved.mode === "turns" ? Math.max(0, Math.floor((at - saved.turnStartedAt) / (saved.seconds * 1000))) : 0);
+  const { index, currentTurnStartedAt, deadline, turnKind } = discussionTiming(saved, at);
   const complete = saved.finished || (saved.mode === "group" ? at >= saved.endsAt : index >= saved.order.length);
-  const deadline = saved.mode === "group" ? saved.endsAt : saved.turnStartedAt + (index - saved.cursor + 1) * saved.seconds * 1000;
-  return { ...saved, status: complete ? "done" : saved.pausedAt ? "paused" : "active", complete: Boolean(complete), index, speakerId: !complete && saved.mode === "turns" ? saved.order[index] : null, deadline, remainingMs: complete ? 0 : Math.max(0, deadline - at) };
+  return { ...saved, status: complete ? "done" : saved.pausedAt ? "paused" : "active", complete: Boolean(complete), index, currentTurnStartedAt, turnKind, speakerId: !complete && saved.mode === "turns" ? saved.order[index] : null, deadline, remainingMs: complete ? 0 : Math.max(0, deadline - at) };
 }

@@ -30,8 +30,9 @@ function updatePhaseTimer() {
   for(const button of document.querySelectorAll('[data-timeout-action]')) {
     const action=button.dataset.timeoutAction;
     const ready=action==='resolveNight'?(game?.nightReady||firstNightWithoutDetective()):game?.voteCount>=Math.max(0,alivePlayers().length-(game.phase==='verdict'?1:0));
-    button.disabled=!(ready||phaseTimeExpired());
+    button.disabled=(action==='resolveNight'&&game?.nightResolutionBlocked)||!(ready||phaseTimeExpired());
   }
+  updateRecruitmentClock();
   updateDiscussionClocks();
   updateHostProgress();
   const el = $('#phaseTimer');

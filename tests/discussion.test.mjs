@@ -138,7 +138,7 @@ test('Solo player can draw between a real bot detective and a fake bot detective
  const first=await f.call('startDiscussion',f.host);
  assert.equal(first.status,200);
  assert.deepEqual(new Set(first.body.discussion.roulette.candidates),new Set(['b','c']));
- assert.deepEqual(first.body.discussion.order,['b','c','a']);
+ assert.deepEqual(first.body.discussion.order,['b','c','a','b','c']);
  assert.equal(f.players[2].role_state.discussionClaim,true);
  f.rooms[0].round=2;
  const second=await f.call('startDiscussion',f.host);

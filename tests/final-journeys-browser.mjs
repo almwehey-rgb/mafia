@@ -38,7 +38,7 @@ async function participant(width) {
  return {context,page,control};
 }
 try {
- for(const count of [4,7,10,14,20]) {
+ for(const count of process.env.SINGLE_MATCH ? [7] : [4,7,10,14,20]) {
   const started=Date.now();
   const host=await participant(1280),player=await participant(390);
   await host.page.goto('https://mafia.test/?admin=1');
@@ -59,6 +59,13 @@ try {
    const joined=await call('join',{code:auth.code,id:'p'+i,name:'لاعب '+i});
    seats.push({code:auth.code,id:'p'+i,playerToken:joined.playerToken});
   }
+  await host.page.evaluate(()=>setSetupStep(3));
+  const betrayal=host.page.locator("button[onclick=\"toggleOption('mafia_recruitment')\"]");
+  await betrayal.waitFor({state:'visible'});
+  await betrayal.click();
+  assert.equal(await betrayal.getAttribute('aria-pressed'),'true');
+  await betrayal.click();
+  assert.equal(await betrayal.getAttribute('aria-pressed'),'false');
   const settings={doctor:count>=7,detective:true,lawyer:false,jailer:false,full_trial:false,discussion_mode:'turns'};
   await call('start',{...auth,mafiaCount:1,detectiveCount:1,enabledRoles:settings});
   await player.page.waitForFunction(()=>game?.phase==='reveal');

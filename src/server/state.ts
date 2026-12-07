@@ -18,11 +18,6 @@ async function autoAdvanceSolo(code:string, room:any, players:any[]) {
   if (room.phase === 'day') {
     const discussion=discussionView(room);
     if (!room.enabled_roles?.discussion_state || discussion.round !== room.round) await routeStartDiscussion({...base,action:'startDiscussion'});
-    else if (discussion.status === 'active' && Date.now() >= (discussion.mode === 'turns' ? discussion.turnStartedAt + discussion.seconds*1000 : discussion.endsAt)) {
-      const saved=room.enabled_roles.discussion_state;
-      const next = discussion.mode === 'turns' && discussion.index + 1 < saved.order.length ? {...saved,cursor:discussion.index+1,turnStartedAt:Date.now(),version:saved.version+1} : {...saved,finished:true,version:saved.version+1};
-      await db.from('mafia_rooms').update({enabled_roles:{...room.enabled_roles,discussion_state:next}}).eq('code',code).eq('phase','day').eq('enabled_roles->discussion_state->>id',saved.id).eq('enabled_roles->discussion_state->>version',String(saved.version));
-    }
     ({room,players}=await load(code));
     if (discussionView(room).complete) { await botDayActions(room,players); ({room,players}=await load(code)); await routeStartVote({...base,action:'startVote',room,players}); }
   }
@@ -33,8 +28,11 @@ async function autoAdvanceSolo(code:string, room:any, players:any[]) {
   }
   if (room.phase === 'trial' && room.accused_player) { await routeAdvanceVerdict({...base,action:'advanceVerdict',room,players}); }
   if (room.phase === 'night') {
-    const needs=(p:any)=>p.alive&&!p.is_bot&&!p.jailed&&((p.role==='detective'&&room.round<=detectiveQuestionCount(room.detective_questions))||['mafia','mafia_boss','doctor','lawyer','jailer','witch','serial_killer','cupid','escort','revealer'].includes(p.role));
-    if (players.filter(needs).every((p:any)=>p.action_target) || !players.some(needs)) await routeResolveNight({...base,action:'resolveNight',room,players});
+    if (!recruitmentWaiting(room)&&(publicView(room,players,undefined,true).nightReady || phaseExpired(room))) {
+      if(currentRecruitment(room)&&!requestDatabase.getStore()!.plan)requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
+      await routeResolveNight({...base,action:'resolveNight',room,players});
+      return await load(code);
+    }
   }
   return {room,players};
 }
@@ -43,7 +41,7 @@ async function autoAdvanceMatch(code:string,room:any,players:any[]) {
   const alive=players.filter(p=>p.alive),expired=phaseExpired(room),key=`${room.round}:${room.phase}`;
   let action='';
   if(room.phase==='reveal'&&players.length&&players.every(p=>roleState(p).ack===true))action='beginNight';
-  if(room.phase==='night'&&(publicView(room,players,undefined,true).nightReady||expired))action='resolveNight';
+  if(room.phase==='night'&&!recruitmentWaiting(room)&&(publicView(room,players,undefined,true).nightReady||expired))action='resolveNight';
   if(['vote','nomination','verdict'].includes(room.phase)){
     const required=alive.filter(p=>room.phase!=='verdict'||p.id!==room.accused_player);
     if(required.every(p=>p.vote_target)||expired)action='resolveVote';
