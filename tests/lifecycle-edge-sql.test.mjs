@@ -10,16 +10,7 @@ import {sqlClientFactory} from './helpers/sql-client.mjs';
 import {edgeFixture} from './helpers/edge-fixture.mjs';
 
 test('Real Edge handler and SQL complete two matches with a changed roster and private reconnect',async()=>{
- const db=new PGlite();try{
-  await db.exec(readFileSync(new URL('./fixtures/production-schema.sql',import.meta.url),'utf8'));
-  await db.exec(readFileSync(new URL('../supabase/migrations/202609120001_room_lifecycle.sql',import.meta.url),'utf8'));
-  await db.exec(readFileSync(new URL('../supabase/migrations/202609120002_atomic_transitions.sql',import.meta.url),'utf8'));
-   await db.exec(readFileSync(new URL('../supabase/migrations/20260913121414_atomic_join_seat.sql',import.meta.url),'utf8'));
-  await db.query('insert into mafia_host_auth(pin_hash) values($1)',[createHash('sha256').update('test-pin').digest('hex')]);
-  let handler;const context=vm.createContext({AsyncLocalStorage,crypto:webcrypto,Uint8Array,TextEncoder,Response,URL,console,
-   createClient:sqlClientFactory(db),Deno:{env:{get:()=> 'test-only'},serve:fn=>{handler=fn;}}});
-  const source=stripTypeScriptTypes(readFileSync(new URL('../supabase/functions/mafia-room/index.ts',import.meta.url),'utf8').replace(/^import .*;\r?\n/gm,''));
-  vm.runInContext(source,context);
+ const {db,handler}=await edgeFixture({fresh:true});try{
   let code,version=0;
   const call=async(action,args={},status=200)=>{
    const response=await handler(new Request('https://isolated.test/',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action,code,lifecycleVersion:version,...args})}));
@@ -27,7 +18,7 @@ test('Real Edge handler and SQL complete two matches with a changed roster and p
    if(body.lifecycleVersion!==undefined)version=body.lifecycleVersion;
    return body;
   };
-  const login=await call('hostLogin',{pin:'test-pin'});
+  const login=await call('hostLogin',{pin:'12345678'});
   const created=await call('create',{hostAccessToken:login.hostAccessToken});code=created.code;
   const host={hostToken:created.hostToken};const seats=new Map();
   const join=async id=>{const r=await call('join',{id,name:id});seats.set(id,{id,playerToken:r.playerToken});return r;};
