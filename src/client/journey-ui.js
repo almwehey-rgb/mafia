@@ -63,20 +63,6 @@ function rememberEliminationEffect(key) {
     localStorage.setItem(eliminationEffectStorageKey,JSON.stringify([...keys.filter(item=>item!==key),key].slice(-60)));
   } catch {}
 }
-function eliminationEmblem(kind) {
-  const paths={
-    mafia:'<path d="M62 13 48 58 37 70l-8-8 12-11Z"/><path d="m30 49 25 25M35 68 21 83m-5-5 10 10"/>',
-    vote:'<path d="M50 18v64M28 84h44M22 32h56M50 18l-6 10h12Z"/><path d="m25 32-12 27h24ZM75 32 63 59h24Z"/><path d="M13 62q12 16 24 0m26 0q12 16 24 0"/>',
-    serial:'<path d="M34 15 18 78l21-20M57 11 40 87l20-26M80 18 65 83l19-22"/>',
-    poison:'<path d="M39 13h22m-18 0v24L23 72q-7 15 10 15h34q17 0 10-15L57 37V13M32 62h36"/><circle cx="46" cy="70" r="2"/><circle cx="58" cy="77" r="2"/><path d="m48 31 4-7m11 26 4-8"/>',
-    execution:'<path d="M22 85V39a28 28 0 0 1 56 0v46ZM22 39h56M36 16v69M50 11v74M64 16v69M22 66h56"/>',
-    shot:'<circle cx="50" cy="50" r="29"/><circle cx="50" cy="50" r="8"/><path d="M50 8v24m0 36v24M8 50h24m36 0h24"/>',
-    lovers:'<path d="M45 27C17 5 2 40 22 59l24 25M56 26C80 7 99 38 78 59L56 83M52 23l-8 20 14 12-11 22"/>',
-    expelled:'<path d="M54 19H22v64h32M53 50h35L74 36m14 14L74 64M34 25v52"/>',
-    other:'<path d="m50 12 36 38-36 38L14 50ZM50 31v24m0 12v2"/>'
-  };
-  return `<svg viewBox="0 0 100 100" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[kind]||paths.other}</svg>`;
-}
 function showEliminationEffect() {
   if(game?.me?.alive!==false)return;
   const eliminations=visibleEliminations();
@@ -85,27 +71,23 @@ function showEliminationEffect() {
   const key=[game.code,game.matchId,eliminated.id,eliminated.at||'legacy'].join(':');
   if(hasSeenEliminationEffect(key))return;
   const kind=eliminationKind(eliminated.reason);
+  const icons={mafia:'🗡️',vote:'⚖️',serial:'🩸',poison:'☠️',execution:'🔒',shot:'🎯',lovers:'💔',expelled:'⛔',mixed:'✦',other:'✦'};
   const titles={mafia:['اغتيال في الظلام','Mafia assassination'],vote:['حسم التصويت','Vote decided'],serial:['ضربة القاتل المتسلسل','Serial killer strike'],poison:['سم الساحرة','Witch poison'],execution:['حكم السجّان','Jailer execution'],shot:['الطلقة الأخيرة','Final shot'],lovers:['مصير الحبيبين','Linked fate'],expelled:['استبعاد من المضيف','Host expulsion'],mixed:['أحداث الليلة','Night events'],other:['خرج لاعب من المباراة','A player left the game']};
   const names=escapeHtml(eliminated.name);
   closeEliminationEffect();
   const effect=document.createElement('div');
   effect.id='eliminationEffect';
-  effect.className=`elimination-effect effect-${kind}`;
+  effect.className=`classic-exit effect-${kind}`;
   effect.setAttribute('role','dialog');
   effect.setAttribute('aria-modal','true');
   effect.setAttribute('aria-label',discussionText(...titles[kind]));
-  effect.innerHTML=`<div class="exit-atmosphere" aria-hidden="true"><span class="exit-beam"></span><span class="exit-orbit"></span>${Array.from({length:18},(_,i)=>`<i style="--i:${i};--x:${(i*37)%100}%;--drift:${(i%2?1:-1)*(20+i*3)}px;--delay:${(i%6)*.12}s"></i>`).join('')}</div><span class="exit-shutter exit-shutter-top" aria-hidden="true"></span><span class="exit-shutter exit-shutter-bottom" aria-hidden="true"></span><span class="elimination-effect-flash" aria-hidden="true"></span><span class="elimination-effect-ring" aria-hidden="true"></span><div class="exit-cinema-brand" aria-hidden="true">M A F I A <span>◆</span> N I G H T</div><div class="elimination-effect-scene"><p class="elimination-effect-kicker">${discussionText('انتهى دورك في هذه المباراة','YOUR PART IN THIS MATCH HAS ENDED')}</p><div class="exit-sigil"><span class="elimination-effect-icon">${eliminationEmblem(kind)}</span><span class="exit-sigil-mark" aria-hidden="true">◆</span></div><h2>${discussionText(...titles[kind])}</h2><p class="elimination-effect-names">${names}</p><div class="exit-cause-line" aria-hidden="true"><span></span>◆<span></span></div><p class="exit-afterword">${discussionText('تبقى الأسرار… وتستمر اللعبة','The secrets remain. The game continues.')}</p></div><footer class="exit-cinema-footer"><button type="button" class="btn elimination-effect-skip" onclick="closeEliminationEffect()">${discussionText('تجاوز المشهد','Skip scene')} <span aria-hidden="true">←</span></button><span class="elimination-effect-progress" aria-hidden="true"></span></footer>`;
-  effect.innerHTML=bloodyExitLayer(kind)+effect.innerHTML;
+  effect.innerHTML=`<span class="classic-exit-flash" aria-hidden="true"></span><span class="classic-exit-ring" aria-hidden="true"></span><div class="classic-exit-scene"><span class="classic-exit-icon" aria-hidden="true"><span class="ui-label" data-no-translate>${icons[kind]}</span></span><p class="classic-exit-kicker">${discussionText('حدث في المباراة','Game event')}</p><h2>${discussionText(...titles[kind])}</h2><p class="classic-exit-names">${names}</p><span class="classic-exit-progress" aria-hidden="true"></span><button type="button" class="btn classic-exit-skip" onclick="closeEliminationEffect()">${discussionText('تجاوز','Skip')}</button></div>`;
   effect.addEventListener('keydown',event=>{if(event.key==='Escape')closeEliminationEffect();});
   document.body.appendChild(effect);
   rememberEliminationEffect(key);
   if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches&&document.visibilityState==='visible')navigator.vibrate?.(({mafia:[180,70,260,80,180],vote:[100,80,180,80,250],serial:[240,90,260,80,150],poison:[160,110,190,90,120],execution:[250,100,230],shot:[90,50,290,80,180],lovers:[130,100,180,100,130],expelled:[180,90,220],mixed:[180,90,220],other:[140,80,180]})[kind]);
   eliminationEffectTimer=setTimeout(closeEliminationEffect,5000);
   effect.querySelector('button')?.focus({preventScroll:true});
-}
-function bloodyExitLayer(kind){
- const splashes=Array.from({length:22},(_,i)=>`<circle cx="${(i*43)%100}" cy="${(i*29)%100}" r="${2+i%7}"/>`).join('');
- return `<div class="blood-theatre blood-${kind}" aria-hidden="true"><svg class="blood-spray blood-spray-left" viewBox="0 0 100 100"><path d="M0 0h60L45 14l30 8-41 8 17 17-28-6 10 36-18-20-8 35L0 100Z"/>${splashes}</svg><svg class="blood-spray blood-spray-right" viewBox="0 0 100 100"><path d="M0 0h60L45 14l30 8-41 8 17 17-28-6 10 36-18-20-8 35L0 100Z"/>${splashes}</svg><div class="blood-cuts"><i></i><i></i><i></i></div><div class="blood-drips">${Array.from({length:7},(_,i)=>`<i style="--drop:${i};--drop-height:${12+(i*11)%29}vh"></i>`).join('')}</div><span class="exit-verdict-stamp">${kind==='vote'?'حُكم بالخروج':kind==='expelled'?'تم الاستبعاد':'انتهت نجاتك'}</span></div>`;
 }
 function eliminationNotice() {
   const causes = {

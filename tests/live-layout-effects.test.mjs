@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const journey=await readFile(new URL('../src/client/journey-ui.js',import.meta.url),'utf8');
+// Unit-test the effects without starting the entire application.
+const journey=(await readFile(new URL('../src/client/journey-ui.js',import.meta.url),'utf8')).replace(/\bhome\(\);\s*$/, '');
 const css=await readFile(new URL('../dist/compact-live.css',import.meta.url),'utf8');
 test('Victory scenes reach players and spectators, last five seconds, skip and do not replay',()=>{
  for(const winner of ['mafia','village'])for(const me of [null,{alive:true},{alive:false}]){
@@ -44,10 +45,10 @@ test('exit scene lasts five seconds, can close, and does not replay on polling',
   assert.equal(duration,5000);
   assert.equal(appended,1);
   assert.equal(vibrations,1);
-  assert.match(effect.className,/effect-mafia/);
+  assert.match(effect.className,/classic-exit effect-mafia/);
   assert.match(effect.innerHTML,/تجاوز/);
-  assert.match(effect.innerHTML,/elimination-effect-flash/);
-  assert.match(effect.innerHTML,/elimination-effect-ring/);
+  assert.match(effect.innerHTML,/classic-exit-flash/);
+  assert.match(effect.innerHTML,/classic-exit-ring/);
   vm.runInContext('showEliminationEffect()',context);
   assert.equal(appended,1);
   vm.runInContext('closeEliminationEffect()',context);
