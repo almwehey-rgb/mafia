@@ -23,6 +23,7 @@ try {
  await page.setViewportSize({width:390,height:844});
  for(const kids of [true,false])for(const role of ['mafia_boss','mafia','detective','doctor','citizen']){
  await page.evaluate(({kids,role})=>{game={code:'TEST',matchId:'kids',phase:'reveal',players:[],enabledRoles:{kids_mode:kids},me:{id:'me',role,alive:true,acknowledged:false,mafiaTeam:[]}};playerId='me';renderPlayer();},{kids,role});
+ await page.getByRole('button',{name:'اكشف دوري'}).click();
  const img=page.locator('.personal-role-card img');await img.evaluate(i=>i.decode());
  assert.ok((await img.getAttribute('src')).includes(kids?'role-cards-kids/':'role-cards-v3/'));
  assert.ok(await img.evaluate(i=>i.naturalWidth>0));
@@ -42,7 +43,7 @@ try {
  assert.match(await page.locator('.role-reader img').getAttribute('src'),/role-cards-kids\/doctor.webp/);
  // A stale kids setup must never override a normal match, even in its guide.
  await page.evaluate(()=>{game.enabledRoles.kids_mode=false;enabledRoles.kids_mode=true;showGuide(true);});
- assert.equal(await page.locator('.role-reader img').count(),14);
+ assert.equal(await page.locator('.role-reader img').count(),await page.evaluate(()=>Object.keys(roleNames).length));
  assert.equal(await page.locator('img[src*="role-cards-kids"]').count(),0);
  assert.equal(await page.getByRole('button',{name:'كروت الأطفال',exact:true}).count(),0);
  await page.evaluate(()=>{document.querySelector('#app').innerHTML=interactiveRoleCard('doctor',{review:true,image:'/assets/role-cards-kids/doctor.webp'});});
@@ -54,6 +55,7 @@ try {
  }
  await page.evaluate(()=>{game.enabledRoles.kids_mode=true;});
  await page.evaluate(()=>{game.me.role='doctor';game.phase='reveal';renderPlayer();});
+ await page.getByRole('button',{name:'اكشف دوري'}).click();
  const card=await page.locator('.personal-role-card').boundingBox();
  assert.ok(Math.abs(card.width/card.height-394/661)<.01);
  await page.screenshot({path:'artifacts/kids-frame-fixed.png',fullPage:true});

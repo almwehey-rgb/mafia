@@ -700,6 +700,8 @@ test('Resume keeps saved credentials on network failure and reads the matching r
  const session={code:'8754',host:false,playerId:'a',playerToken:'secret'};
  const saved=new Map([['mafia-session',JSON.stringify(session)]]);let offline=false;
  const c=vm.createContext({window:{addEventListener(){}},document:{addEventListener(){}},localStorage:{getItem:k=>saved.get(k)||null,removeItem:k=>saved.delete(k)},sessionKey:code=>'mafia-session-'+code,profileToken:'profile',api:async()=>{throw new Error('network')},renderResumeCard:(s,flag)=>{offline=flag},clearSession:()=>saved.delete('mafia-session')});
+ c.pollingEpoch=0;
+ vm.runInContext(readFileSync(new URL('../src/client/session-storage.js',import.meta.url),'utf8'),c);
  vm.runInContext(src.slice(src.indexOf('function readSavedSession('),src.indexOf('function renderResumeCard(')),c);
  vm.runInContext(src.slice(src.indexOf('async function resumeGame('),src.indexOf('function startPolling(')),c);
  assert.equal(vm.runInContext("readSavedSession('9999')",c),null);

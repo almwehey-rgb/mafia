@@ -4,6 +4,20 @@ function roleProperties() {
   return detailedRoleProperties(game.me.role,true);
 }
 let personalCardState = {key:'',open:false};
+let disclosedCard='';
+function cardAssignment(){
+  const me=game.me;
+  return JSON.stringify([game.code,game.matchId,me.id,me.role,me.inheritedRole?.round]);
+}
+function discloseCard(){
+  disclosedCard=cardAssignment();
+  renderPlayer();
+  document.querySelector('.personal-role-card, [onclick="acknowledgeRole()"]')?.focus();
+}
+function showCardCover(){
+  document.querySelector('.player-tools')?.remove();
+  $('#app').innerHTML='<section class="card hero personal-role-reveal"><button type="button" class="btn gold wide" onclick="discloseCard()">'+discussionText('اكشف دوري','Reveal my role')+'</button></section>';
+}
 function personalRoleCard(compact=false) {
   const role=game?.me?.role;
   if(!Object.prototype.hasOwnProperty.call(roleNames,role))return '';

@@ -16,6 +16,7 @@ try{
  await page.evaluate(()=>{game.phase='day';game.me.role='witch';game.me.inheritedRole={role:'witch',round:2};game.me.roleAbilityReady=false;delete game.me.recruitmentOffer;renderPlayer();});
  assert.ok(await page.getByText(/وصلك دور جديد/).isVisible());assert.ok(await page.getByText(/تبدأ قدرتك من الليلة التالية/).isVisible());
  await page.evaluate(()=>{game.me.role='jester';game.me.inheritedRole={role:'jester',round:2,confirmed:false};renderPlayer();});
+ await page.getByRole('button',{name:'اكشف دوري'}).click();
  assert.ok(await page.getByText(/إذا خرجت بالتصويت قبل تأكيد البطاقة/).isVisible());
  await page.evaluate(()=>{game.phase='night';game.round=3;game.me={id:'p0',role:'mafia_boss',alive:true,acknowledged:true,mafiaTeam:[{id:'p0',name:'الرئيس'}],recruitment:{canOffer:true}};renderPlayer();});
  assert.ok(await page.getByText(/تجنيد أي دور خارج المافيا/).isVisible());

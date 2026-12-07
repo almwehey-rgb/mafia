@@ -110,6 +110,13 @@ body:has(.personal-role-reveal) .personal-role-reveal .role-reader.turning-role 
 body:has(.personal-role-reveal) .turning-role .role-image-view {
   background: #111816;
 }
+body:has(.personal-role-reveal) .personal-role-reveal .role-reader.turning-role.kids-role-card {
+  width: min(100%, 394px) !important;
+  height: auto !important;
+  aspect-ratio: 394 / 661 !important;
+}
+body .personal-role-reveal.card:has(.switcher-reveal) { overflow-y: auto; }
+body .personal-role-reveal:has(.switcher-reveal) .role-presentation { flex: none; height: min(55dvh, 600px); }
 body:has(.personal-role-reveal) .turning-role .role-image-view::before {
   content: '';
   position: absolute;

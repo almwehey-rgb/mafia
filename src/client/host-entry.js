@@ -53,7 +53,7 @@ async function logoutHost() {
   pollingEpoch++; clearTimeout(pollTimer);closeSheet();
   hostAccessToken='';hostToken='';playerToken='';playerId='';game=null;delegatedHostMode=false;
   const keys=[];for(let i=0;i<localStorage.length;i++)keys.push(localStorage.key(i));
-  for(const key of keys)if(key==='mafia-host-access-token'||key==='mafia-session'||key.startsWith('mafia-session-'))localStorage.removeItem(key);
+  for(const key of keys)if(key==='mafia-host-access-token'||key==='mafia-session'||key.startsWith('mafia-session-')||key.startsWith('mafia-pending-host-seat-'))localStorage.removeItem(key);
   document.querySelector('.player-tools')?.remove();renderHostLogin();
 }
 function renderHostHome() {

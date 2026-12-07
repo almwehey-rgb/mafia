@@ -21,6 +21,7 @@ await page.route('**/*',async route=>{
 try {
  await page.goto('https://mafia.test/');
  await page.evaluate(()=>{playerId='me';game={code:'TEST',matchId:'new',phase:'reveal',players:[],enabledRoles:{},me:{id:'me',role:'mafia_boss',alive:true,acknowledged:false,mafiaTeam:[{name:'عبدالله'},{name:'خالد'}]}};renderPlayer();});
+ await page.getByRole('button',{name:'اكشف دوري'}).click();
  for(const width of [390,1280]){
  await page.setViewportSize({width,height:900});
  const box=await page.locator('.personal-role-card').boundingBox();

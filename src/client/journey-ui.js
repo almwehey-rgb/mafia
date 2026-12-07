@@ -292,10 +292,21 @@ function mafiaTeamPanels(){
 function renderPlayer(){
   // Keep the private role reveal independent of post-reveal Mafia controls.
   // Those controls must never prevent a newly assigned boss from seeing the card.
-  if(game?.me?.alive && !roleAcknowledged() && !['lobby','paused','finished'].includes(game.phase)){
-    roleReveal();
-    enhanceJourney(false);
-    return;
+  const awaitingCard=game?.me?.alive && (!roleAcknowledged() || game.me.inheritedRole?.confirmed===false);
+  if(awaitingCard && !['lobby','paused','finished'].includes(game.phase)){
+    const covered=disclosedCard!==cardAssignment();
+    if(covered || !roleAcknowledged()){
+      const active=document.activeElement;
+      const selector=active?.matches('.personal-role-card')?'.personal-role-card':
+        active?.matches('[onclick="acknowledgeRole()"]')?'[onclick="acknowledgeRole()"]':
+        active?.matches('[onclick="discloseCard()"]')?'[onclick="discloseCard()"]':null;
+      if(covered)showCardCover();else roleReveal();
+      enhanceJourney(false);
+      if(selector)document.querySelector(selector)?.focus({preventScroll:true});
+      return;
+    }
+  }else{
+    disclosedCard='';
   }
   renderWithNotices(renderPlayerContent);
   enhanceJourney(false);

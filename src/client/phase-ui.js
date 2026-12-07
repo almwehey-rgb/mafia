@@ -1,15 +1,28 @@
-function signalPhase() {
+let phaseAudio=null;
+function closePhaseAudio(){
+  const context=phaseAudio;
+  phaseAudio=null;
+  if(context && context.state!=='closed')context.close().catch(()=>{});
+}
+window.addEventListener('pagehide',closePhaseAudio);
+async function signalPhase() {
   phaseStartedAt = Date.now();
   if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   if (!soundEnabled) return;
   try {
-    const context = new (window.AudioContext || window.webkitAudioContext)();
+    if(!phaseAudio || phaseAudio.state==='closed')phaseAudio=new (window.AudioContext || window.webkitAudioContext)();
+    const context=phaseAudio;
+    if(context.state!=='running'){
+      await context.resume();
+      if(context!==phaseAudio || !soundEnabled)return;
+    }
     const oscillator = context.createOscillator();
     const gain = context.createGain();
     oscillator.frequency.value = 620;
     gain.gain.setValueAtTime(.08, context.currentTime);
     gain.gain.exponentialRampToValueAtTime(.001, context.currentTime + .28);
     oscillator.connect(gain).connect(context.destination);
+    oscillator.onended=()=>{oscillator.disconnect();gain.disconnect();};
     oscillator.start(); oscillator.stop(context.currentTime + .28);
   } catch {}
 }

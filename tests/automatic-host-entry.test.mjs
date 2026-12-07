@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFile} from 'node:fs/promises';
@@ -9,7 +10,11 @@ function fixture(cancel=false){
  const context={game:{code:'1234',phase:'lobby',players:[],enabledRoles:{},lifecycleVersion:0},enabledRoles:{automatic_game:false},playerId:'',playerToken:'',hostToken:'host',profileToken:'',phaseDuration:60,mafiaCount:1,detectiveCount:1,detectiveQuestions:3,
  prompt:()=>cancel?null:'صاحب الرمز',crypto:{randomUUID:()=>`id-${++counter}`},saveSession:()=>{},localStorage:{removeItem(){}},signalPhase(){},rememberEvent(){},hostCodeError:()=>'',alert:()=>assert.fail('Unexpected alert'),withBusy:(_label,run)=>run()};
  context.api=async body=>{calls.push(body);if(body.action==='join')return {...context.game,players:[{id:body.id,name:body.name}],me:{id:body.id},playerToken:body.playerToken};if(body.action==='start')return {...context.game,phase:'reveal',enabledRoles:body.enabledRoles,me:null};if(body.action==='state')return {...context.game,me:{id:context.playerId,role:'mafia_boss'}};throw Error(body.action);};
- vm.createContext(context);vm.runInContext(journey+entry+actions,context);
+ context.pollingEpoch=0;
+ context.home=()=>{};
+ const store=new Map();context.localStorage={getItem:k=>store.get(k),setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)};
+ vm.createContext(context);vm.runInContext(readFileSync(new URL('../src/client/session-storage.js',import.meta.url),'utf8')+journey+entry+actions,context);
+ context.saveSession=()=>{};
  context.schedulePreferenceSave=()=>{};context.renderHost=()=>{};
  return {context,calls,run:code=>vm.runInContext(code,context)};
 }

@@ -29,6 +29,7 @@ try{
     for(const role of await page.evaluate(()=>Object.keys(roleNames))){
       await page.evaluate(role=>{game.me.role=role;renderPlayer();},role);
       const image=page.locator('.personal-role-card img');
+      await page.getByRole('button',{name:'اكشف دوري'}).click();
       await image.evaluate(img=>img.decode());
       assert.ok(await image.evaluate(img=>img.naturalWidth>0));
       await page.locator('.personal-role-card').click();
@@ -42,6 +43,7 @@ try{
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>{game.me.role='doctor';renderPlayer();});
   await mkdir(new URL('../artifacts/',import.meta.url),{recursive:true});
+  await page.getByRole('button',{name:'اكشف دوري'}).click();
   await page.screenshot({path:new URL('../artifacts/role-card-mobile.png',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'),fullPage:true});
   await page.evaluate(()=>{game.me.acknowledged=true;game.me.doctorAvailable=true;game.phase='night';game.round=2;renderPlayer();});
   assert.equal(await page.locator('.personal-role-card.compact').count(),1);
@@ -52,21 +54,24 @@ try{
   await page.waitForFunction(()=>personalCardState.open);
   await page.screenshot({path:new URL('../artifacts/role-card-night.png',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'),fullPage:true});
   await page.evaluate(()=>{game.me.role='mafia_boss';renderPlayer();});
+  await page.locator('.role-reference:not([open]) > summary').click();
   assert.equal(await page.locator('.personal-role-card img').getAttribute('src'),'/assets/role-cards-v3/mafia_boss.webp');
   await page.locator('.personal-role-card img').evaluate(img=>img.decode());
   assert.equal(await page.locator('.personal-role-card').getAttribute('aria-pressed'),'false');
   await page.evaluate(()=>{game.phase='lobby';renderPlayer();});
   assert.equal(await page.locator('.personal-role-card').count(),0);
   await page.evaluate(()=>{game.phase='reveal';game.me.role='doctor';game.me.acknowledged=false;renderPlayer();});
+  await page.getByRole('button',{name:'اكشف دوري'}).click();
   await page.locator('.personal-role-card').click();
   await page.waitForTimeout(700);
-  assert.equal(await page.locator('.personal-role-card .role-rule-item').count(),4);
+  assert.equal(await page.locator('.personal-role-card .role-rule-item').count(),5);
+  assert.ok(await page.getByText('تكرار الحماية',{exact:true}).isVisible());
   await page.screenshot({path:'artifacts/detailed-doctor.png',fullPage:true});
   await page.evaluate(()=>document.body.classList.add('light'));
   await page.screenshot({path:'artifacts/detailed-doctor-light.png',fullPage:true});
   await page.evaluate(()=>document.body.classList.remove('light'));
   await page.evaluate(()=>showGuide());
-  assert.equal(await page.locator('.role-gallery .role-reader').count(),14);
+  assert.equal(await page.locator('.role-gallery .role-reader').count(),await page.evaluate(()=>Object.keys(roleNames).length));
   for (const card of await page.locator('.role-gallery .role-reader').all()) {
     await card.click();
     assert.equal(await card.getAttribute('aria-pressed'),'true');
@@ -74,18 +79,15 @@ try{
     assert.equal(await card.getAttribute('aria-pressed'),'false');
   }
   await page.evaluate(()=>renderHostHome());
-  assert.equal(await page.locator('.cinema-character').count(),3);
-  for (const card of await page.locator('.cinema-character').all()) {
-    await card.click();
-    assert.equal(await page.locator('[role="dialog"] .role-reader').getAttribute('aria-pressed'),'true');
-    await page.locator('[role="dialog"] .role-reader').press('Enter');
-    assert.equal(await page.locator('[role="dialog"] .role-reader').getAttribute('aria-pressed'),'false');
-    await page.keyboard.press('Escape');
-  }
+  const carousel=page.locator('.home-carousel');
+  const active=carousel.locator('.carousel-card[aria-hidden="false"] img');
+  const first=await active.getAttribute('alt');
+  await carousel.press('ArrowLeft');
+  assert.notEqual(await active.getAttribute('alt'),first);
   await page.waitForTimeout(750);
   await page.screenshot({path:'artifacts/flipped-home-mobile.png',fullPage:true});
   await page.evaluate(()=>document.body.classList.add('light'));
   await page.screenshot({path:'artifacts/flipped-home-light.png',fullPage:true});
   assert.deepEqual(errors,[]);
-  console.log('PASS: 14 cards, 3 viewport sizes, image loading, details, polling, keyboard, night actions, role changes and lobby privacy.');
+  console.log('PASS: all configured cards, 3 viewport sizes, image loading, details, polling, keyboard, night actions, role changes and lobby privacy.');
 }finally{await browser.close();}

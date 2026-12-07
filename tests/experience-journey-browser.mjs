@@ -54,6 +54,7 @@ try {
  await host.page.locator('[onclick="startGame()"]').click();
  for(const p of players){
   await p.page.waitForFunction(()=>game.phase==='reveal');
+  await p.page.getByRole('button',{name:'اكشف دوري'}).click();
   await p.page.locator('.personal-role-card').focus();await p.page.keyboard.press('Enter');
   assert.equal(await p.page.locator('.personal-role-card').getAttribute('aria-pressed'),'true');
   await p.page.locator('[onclick="acknowledgeRole()"]').focus();await p.page.keyboard.press('Enter');await p.page.waitForFunction(()=>game.me.acknowledged);

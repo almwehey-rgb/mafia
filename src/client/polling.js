@@ -11,9 +11,12 @@ function startPolling(host) {
   clearTimeout(pollTimer);
   const epoch=++pollingEpoch;
   const tick = async () => {
+    const request = { action:'state', code:game.code, id:playerId, playerToken, hostToken };
+    const current = () => epoch===pollingEpoch && game?.code===request.code &&
+      playerId===request.id && playerToken===request.playerToken && hostToken===request.hostToken;
     try {
-      const next = await api({ action: 'state', code: game.code, id: playerId, playerToken, hostToken });
-      if(epoch!==pollingEpoch)return;
+      const next = await api(request);
+      if(!current())return;
       $('#reconnect').classList.remove('show');
       const previousPhase = game?.phase;
       const previousChatKey=chatReadKey();
@@ -28,10 +31,11 @@ function startPolling(host) {
       if (changed) (host || delegatedHostMode) ? renderHost() : renderPlayer();
       pollChatNotification();
     } catch (error) {
+      if(!current())return;
       if (error.code === 'UNAUTHORIZED') {
         pollingEpoch++;clearTimeout(pollTimer);
-        if(game?.code)localStorage.removeItem(sessionKey(game.code));
-        clearSession();hostToken='';delegatedHostMode=false;
+        discardSavedSession({...request,playerId:request.id});
+        hostToken='';delegatedHostMode=false;
         alert('انتهت صلاحية هذه الجلسة أو انتقلت إدارة الغرفة إلى لاعب آخر.');
         home();return;
       }

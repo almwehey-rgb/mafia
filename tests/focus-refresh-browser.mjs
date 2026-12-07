@@ -13,6 +13,7 @@ try{
  await page.goto('https://mafia.test/');
  await page.evaluate(()=>{playerId='me';game={code:'1234',matchId:'focus',phase:'reveal',round:1,players:[{id:'me',name:'لاعب',alive:true}],enabledRoles:{},me:{id:'me',role:'doctor',alive:true,acknowledged:false}};renderPlayer();});
  const acknowledge=page.locator('[onclick="acknowledgeRole()"]');
+ await page.getByRole('button',{name:'اكشف دوري'}).click();
  await acknowledge.focus();
  await page.evaluate(()=>{game.roleReadyCount=1;renderPlayer();});
  assert.ok(await acknowledge.evaluate(e=>e===document.activeElement),'State refresh must preserve focused confirmation');
@@ -23,6 +24,6 @@ try{
  assert.equal(await page.locator('.personal-role-card').getAttribute('aria-pressed'),'true');
  await acknowledge.focus();
  await page.evaluate(()=>{game.matchId='another-match';renderPlayer();});
- assert.ok(!await acknowledge.evaluate(e=>e===document.activeElement),'A new match must not inherit action focus');
+ assert.equal(await acknowledge.count(),0,'A new match must require disclosure again');
  assert.deepEqual(errors,[]);console.log('PASS: role confirmation/card focus survive same-phase refresh; a new match does not inherit action focus.');
 }finally{await browser.close();}

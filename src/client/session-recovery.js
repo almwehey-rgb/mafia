@@ -1,5 +1,9 @@
 function readSavedSession(code='') {
-  try { const raw=localStorage.getItem(code?sessionKey(code):'mafia-session')||localStorage.getItem('mafia-session');const session=JSON.parse(raw||'null');return /^\d{4}$/.test(session?.code||'')&&(!code||session.code===code)?session:null; } catch { return null; }
+  for(const key of code?[sessionKey(code),'mafia-session']:['mafia-session']){
+    const session=readSessionRecord(key);
+    if(/^\d{4}$/.test(session?.code||'') && (!code||session.code===code))return session;
+  }
+  return null;
 }
 function renderResumeCard(session,offline=false) {
   setRoomTag();
@@ -7,6 +11,7 @@ function renderResumeCard(session,offline=false) {
  const joinButton=document.querySelector('.resume-secondary button');joinButton.outerHTML=`<div class="room-entry-actions">${joinButton.outerHTML}${cameraJoinButton()}</div>`;
 }
 function home() {
+  disclosedCard='';
   pollingEpoch++;
   warmApi();
   clearTimeout(pollTimer);
