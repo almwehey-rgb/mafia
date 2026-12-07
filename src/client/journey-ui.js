@@ -255,6 +255,38 @@ async function setAutomaticGame(value){
  }finally{automaticSetupPending=false;}
 }
 function setActionDeadline(value){enabledRoles.action_deadline=value;schedulePreferenceSave();renderHost();}
+const mafiaTeamIntroMemory=new Map();
+let mafiaTeamIntroTimer;
+let mafiaTeamReferenceOpen=false;
+function mafiaTeamKey(){
+ if(!game?.matchId||!game.me?.alive||!mafiaRoleClient(game.me.role)||!Array.isArray(game.me.mafiaTeam))return '';
+ return ['mafia-team-intro',game.code,game.matchId,game.me.id,...game.me.mafiaTeam.map(p=>p.id).sort()].join(':');
+}
+function mafiaTeamIntroUntil(key){
+ if(mafiaTeamIntroMemory.has(key))return mafiaTeamIntroMemory.get(key);
+ let saved=null;try{saved=sessionStorage.getItem(key);}catch{}
+ const until=saved===null?Date.now()+8000:Number(saved)||0;
+ mafiaTeamIntroMemory.set(key,until);try{sessionStorage.setItem(key,String(until));}catch{}
+ return until;
+}
+function dismissMafiaTeamIntro(){
+ const key=mafiaTeamKey();if(key){mafiaTeamIntroMemory.set(key,0);try{sessionStorage.setItem(key,'0');}catch{}}
+ clearTimeout(mafiaTeamIntroTimer);document.getElementById('mafiaTeamIntro')?.remove();
+}
+function mafiaTeamPanels(){
+ const key=mafiaTeamKey();if(!key||game.phase==='reveal')return '';
+ const teammates=game.me.mafiaTeam.filter(p=>p.id!==game.me.id);
+ const names=teammates.map(p=>`<li>${escapeHtml(p.name)}${p.alive===false?' — خارج المباراة':''}</li>`).join('')||'<li>أنت عضو المافيا الوحيد</li>';
+ let intro='';
+ if(game.phase==='night'){
+  const until=mafiaTeamIntroUntil(key),remaining=until-Date.now();
+  if(remaining>0){
+   intro=`<section id="mafiaTeamIntro" class="card mafia-team-intro" role="status" data-no-translate><h2>🤝 أعضاء فريق المافيا</h2><p>هذولا زملاؤك بعد تثبيت الأدوار. احتفظ بالأسماء سرية.</p><ul>${names}</ul><button class="btn" type="button" onclick="dismissMafiaTeamIntro()">فهمت</button></section>`;
+   clearTimeout(mafiaTeamIntroTimer);mafiaTeamIntroTimer=setTimeout(()=>document.getElementById('mafiaTeamIntro')?.remove(),remaining);
+  }
+ }
+ return `${intro}<details class="mafia-team-reference" ${mafiaTeamReferenceOpen?'open':''}><summary onclick="mafiaTeamReferenceOpen=!this.parentElement.open">🤝 فريقي — أعضاء المافيا</summary><ul>${names}</ul><small>خاص بفريق المافيا</small></details>`;
+}
 function renderPlayer(){
   // Keep the private role reveal independent of post-reveal Mafia controls.
   // Those controls must never prevent a newly assigned boss from seeing the card.
@@ -265,6 +297,8 @@ function renderPlayer(){
   }
   renderWithNotices(renderPlayerContent);
   enhanceJourney(false);
+  const teamPanels=mafiaTeamPanels();
+  if(teamPanels)$('#app').insertAdjacentHTML('afterbegin',teamPanels);
   if(game?.me?.alive&&roleAcknowledged()&&!['lobby','finished'].includes(game.phase)&&!document.querySelector('.personal-role-card')){
     const bar=document.querySelector('#app .phase-bar');
     const reference=`<details class="role-reference"><summary>${discussionText('مراجعة دوري','Review my role')}: ${roleLabel(game.me.role)}</summary>${personalRoleCard(true)}</details>`;

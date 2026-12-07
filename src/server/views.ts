@@ -93,7 +93,8 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       charges: ["vigilante", "witch"].includes(me.role) ? roleState(me) : undefined,
       questionsUsed: me.role === "detective" ? selected(me).length : undefined,
       questionLimit: me.role === "detective" ? limit : undefined,
-      mafiaTeam: mafiaRole(me.role) && (room.phase === "night" || (room.phase === "paused" && settings.paused_phase === "night")) ? players.filter((x) => mafiaRole(x.role)).map((x) => ({ id: x.id, name: x.name, role: x.role })) : undefined,
+      mafiaTeam: mafiaRole(me.role) && !["lobby", "reveal", "finished"].includes(room.phase) && !(room.phase === "paused" && settings.paused_phase === "reveal") && !((room.phase !== "night" && !(room.phase === "paused" && settings.paused_phase === "night")) && roleState(me).recruited === true && roleState(me).recruitedRound === room.round)
+        ? players.filter((x) => mafiaRole(x.role) && ((room.phase === "night" || (room.phase === "paused" && settings.paused_phase === "night")) || !(roleState(x).recruited === true && roleState(x).recruitedRound === room.round))).map((x) => ({ id: x.id, name: x.name, role: x.role, alive: x.alive })) : undefined,
       leaderElection: mafiaRole(me.role) && room.enabled_roles?.leader_election?.pending === true,
       leaderVote: mafiaRole(me.role) ? (room.enabled_roles?.leader_election?.former ? room.enabled_roles.leader_election.votes?.[me.id] : roleState(me).leaderVote) || null : undefined,
       leaderFormer: mafiaRole(me.role) ? room.enabled_roles?.leader_election?.former : undefined,
