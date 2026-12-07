@@ -119,7 +119,7 @@ function syncRoomUtilityActions(){
 }
 document.addEventListener('DOMContentLoaded',()=>{syncRoomUtilityActions();new MutationObserver(syncRoomUtilityActions).observe(document.body,{childList:true,subtree:true})});
 document.addEventListener('DOMContentLoaded',()=>{const style=document.createElement('style');style.textContent='.phase-bar .lobby-exit{display:none!important}';document.head.append(style)},{once:true});
-document.addEventListener('DOMContentLoaded',()=>{const menu=document.querySelector('.utility-menu');if(!menu)return;menu.open=false;document.addEventListener('pointerdown',event=>{if(!menu.contains(event.target))menu.open=false});document.addEventListener('keydown',event=>{if(event.key==='Escape'){menu.open=false;menu.querySelector('summary')?.focus()}})},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{const menu=document.querySelector('.utility-menu');if(!menu)return;menu.open=false;document.addEventListener('pointerdown',event=>{if(!menu.contains(event.target))menu.open=false});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open&&!event.defaultPrevented){menu.open=false;menu.querySelector('summary')?.focus()}})},{once:true});
 document.addEventListener('DOMContentLoaded',fitCompactHeaderControls,{once:true});
 if('serviceWorker'in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
 })();

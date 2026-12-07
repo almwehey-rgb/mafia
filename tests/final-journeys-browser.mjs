@@ -49,6 +49,13 @@ try {
   await host.page.waitForFunction(()=>game?.code);
   const savedHost=await host.page.evaluate(()=>JSON.parse(localStorage.getItem('mafia-session')));
   const auth={code:savedHost.code,hostToken:savedHost.hostToken};
+  if(count===7){
+   await host.page.locator('.room-qr-trigger').click();
+   await host.page.locator('.room-qr-large').waitFor({state:'visible'});
+   assert.equal(await host.page.evaluate(()=>roomQrUrl),'https://mafia.test/game.html?room='+auth.code);
+   assert.ok(!(await host.page.evaluate(()=>roomQrUrl)).includes(auth.hostToken));
+   await host.page.keyboard.press('Escape');assert.equal(await host.page.locator('.room-qr-sheet').count(),0);
+  }
   await player.page.goto('https://mafia.test/?room='+auth.code);
   await player.page.locator('#playerName').fill('لاعب القبول');
   await player.page.locator('[onclick="joinRoom()"]').click();
