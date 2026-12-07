@@ -2,6 +2,7 @@ async function routeAct(context:RoomRouteContext) {
   let {body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator}=context;
   {
       const revealSwitcher = room.phase === "reveal" && room.round === 1 && me?.role === "switcher";
+      if (!revealSwitcher && me && !roleAbilityReady(room,me)) return out({error:"ROLE_NOT_READY"},409);
       if (room.round === 1 && me?.role !== "detective" && !revealSwitcher) return out({ error: "FIRST_NIGHT_DETECTIVE_ONLY" }, 409);
       if ((!revealSwitcher && room.phase !== "night") || !me?.alive || (!revealSwitcher && room.round !== 1 && me.id === room.jailed_player)) return out({ error: "INVALID_ACTION" }, 400);
       const target = players.find((x) => x.id === body.target);
@@ -11,7 +12,7 @@ async function routeAct(context:RoomRouteContext) {
         if (body.target !== "SKIP" && (!target?.alive || target.id === me.id || (enabledRoles(room.enabled_roles).mafia_no_repeat && target.id === mafiaLastTarget(players)))) return out({ error: "INVALID_ACTION" }, 400);
         await persist(db.from("mafia_players").update({ action_target: body.target }).eq("room_code", code).eq("id", me.id));
       } else if (me.role === "revealer") {
-        if (!["COUNT","SKIP"].includes(body.target) || me.action_target || roleState(me).mafiaCountResult) return out({ error: "INVALID_ACTION" }, 400);
+        if (!["COUNT","SKIP"].includes(body.target) || me.action_target || roleState(me).mafiaCountResult || roleState(me).revealerUsed) return out({ error: "INVALID_ACTION" }, 400);
         let query=db.from("mafia_players").update({action_target:body.target}).eq("room_code",code).eq("id",me.id);
         query=me.action_target==null?query.is("action_target",null):query.eq("action_target",me.action_target);
         const {data,error}=await query.select("id");if(error)throw error;
@@ -80,7 +81,7 @@ async function routeOfferRecruitment(context:RoomRouteContext) {
   if(!canOfferRecruitment(room,players,me))return out({error:'RECRUITMENT_UNAVAILABLE'},409);
   const target=players.find(p=>p.id===body.target&&p.alive&&!mafiaRole(p.role));
   if(!target)return out({error:'INVALID_ACTION'},400);
-  const eligible=target.role==='citizen'&&target.id!==room.jailed_player;
+  const eligible=recruitmentEligible(room,target);
   const attempt={round:room.round,bossId:me.id,targetId:target.id,startedAt:Date.now(),deadline:Date.now()+30000,
     response:eligible?(target.is_bot?(Math.random()<0.5?'accept':'decline'):'pending'):'unavailable',resolved:false};
   await persist(db.from('mafia_rooms').update({enabled_roles:{...room.enabled_roles,recruitment_state:attempt}}).eq('code',code));
@@ -90,7 +91,7 @@ async function routeOfferRecruitment(context:RoomRouteContext) {
 async function routeAnswerRecruitment(context:RoomRouteContext) {
   let {body,code,room,players,me}=context;
   const attempt=currentRecruitment(room);
-  if(room.phase!=='night'||!me?.alive||me.role!=='citizen'||me.id===room.jailed_player||attempt?.targetId!==me.id
+  if(room.phase!=='night'||!recruitmentEligible(room,me)||attempt?.targetId!==me.id
     ||attempt.response!=='pending'||!recruitmentWaiting(room)||!['ACCEPT','DECLINE'].includes(body.target))return out({error:'RECRUITMENT_UNAVAILABLE'},409);
   await persist(db.from('mafia_rooms').update({enabled_roles:{...room.enabled_roles,recruitment_state:{...attempt,response:body.target==='ACCEPT'?'accept':'decline'}}}).eq('code',code));
   ({room,players}=await load(code));return out(publicView(room,players,me.id));

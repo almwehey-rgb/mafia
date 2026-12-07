@@ -1,12 +1,12 @@
 async function botNightActions(room: any, players: any[]) {
   const alive = players.filter((x) => x.alive);
   const settings = enabledRoles(room.enabled_roles);
-  for (const bot of alive.filter((x) => x.is_bot && !x.action_target && (room.round === 1 || x.id !== room.jailed_player))) {
+  for (const bot of alive.filter((x) => x.is_bot && roleAbilityReady(room,x) && !x.action_target && (room.round === 1 || x.id !== room.jailed_player))) {
     if (room.round === 1 && bot.role !== "detective") continue;
     let target: string | null = null;
     const others = alive.filter((x) => x.id !== bot.id);
     if (mafiaRole(bot.role) && mafiaKillEnabledForRound(room) && !isMafiaLocked(room, players)) target = randomItem(others.filter((x) => !mafiaRole(x.role) && (!settings.mafia_no_repeat || x.id !== mafiaLastTarget(players))))?.id || "SKIP";
-    else if (bot.role === "revealer" && !roleState(bot).mafiaCountResult) target = "COUNT";
+    else if (bot.role === "revealer" && !roleState(bot).mafiaCountResult && !roleState(bot).revealerUsed) target = "COUNT";
 
     else if (bot.role === "tracker") target = randomItem(others)?.id || null;
     else if (bot.role === "doctor" && doctorAvailable(room)) target = randomItem(alive.filter((x) => !settings.doctor_no_repeat || x.id !== room.doctor_last_target))?.id || null;
@@ -24,8 +24,8 @@ async function botNightActions(room: any, players: any[]) {
 
 async function botDayActions(room: any, players: any[]) {
   const alive = players.filter((x) => x.alive);
-  const jailer = alive.find((x) => x.is_bot && x.role === "jailer");
-  const lawyer = alive.find((x) => x.is_bot && x.role === "lawyer");
+  const jailer = alive.find((x) => x.is_bot && x.role === "jailer" && Number(room.round)+1 >= Number(roleState(x).roleReadyRound||0));
+  const lawyer = alive.find((x) => x.is_bot && x.role === "lawyer" && roleAbilityReady(room,x));
   if (jailer && !room.jailed_player) await db.from("mafia_rooms").update({ jailed_player: randomItem(alive.filter((x) => x.id !== jailer.id))?.id || null }).eq("code", room.code);
   if (lawyer && !lawyer.action_target) await db.from("mafia_players").update({ action_target: randomItem(alive)?.id || null }).eq("room_code", room.code).eq("id", lawyer.id);
 }

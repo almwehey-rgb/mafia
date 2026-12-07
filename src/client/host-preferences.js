@@ -25,6 +25,7 @@ function normalizeEnabledRoles(value = {}) {
     mafia_kill_enabled: killStartRound > 0,
     mafia_no_repeat: value.mafia_no_repeat === true,
     mafia_recruitment: value.mafia_recruitment === true && value.kids_mode !== true,
+    mafia_recruit_all_roles: value.mafia_recruitment === true && value.mafia_recruit_all_roles === true && value.kids_mode !== true,
     doctor_no_repeat: value.doctor_no_repeat !== false,
     reveal_dead_roles: value.reveal_dead_roles === true,
     allow_no_vote: value.allow_no_vote !== false,

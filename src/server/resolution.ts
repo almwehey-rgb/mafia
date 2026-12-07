@@ -8,7 +8,7 @@ async function eliminatePlayers(room: any, players: any[], causes: Record<string
 }
 async function prepareLastShot(code: string, causes: Record<string, string>, nextPhase: string, nextRound: number) {
   const { room, players } = await load(code);
-  const shooter = players.find((p) => !p.alive && p.role === "vigilante" && Number(roleState(p).bullets) > 0 && ["mafia_kill", "vote_eliminated", "trial_guilty"].includes(causes[p.id]));
+    const shooter = players.find((p) => !p.alive && p.role === "vigilante" && roleAbilityReady(room,p) && Number(roleState(p).bullets) > 0 && ["mafia_kill", "vote_eliminated", "trial_guilty"].includes(causes[p.id]));
   if (!shooter || !players.some((p) => p.alive)) return;
   const pending = { id: crypto.randomUUID(), playerId: shooter.id, nextPhase, nextRound, startedAt: Date.now() };
   const { error } = await db.from("mafia_rooms").update({ enabled_roles: { ...room.enabled_roles, pending_shot: pending } }).eq("code", code);

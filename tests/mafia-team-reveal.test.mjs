@@ -44,3 +44,28 @@ test('after switching the mafia card, only the new team sees each other from nig
   assert.equal((await call('state',auth('b'))).me.mafiaTeam,undefined);
  }finally{await db.close();}
 });
+
+test('switching with the boss transfers private team and decisive boss choice',async()=>{
+ const {db,handler}=await edgeFixture({fresh:true});
+ try {
+  await db.exec(await readFile('docs/enable-existing-roles.sql','utf8'));
+  await db.exec("insert into mafia_rooms(code,host_token,enabled_roles,detective_questions) values('8654','host','{\"switcher\":true,\"mafia_kill_start_round\":2}',3)");
+  for(const [id,role] of [['a','switcher'],['b','mafia'],['c','mafia_boss'],['d','detective'],['e','citizen'],['f','citizen']])await db.query("insert into mafia_players(room_code,id,name,session_token,role,role_state) values('8654',$1,$1,$2,$3,'{}')",[id,'token-'+id,role]);
+  await db.exec("update mafia_rooms set phase='reveal',round=1 where code='8654'");
+  async function call(action,args={}){const v=(await db.query("select lifecycle_version from mafia_rooms where code='8654'")).rows[0].lifecycle_version;const response=await handler(new Request('https://isolated.test/',{method:'POST',body:JSON.stringify({action,code:'8654',lifecycleVersion:v,...args})}));const body=await response.json();assert.equal(response.status,200,action+': '+JSON.stringify(body));return body;}
+  const auth=id=>({id,playerToken:'token-'+id});
+  await call('act',{...auth('a'),target:'c'});
+  const newBoss=await call('state',auth('a')),oldBoss=await call('state',auth('c'));
+  assert.equal(newBoss.me.role,'mafia_boss');assert.equal(newBoss.me.mafiaTeam,undefined);
+  assert.equal(oldBoss.me.role,'switcher');assert.equal(oldBoss.me.mafiaTeam,undefined);
+  for(const id of ['a','b','c','d','e','f'])await call('acknowledgeRole',auth(id));
+  await call('beginNight',{hostToken:'host'});
+  assert.deepEqual((await call('state',auth('a'))).me.mafiaTeam.map(p=>p.id).sort(),['a','b']);
+  assert.deepEqual((await call('state',auth('b'))).me.mafiaTeam.map(p=>p.id).sort(),['a','b']);
+  assert.equal((await call('state',auth('c'))).me.mafiaTeam,undefined);
+  await db.exec("update mafia_rooms set round=2,phase='night' where code='8654'");
+  await call('act',{...auth('a'),target:'f'});await call('act',{...auth('b'),target:'e'});await call('act',{...auth('d'),target:'b'});
+  const result=await call('resolveNight',{hostToken:'host'});
+  assert.deepEqual(result.lastDeaths,['f']);
+ }finally{await db.close();}
+});

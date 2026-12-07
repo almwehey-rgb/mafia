@@ -11,8 +11,8 @@ function adminPlayerView(player: any) {
 function publicView(room: any, players: any[], meId?: string, host = false) {
   observeRoom(room);
   const me = players.find((x) => x.id === (meId || (host ? room.host_player_id : undefined)));
-  const lawyer = players.find((x) => x.alive && x.role === "lawyer");
-  const jailer = players.find((x) => x.alive && x.role === "jailer");
+  const lawyer = players.find((x) => x.alive && x.role === "lawyer" && roleAbilityReady(room,x));
+  const jailer = players.find((x) => x.alive && x.role === "jailer" && (!roleState(x).inheritedRole || roleState(x).inheritedRole.confirmed) && (roleAbilityReady(room,x) || (room.phase==='day' && Number(room.round)+1 >= Number(roleState(x).roleReadyRound||0))));
   const limit = detectiveLimit(room, players);
   const locked = isMafiaLocked(room, players);
   const settings = enabledRoles(room.enabled_roles);
@@ -21,11 +21,11 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
   const escortTarget = room.round === 1 ? null : players.find((x) => x.alive && x.role === "escort" && x.id !== room.jailed_player)?.action_target;
   const nightRoles = players.filter((x) => {
     if (room.round === 1) return x.alive && x.role === "detective";
-    if (!x.alive || x.id === room.jailed_player || x.id === escortTarget) return false;
+    if (!x.alive || !roleAbilityReady(room,x) || x.id === room.jailed_player || x.id === escortTarget) return false;
     if (mafiaRole(x.role)) return !currentRecruitment(room) && mafiaKillEnabledForRound(room) && !locked;
     if (x.role === "jailer") return players.some((p) => p.alive && p.id === room.jailed_player) && room.jailer_executions > 0;
     if (x.role === "vigilante") return false;
-    if (x.role === "revealer") return !roleState(x).mafiaCountResult;
+    if (x.role === "revealer") return !roleState(x).mafiaCountResult && !roleState(x).revealerUsed;
     if (x.role === "tracker") return true;
 
     if (x.role === "doctor") return doctorAvailable(room);
@@ -68,7 +68,9 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       discussionRepliesLeft: Math.max(0, 2 - (room.enabled_roles?.discussion_reply_usage?.[me.id] || 0)),
       promotedBoss: me.role === "mafia_boss" && roleState(me).promotedBoss === true,
       recruitment: mafiaRole(me.role)&&settings.mafia_recruitment ? recruitmentView(room,players,me) : undefined,
-      recruitmentOffer: me.role==='citizen'&&currentRecruitment(room)?.targetId===me.id&&!currentRecruitment(room).resolved&&['night','paused'].includes(room.phase)&&currentRecruitment(room).response!=='unavailable' ? {deadline:currentRecruitment(room).deadline,response:currentRecruitment(room).response,open:room.phase==='night'&&recruitmentWaiting(room)} : undefined,
+      recruitmentOffer: recruitmentEligible(room,me)&&currentRecruitment(room)?.targetId===me.id&&!currentRecruitment(room).resolved&&['night','paused'].includes(room.phase)&&currentRecruitment(room).response!=='unavailable' ? {deadline:currentRecruitment(room).deadline,response:currentRecruitment(room).response,open:room.phase==='night'&&recruitmentWaiting(room)} : undefined,
+      inheritedRole: roleState(me).inheritedRole || undefined,
+      roleAbilityReady: roleAbilityReady(room,me),
       recruited: roleState(me).recruited===true,
       recruitmentResult: currentRecruitment(room)?.targetId===me.id&&currentRecruitment(room).resolved&&currentRecruitment(room).response==='accept' ? {joined:currentRecruitment(room).joined===true} : undefined,
       discussionClaim: me.role === "mafia_boss" && roleState(me).discussionClaim === true,
@@ -84,6 +86,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       doctorProtectionRounds: me.role === "doctor" ? null : undefined,
       mafiaLocked: mafiaRole(me.role) ? locked : undefined,
       mafiaCountResult: me.role === "revealer" ? roleState(me).mafiaCountResult || null : undefined,
+      revealerUsed: me.role === "revealer" ? roleState(me).revealerUsed === true : undefined,
       trackerResults: me.role === "tracker" ? roleState(me).trackerResults || [] : undefined,
       judgeUsed: me.role === "judge" ? roleState(me).judgeUsed === true : undefined,
       switcherUsed: me.role === "switcher" ? roleState(me).switcherUsed === true : undefined,

@@ -80,7 +80,7 @@ async function routeResolveVote(context:RoomRouteContext) {
         if (top[0] === lawyerTarget) event = "lawyer_saved";
         else { eliminated = top[0]; event = "vote_eliminated"; }
       } else {
-        const judge = alive.find((x) => x.role === "judge" && !roleState(x).judgeUsed && top.includes(x.vote_target));
+        const judge = alive.find((x) => x.role === "judge" && roleAbilityReady(room,x) && !roleState(x).judgeUsed && top.includes(x.vote_target));
         if (judge && top.length > 1 && !top.includes("SKIP")) {
           eliminated = judge.vote_target;
           event = eliminated === lawyerTarget ? "judge_tiebreak_saved" : "judge_tiebreak";

@@ -13,7 +13,7 @@ async function routeResolveNight(context:RoomRouteContext) {
       const mafiaKillStartRound = enabledRoles(room.enabled_roles).mafia_kill_start_round;
       const escort = players.find((x) => x.alive && x.role === "escort" && x.id !== room.jailed_player);
       const blockedId = room.round === 1 ? null : escort?.action_target || null;
-      const canAct = (player: any) => player?.alive && (room.round === 1 ? player.role === "detective" : player.id !== room.jailed_player && player.id !== blockedId);
+      const canAct = (player: any) => player?.alive && roleAbilityReady(room,player) && (room.round === 1 ? player.role === "detective" : player.id !== room.jailed_player && player.id !== blockedId);
       if (blockedId) events.push("escort_blocked");
       const activeMafia = players.filter((x) => mafiaRole(x.role) && canAct(x));
       const bossChoice = activeMafia.find((x) => x.role === "mafia_boss")?.action_target;
@@ -83,19 +83,31 @@ async function routeResolveNight(context:RoomRouteContext) {
         witch.role_state = { ...roleState(witch), [witchKind === "SAVE" ? "life" : "poison"]: false };
         await persist(db.from("mafia_players").update({ role_state: witch.role_state }).eq("room_code", code).eq("id", witch.id));
       }
+      const nightDetectives=players.filter((p) => p.alive && p.role === "detective").map(p=>({...p}));
+      const nightRevealers=players.filter(p => p.role === "revealer").map(p=>({...p}));
+      let roleTransfer:any=null;
       if(recruitment&&!recruitment.resolved){
         const target=players.find(p=>p.id===recruitment.targetId),boss=players.find(p=>p.id===recruitment.bossId);
-        const eligible=target?.alive&&target.role==='citizen'&&target.id!==room.jailed_player;
+        const eligible=recruitmentEligible(room,target);
         const available=canAct(boss)&&!locked&&mafiaKillEnabled;
         const joined=Boolean(eligible&&available&&recruitment.response==='accept'&&!deaths.includes(target.id));
         const outcome=joined?'joined':!available?'blocked':!eligible?'unavailable':deaths.includes(target.id)?'target_eliminated':recruitment.response==='decline'?'declined':'timeout';
-        if(joined){target.role='mafia';target.role_state={...roleState(target),recruited:true,recruitedRound:room.round};
-          await persist(db.from('mafia_players').update({role:target.role,role_state:target.role_state}).eq('room_code',code).eq('id',target.id));}
+        if(joined){
+          const oldRole=target.role;
+          const updatedTarget=(await load(code)).players.find((p:any)=>p.id===target.id);
+          const oldState=roleState(updatedTarget);
+          const candidates=players.filter(p=>p.id!==target.id&&p.alive&&p.role==='citizen'&&!deaths.includes(p.id));
+          const recipient=oldRole!=='citizen'&&candidates.length?candidates[openingDrawIndex(candidates.length)]:null;
+          const identity={ack:true,warnings:oldState.warnings||[],muted:oldState.muted===true,...(target.is_bot?{botStyle:oldState.botStyle,botDifficulty:oldState.botDifficulty,botMemory:oldState.botMemory}:{})};
+          target.role='mafia';target.role_state={...identity,recruited:true,recruitedRound:room.round};
+          roleTransfer={targetId:target.id,oldRole,oldState,mafiaState:target.role_state,recipientId:recipient?.id||null,wasRevealerUsed:oldRole==='revealer'&&target.action_target==='COUNT'};
+          await persist(db.from('mafia_players').update({role:target.role,role_state:target.role_state}).eq('room_code',code).eq('id',target.id));
+        }
         room.enabled_roles={...room.enabled_roles,recruitment_state:{...recruitment,resolved:true,joined,outcome}};
         await persist(db.from('mafia_rooms').update({enabled_roles:room.enabled_roles}).eq('code',code));
       }
       // Investigations see the converted role after the night is resolved.
-      for (const detective of players.filter((p) => p.alive && p.role === "detective")) {
+      for (const detective of nightDetectives) {
         const history = results(detective).filter((r: any) => r.round !== room.round);
         if (canAct(detective)) for (const id of selected(detective).slice(0, detectiveLimit(room, players))) {
           const target = players.find((p) => p.id === id);
@@ -104,10 +116,25 @@ async function routeResolveNight(context:RoomRouteContext) {
         const {error} = await db.from("mafia_players").update({ investigation_result: JSON.stringify(history) }).eq("room_code",code).eq("id",detective.id);
         if (error) throw error;
       }
-      for (const revealer of players.filter(p => p.role === "revealer" && !roleState(p).mafiaCountResult && canAct(p) && p.action_target === "COUNT" && !deaths.includes(p.id))) {
+      for (const revealer of nightRevealers.filter(p => !roleState(p).mafiaCountResult && !roleState(p).revealerUsed && canAct(p) && p.action_target === "COUNT" && !deaths.includes(p.id))) {
         const mafiaCountResult = { round: room.round, count: players.filter(p => p.alive && mafiaRole(p.role) && !deaths.includes(p.id)).length };
         const { error } = await db.from("mafia_players").update({ role_state: { ...roleState(revealer), mafiaCountResult } }).eq("room_code",code).eq("id",revealer.id);
         if (error) throw error;
+      }
+      if(roleTransfer){
+        // Card charges travel with the role; identity, old private results and
+        // discussion history never travel to a different player.
+        const {targetId,oldRole,oldState,mafiaState,recipientId,wasRevealerUsed}=roleTransfer;
+        await persist(db.from('mafia_players').update({investigation_result:null,role_state:mafiaState}).eq('room_code',code).eq('id',targetId));
+        if(recipientId){
+          const recipient=players.find(p=>p.id===recipientId),own=roleState(recipient);
+          const card:any={};
+          for(const key of ['bullets','life','poison','judgeUsed','switcherUsed','startingPlayers'])if(oldState[key]!==undefined)card[key]=oldState[key];
+          if(oldRole==='revealer'&&(oldState.mafiaCountResult||oldState.revealerUsed||wasRevealerUsed))card.revealerUsed=true;
+          const state={...card,ack:true,warnings:own.warnings||[],muted:own.muted===true,roleReadyRound:room.round+1,inheritedRole:{role:oldRole,round:room.round,confirmed:recipient.is_bot===true},...(recipient.is_bot?{botStyle:own.botStyle,botDifficulty:own.botDifficulty,botMemory:own.botMemory}:{})};
+          recipient.role=oldRole;recipient.role_state=state;
+          await persist(db.from('mafia_players').update({role:oldRole,role_state:state,investigation_result:null,action_target:null}).eq('room_code',code).eq('id',recipientId));
+        }
       }
       await eliminatePlayers(room, players, causes);
       // The switcher resolves during role reveal, before Mafia teammates are shown.

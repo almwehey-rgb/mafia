@@ -30,6 +30,7 @@ const enabledRoles = (value: any) => {
   mafia_kill_enabled: mafiaKillStartRound > 0,
   mafia_no_repeat: value?.mafia_no_repeat === true,
   mafia_recruitment: value?.mafia_recruitment === true && value?.kids_mode !== true,
+  mafia_recruit_all_roles: value?.mafia_recruitment === true && value?.mafia_recruit_all_roles === true && value?.kids_mode !== true,
   doctor_no_repeat: value?.doctor_no_repeat !== false,
   reveal_dead_roles: value?.reveal_dead_roles === true,
   allow_no_vote: value?.allow_no_vote !== false,
@@ -53,6 +54,8 @@ const mafiaKillEnabledForRound = (room: any) => {
   return startRound > 0 && Number(room.round) >= Math.max(2, startRound);
 };
 const roleState = (player: any) => player?.role_state && typeof player.role_state === "object" ? player.role_state : {};
+const roleAbilityReady = (room:any, player:any) => (!roleState(player).inheritedRole || roleState(player).inheritedRole.confirmed === true) && (!roleState(player).roleReadyRound || Number(room.round) >= Number(roleState(player).roleReadyRound));
+const recruitmentEligible = (room:any, player:any) => Boolean(player?.alive && player.role && !mafiaRole(player.role) && player.id !== room.jailed_player && (player.role === 'citizen' || enabledRoles(room.enabled_roles).mafia_recruit_all_roles));
 const mafiaLastTarget = (players: any[]) => players.find((player) => mafiaRole(player.role) && roleState(player).lastMafiaTarget)?.role_state.lastMafiaTarget || null;
 const currentRecruitment = (room:any) => room.enabled_roles?.recruitment_state?.round === room.round ? room.enabled_roles.recruitment_state : null;
 function recruitmentWaiting(room:any) {

@@ -14,5 +14,7 @@ try{
  await page.evaluate(()=>renderPlayer());assert.equal(await page.locator('.mafia-team-reference').getAttribute('open'),'');assert.equal(await page.locator('#mafiaTeamIntro').count(),0);
  await page.evaluate(()=>{game.phase='day';renderPlayer();});assert.ok(await page.locator('.mafia-team-reference').getByText('خالد').isVisible());
  await page.evaluate(()=>{game.me.role='citizen';delete game.me.mafiaTeam;renderPlayer();});assert.equal(await page.locator('.mafia-team-reference').count(),0);
+ await page.evaluate(()=>{game.matchId='match-2';game.phase='night';game.me.role='mafia_boss';game.me.mafiaTeam=[{id:'me',name:'أنا',alive:true},{id:'mate',name:'خالد',alive:true}];renderPlayer();});
+ assert.ok(await page.locator('#mafiaTeamIntro').getByText('خالد').isVisible());assert.ok(await page.locator('.mafia-team-reference').count());
  assert.deepEqual(errors,[]);console.log('PASS: private team introduction, dismissal, persistent reference and mobile layouts');
 }finally{await browser.close();}

@@ -14,6 +14,9 @@ function client(){
 test('The option defaults off, persists through normalization, and is visibly explained in setup',()=>{
  const {c}=client();assert.equal(c.normalizeEnabledRoles().mafia_recruitment,false);assert.equal(c.normalizeEnabledRoles({mafia_recruitment:true}).mafia_recruitment,true);assert.equal(c.normalizeEnabledRoles({mafia_recruitment:true,kids_mode:true}).mafia_recruitment,false);
  assert.match(c.recruitmentSettings(),/aria-pressed="false"/);c.enabledRoles.mafia_recruitment=true;assert.match(c.recruitmentSettings(),/aria-pressed="true"/);assert.match(c.recruitmentSettings(),/30 ثانية/);
+ assert.equal(c.normalizeEnabledRoles({mafia_recruitment:true,mafia_recruit_all_roles:true}).mafia_recruit_all_roles,true);
+ assert.equal(c.normalizeEnabledRoles({mafia_recruitment:false,mafia_recruit_all_roles:true}).mafia_recruit_all_roles,false);
+ assert.match(c.recruitmentSettings(),/تجنيد كل الأدوار/);c.enabledRoles.mafia_recruit_all_roles=true;assert.match(c.recruitmentSettings(),/الليلة التالية/);
 });
 test('Boss sees both choices, spent recruitment hides kill controls, and targets exclude teammates',()=>{
  const {c,app}=client();c.renderNight();assert.match(app.innerHTML,/confirmNightTarget/);assert.match(app.innerHTML,/openRecruitmentTargets/);
@@ -22,7 +25,7 @@ test('Boss sees both choices, spent recruitment hides kill controls, and targets
 });
 test('Target gets private accept/refuse controls, confirmation explains faction change, expiry locks choices',()=>{
  const {c,app}=client();c.game.me={id:'a',role:'citizen',recruitmentOffer:{response:'pending',open:true,deadline:Date.now()+30000}};
- c.renderNight();assert.match(app.innerHTML,/ACCEPT/);assert.match(app.innerHTML,/DECLINE/);assert.match(app.innerHTML,/شرط فوزك/);
+ c.renderNight();assert.match(app.innerHTML,/ACCEPT/);assert.match(app.innerHTML,/DECLINE/);assert.match(app.innerHTML,/تفوز معهم/);
  assert.match(c.sensitiveActionCopy('joinMafia','ACCEPT')[1],/تصبح مافيا/);
  c.game.me.recruitmentOffer.open=false;c.renderNight();assert.doesNotMatch(app.innerHTML,/onclick=/);assert.match(app.innerHTML,/انتهت مهلة/);
 });
