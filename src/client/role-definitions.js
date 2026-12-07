@@ -73,6 +73,7 @@ function detailedRoleProperties(role, personal=false) {
  if(personal&&role==='detective')sections.push(['إعداد غرفتك',`عدد جولات الفحص المحدد: ${detectiveQuestionCount(game.detectiveQuestions ?? game.detective_questions)}. فحص واحد في كل جولة مؤهلة.`]);
  if(personal&&role==='detective'&&game.enabledRoles?.framed_citizen)sections.push(['تنبيه', 'المواطن المشبوه موجود في التشكيلة؛ نتيجة «مافيا» ليست دليلًا قاطعًا.']);
  if(personal&&role==='judge')sections.push(['حالة قدرتك',game.me?.judgeUsed?'استُخدمت قدرتك على حسم التعادل.':'قدرة حسم التعادل متاحة مرة واحدة.']);
+ if(personal&&role==='cupid'&&game.me?.inheritedRole)sections.push(['البطاقة المنتقلة','إذا لم يُستخدم ربط البطاقة، تقدر تختار لاعبين مرة واحدة من الليلة التالية بعد تأكيد دورك.']);
  return `${personal?`<header class="private-role-heading"><small>خصائص دورك</small><h2>${escapeHtml(title)}</h2></header>`:''}<div class="role-rule-sections">${sections.map(([heading,text])=>`<section class="role-rule-item"><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></section>`).join('')}</div>`;
 }
 function roleLabel(role){

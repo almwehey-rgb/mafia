@@ -17,5 +17,11 @@ try{
  assert.ok(await page.getByText(/وصلك دور جديد/).isVisible());assert.ok(await page.getByText(/تبدأ قدرتك من الليلة التالية/).isVisible());
  await page.evaluate(()=>{game.me.role='jester';game.me.inheritedRole={role:'jester',round:2,confirmed:false};renderPlayer();});
  assert.ok(await page.getByText(/إذا خرجت بالتصويت قبل تأكيد البطاقة/).isVisible());
+ await page.evaluate(()=>{game.phase='night';game.round=3;game.me={id:'p0',role:'mafia_boss',alive:true,acknowledged:true,mafiaTeam:[{id:'p0',name:'الرئيس'}],recruitment:{canOffer:true}};renderPlayer();});
+ assert.ok(await page.getByText(/تجنيد أي دور خارج المافيا/).isVisible());
+ await page.evaluate(()=>{game.me={id:'p0',role:'switcher',alive:true,acknowledged:true,switcherUsed:true};renderPlayer();});
+ assert.ok(await page.getByText(/التبديل يكون مرة واحدة أثناء كشف الأدوار/).isVisible());assert.equal(await page.getByText(/مرة واحدة من الليلة الثانية/).count(),0);
+ await page.evaluate(()=>{game.me={id:'p0',role:'cupid',alive:true,acknowledged:true,cupidAvailable:true,selectedIds:[],acted:false};renderPlayer();});
+ assert.ok(await page.getByText(/اختر حبيبين/).isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);console.log('PASS: optional all-role recruitment, special-role offer and inherited role notice');
 }finally{await browser.close();}

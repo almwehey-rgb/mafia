@@ -158,12 +158,11 @@ function renderNight() {
     const teamIds = new Set((me.mafiaTeam || []).map((x) => x.id));
     const targets = alivePlayers().filter((player) => !teamIds.has(player.id) && (!game.enabledRoles?.mafia_no_repeat || player.id !== me.mafiaLastTarget));
     $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames[me.role]}</div><div class="status wait">فريقك: ${(me.mafiaTeam || []).map((x) => escapeHtml(x.name)).join('، ')}</div>${me.acted ? '<h2 class="ok">تم تسجيل اختيارك ✅</h2>' : `<h2>اختر هدف الاغتيال</h2>${choiceButtons(targets, 'confirmNightTarget', { icon: '🔪' })}<button class="pick skip" onclick="nightAction('SKIP')">⏭️ تخطي الاغتيال / Skip kill</button>`}<p class="muted">${game.enabledRoles?.mafia_no_repeat ? 'لا يمكن تكرار هدف الليلة الماضية. ' : ''}اختيار زعيم المافيا هو النهائي عند الاختلاف.</p></div>`;
-    if(me.recruitment?.canOffer)$('#app').insertAdjacentHTML('beforeend',`<section class="card" data-no-translate><h3>${discussionText('أو اختر ليلة الخيانة','Or choose Betrayal Night')}</h3><p>${discussionText('محاولة واحدة بالقيم بدل الاغتيال. تنجح فقط على مواطن عادي يوافق، وبدون اغتيال حتى لو رفض.','One attempt per match instead of the kill. Only a consenting ordinary citizen can join. No kill even if they refuse.')}</p><button class="btn gold wide" onclick="openRecruitmentTargets()">${discussionText('🤝 اختيار لاعب للتجنيد','🤝 Choose a recruitment target')}</button></section>`);
+    if(me.recruitment?.canOffer)$('#app').insertAdjacentHTML('beforeend',`<section class="card" data-no-translate><h3>${discussionText('أو اختر ليلة الخيانة','Or choose Betrayal Night')}</h3><p>${game.enabledRoles?.mafia_recruit_all_roles?discussionText('محاولة واحدة بدل الاغتيال لتجنيد أي دور خارج المافيا غير المسجون؛ يحتاج موافقة الهدف، ولا يوجد اغتيال حتى لو فشلت.','One attempt instead of a kill to recruit any unjailed non-Mafia role; the target must accept, and there is no kill if it fails.'):discussionText('محاولة واحدة بالقيم بدل الاغتيال. تنجح فقط على مواطن عادي يوافق، وبدون اغتيال حتى لو رفض.','One attempt per match instead of the kill. Only a consenting ordinary citizen can join. No kill even if they refuse.')}</p><button class="btn gold wide" onclick="openRecruitmentTargets()">${discussionText('🤝 اختيار لاعب للتجنيد','🤝 Choose a recruitment target')}</button></section>`);
     return;
   }
   if (me.role === 'switcher') {
-    const targets=alivePlayers().filter(p=>p.id!==playerId);
-    $('#app').innerHTML=`<div class="card"><div class="role-title">${roleNames.switcher}</div><p>مرة واحدة من الليلة الثانية: اختر لاعبًا حيًا. إذا بقيتما حتى الفجر تتبادلان الدورين.</p>${me.switcherUsed?'<h2 class="ok">بطاقة المبدّل التي وصلتك مستهلكة؛ ما تقدر تبدّل مرة ثانية.</h2>':me.acted?'<h2 class="ok">تم تسجيل اختيارك؛ تظهر النتيجة عند الفجر.</h2>':choiceButtons(targets,'nightAction',{icon:'🔄'})}</div>`;
+    $('#app').innerHTML=`<div class="card"><div class="role-title">${roleNames.switcher}</div><p>${discussionText('التبديل يكون مرة واحدة أثناء كشف الأدوار قبل بداية الليل. ما عندك إجراء ليلي للتبديل.','The one-time swap happens during role reveal before night begins. There is no night swap.')}</p>${me.switcherUsed?`<h2 class="ok">${discussionText('تم تثبيت البطاقة؛ ما تقدر تبدّل مرة ثانية.','The card is locked; you cannot swap again.')}</h2>`:''}</div>`;
     return;
   }
   if (me.role === 'tracker') {
@@ -205,12 +204,12 @@ function renderNight() {
     return;
   }
   if (me.role === 'cupid') {
-    if (game.round !== 2) {
-      $('#app').innerHTML = `<div class="card hero"><div class="role-title">${roleNames.cupid}</div><p>قدرتك متاحة في الليلة الثانية فقط. انتظر الصباح.</p></div>`;
+    if (!me.cupidAvailable) {
+      $('#app').innerHTML = `<div class="card hero"><div class="role-title">${roleNames.cupid}</div><p>${discussionText('الربط غير متاح الآن أو سبق استخدامه. إذا وصلتك البطاقة فأكّدها أولًا.','The bond is unavailable now or was already used. If you inherited the card, confirm it first.')}</p></div>`;
       return;
     }
     const targets = alivePlayers().filter((player) => player.id !== playerId && !(me.selectedIds || []).includes(player.id));
-    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames.cupid}</div><h2>اختر حبيبين: ${(me.selectedIds || []).length} / 2</h2>${me.acted ? '<h2 class="ok">تم ربط مصيرهما 💘</h2>' : choiceButtons(targets, 'nightAction', { icon: '💘' })}</div>`;
+    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames.cupid}</div><h2>اختر حبيبين: ${(me.selectedIds || []).length} / 2</h2>${me.acted ? '<h2 class="ok">تم تسجيل الاختيار؛ ينفّذ الربط عند حسم الليل 💘</h2>' : choiceButtons(targets, 'nightAction', { icon: '💘' })}</div>`;
     return;
   }
   if (me.role === 'escort') {

@@ -29,7 +29,7 @@ async function routeResolveNight(context:RoomRouteContext) {
       const witchKind = validPotion ? requestedPotion : "";
       const witchTarget = validPotion ? requestedTarget : "";
       const protectedIds = new Set([doctorTarget, room.jailed_player, witchKind === "SAVE" ? witchTarget : null].filter(Boolean));
-      const victim = players.find((x) => x.id === factionChoice && x.alive);
+      const victim = players.find((x) => x.id === factionChoice && x.alive && !mafiaRole(x.role));
       // One Mafia member represents the resolved attack; votes alone are not attacks.
       const mafiaActor = victim && !mafiaRole(victim.role)
         ? (activeMafia.find(x => x.role === "mafia_boss" && x.action_target === factionChoice)
@@ -74,7 +74,11 @@ async function routeResolveNight(context:RoomRouteContext) {
       if (canAct(jailer) && jailer?.action_target === "EXECUTE" && prisoner && executions > 0 && !deaths.includes(prisoner.id)) { deaths.push(prisoner.id); causes[prisoner.id] = "jailer_executed"; executions -= 1; events.push("jailer_executed"); }
       let linkedPlayers: string[] = Array.isArray(room.linked_players) ? room.linked_players : [];
       const cupid = players.find((x) => x.role === "cupid" && canAct(x));
-      if (room.round === 2 && cupid && selected(cupid).length === 2) linkedPlayers = selected(cupid);
+      if (cupid && canUseCupid(room,cupid) && selected(cupid).length === 2) {
+        linkedPlayers = selected(cupid);
+        cupid.role_state = {...roleState(cupid),cupidUsed:true};
+        await persist(db.from('mafia_players').update({role_state:cupid.role_state}).eq('room_code',code).eq('id',cupid.id));
+      }
       if (linkedPlayers.length === 2 && linkedPlayers.some((id) => deaths.includes(id))) {
         for (const id of linkedPlayers) if (!deaths.includes(id) && players.some((x) => x.id === id && x.alive)) { deaths.push(id); causes[id] = "lovers_died"; }
         events.push("lovers_died");
@@ -129,7 +133,8 @@ async function routeResolveNight(context:RoomRouteContext) {
         if(recipientId){
           const recipient=players.find(p=>p.id===recipientId),own=roleState(recipient);
           const card:any={};
-          for(const key of ['bullets','life','poison','judgeUsed','switcherUsed','startingPlayers'])if(oldState[key]!==undefined)card[key]=oldState[key];
+          for(const key of ['bullets','life','poison','judgeUsed','switcherUsed','cupidUsed','startingPlayers'])if(oldState[key]!==undefined)card[key]=oldState[key];
+          if(oldRole==='cupid'&&linkedPlayers.length===2)card.cupidUsed=true;
           if(oldRole==='revealer'&&(oldState.mafiaCountResult||oldState.revealerUsed||wasRevealerUsed))card.revealerUsed=true;
           const state={...card,ack:true,warnings:own.warnings||[],muted:own.muted===true,roleReadyRound:room.round+1,inheritedRole:{role:oldRole,round:room.round,confirmed:recipient.is_bot===true},...(recipient.is_bot?{botStyle:own.botStyle,botDifficulty:own.botDifficulty,botMemory:own.botMemory}:{})};
           recipient.role=oldRole;recipient.role_state=state;

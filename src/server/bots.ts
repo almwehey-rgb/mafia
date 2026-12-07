@@ -16,7 +16,7 @@ async function botNightActions(room: any, players: any[]) {
       if (roleState(bot).poison !== false && others.length) target = `POISON:${randomItem(others).id}`;
       else if (roleState(bot).life !== false) target = `SAVE:${bot.id}`;
     }
-    else if (bot.role === "cupid" && room.round === 2) target = shuffle([...others]).slice(0, 2).map((x) => x.id).join(",");
+    else if (bot.role === "cupid" && canUseCupid(room,bot)) target = shuffle([...others]).slice(0, 2).map((x) => x.id).join(",");
     else if (bot.role === "jailer" && room.jailed_player) target = "SPARE";
     if (target) await db.from("mafia_players").update({ action_target: target }).eq("room_code", room.code).eq("id", bot.id);
   }
@@ -24,7 +24,7 @@ async function botNightActions(room: any, players: any[]) {
 
 async function botDayActions(room: any, players: any[]) {
   const alive = players.filter((x) => x.alive);
-  const jailer = alive.find((x) => x.is_bot && x.role === "jailer" && Number(room.round)+1 >= Number(roleState(x).roleReadyRound||0));
+  const jailer = alive.find((x) => x.is_bot && canPrepareJail(room,x));
   const lawyer = alive.find((x) => x.is_bot && x.role === "lawyer" && roleAbilityReady(room,x));
   if (jailer && !room.jailed_player) await db.from("mafia_rooms").update({ jailed_player: randomItem(alive.filter((x) => x.id !== jailer.id))?.id || null }).eq("code", room.code);
   if (lawyer && !lawyer.action_target) await db.from("mafia_players").update({ action_target: randomItem(alive)?.id || null }).eq("room_code", room.code).eq("id", lawyer.id);

@@ -12,7 +12,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
   observeRoom(room);
   const me = players.find((x) => x.id === (meId || (host ? room.host_player_id : undefined)));
   const lawyer = players.find((x) => x.alive && x.role === "lawyer" && roleAbilityReady(room,x));
-  const jailer = players.find((x) => x.alive && x.role === "jailer" && (!roleState(x).inheritedRole || roleState(x).inheritedRole.confirmed) && (roleAbilityReady(room,x) || (room.phase==='day' && Number(room.round)+1 >= Number(roleState(x).roleReadyRound||0))));
+  const jailer = players.find((x) => room.phase === 'day' ? canPrepareJail(room,x) : x.alive && x.role === 'jailer' && roleAbilityReady(room,x));
   const limit = detectiveLimit(room, players);
   const locked = isMafiaLocked(room, players);
   const settings = enabledRoles(room.enabled_roles);
@@ -30,7 +30,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
 
     if (x.role === "doctor") return doctorAvailable(room);
     if (x.role === "witch") return roleState(x).life !== false || roleState(x).poison !== false;
-    if (x.role === "cupid") return room.round === 2 && selected(x).length < 2;
+    if (x.role === "cupid") return canUseCupid(room,x) && selected(x).length < 2;
     return ["doctor", "detective", "serial_killer", "escort", "revealer", "tracker"].includes(x.role);
   });
   const nightReady = !recruitmentWaiting(room) && nightRoles.every((x) => x.role === "detective" ? selected(x).length >= limit : x.role === "cupid" ? selected(x).length >= 2 : Boolean(x.action_target));
@@ -71,6 +71,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       recruitmentOffer: recruitmentEligible(room,me)&&currentRecruitment(room)?.targetId===me.id&&!currentRecruitment(room).resolved&&['night','paused'].includes(room.phase)&&currentRecruitment(room).response!=='unavailable' ? {deadline:currentRecruitment(room).deadline,response:currentRecruitment(room).response,open:room.phase==='night'&&recruitmentWaiting(room)} : undefined,
       inheritedRole: roleState(me).inheritedRole || undefined,
       roleAbilityReady: roleAbilityReady(room,me),
+      cupidAvailable: me.role === 'cupid' ? canUseCupid(room,me) : undefined,
       recruited: roleState(me).recruited===true,
       recruitmentResult: currentRecruitment(room)?.targetId===me.id&&currentRecruitment(room).resolved&&currentRecruitment(room).response==='accept' ? {joined:currentRecruitment(room).joined===true} : undefined,
       discussionClaim: me.role === "mafia_boss" && roleState(me).discussionClaim === true,

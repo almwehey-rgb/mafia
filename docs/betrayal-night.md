@@ -8,6 +8,8 @@ Acceptance is resolved at dawn, after attacks and before investigations and the 
 
 If a special-role player joins while the all-role option is enabled, one surviving ordinary citizen is chosen uniformly at random to receive their previous card. If no such citizen exists, that role leaves the match. The recipient privately sees their new role and confirms it; its abilities become usable from the next night and spent charges remain spent. A jailer may select a prisoner during the preceding day for that night. A pending confirmation never holds the game open. The card's new owner gets its faction and win condition, but not the former owner's private investigations or personal moderation history. The original owner's action for the recruitment night is still resolved.
 
+An inherited Cupid may use an unused bond once from the next eligible night after confirming the card, including after the usual second-night window. A bond already performed stays spent and cannot be repeated.
+
 An inherited Jester's vote-elimination win requires both confirmation and the start of the following night. If eliminated before either condition, the player is eliminated without a Jester win; the match continues or ends under the normal victory rules. This applies to direct voting and a trial verdict. An original Jester without an inherited card retains the standard rule.
 
 Everyone sees a generic recruitment-attempt announcement at dawn. Mafia sees whether the target joined, without a failure reason. Target, boss and detailed outcome are revealed publicly only when the match ends.

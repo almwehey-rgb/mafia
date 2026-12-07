@@ -9,7 +9,7 @@ async function routeAct(context:RoomRouteContext) {
       if (mafiaRole(me.role)) {
         if(currentRecruitment(room))return out({error:'CHOICE_LOCKED'},409);
         if (isMafiaLocked(room, players)) return out({ error: "MAFIA_LOCKED" }, 409);
-        if (body.target !== "SKIP" && (!target?.alive || target.id === me.id || (enabledRoles(room.enabled_roles).mafia_no_repeat && target.id === mafiaLastTarget(players)))) return out({ error: "INVALID_ACTION" }, 400);
+        if (body.target !== "SKIP" && (!target?.alive || target.id === me.id || mafiaRole(target.role) || (enabledRoles(room.enabled_roles).mafia_no_repeat && target.id === mafiaLastTarget(players)))) return out({ error: "INVALID_ACTION" }, 400);
         await persist(db.from("mafia_players").update({ action_target: body.target }).eq("room_code", code).eq("id", me.id));
       } else if (me.role === "revealer") {
         if (!["COUNT","SKIP"].includes(body.target) || me.action_target || roleState(me).mafiaCountResult || roleState(me).revealerUsed) return out({ error: "INVALID_ACTION" }, 400);
@@ -59,7 +59,7 @@ async function routeAct(context:RoomRouteContext) {
         await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));
       } else if (me.role === "cupid") {
         const picked = selected(me);
-        if (room.round !== 2 || !target?.alive || target.id === me.id || picked.includes(target.id) || picked.length >= 2) return out({ error: "INVALID_ACTION" }, 400);
+        if (!canUseCupid(room,me) || !target?.alive || target.id === me.id || picked.includes(target.id) || picked.length >= 2) return out({ error: "INVALID_ACTION" }, 400);
         let query = db.from("mafia_players").update({action_target:[...picked,target.id].join(",")}).eq("room_code",code).eq("id",me.id);
         query=me.action_target==null?query.is("action_target",null):query.eq("action_target",me.action_target);
         const {data,error}=await query.select("id");if(error)throw error;

@@ -50,3 +50,10 @@ test('a targeted special role may still use its current-night ability before or 
   await dawn(f);assert.equal(f.players[0].role,'mafia');assert.equal(f.rooms[0].doctor_last_target,'c');
  }
 });
+
+test('if Cupid links players during recruitment, the inherited card is spent and cannot link again',async()=>{
+ const f=setup('cupid');f.players[0].action_target='c,d';await offerAccept(f);await dawn(f);
+ assert.deepEqual(f.rooms[0].linked_players,['c','d']);const cupid=f.players.find(p=>p.role==='cupid');assert.equal(cupid.role_state.cupidUsed,true);
+ assert.equal((await f.call('acknowledgeRole',auth(cupid.id))).status,200);f.rooms[0].phase='night';f.rooms[0].round=3;
+ assert.equal((await f.call('act',{...auth(cupid.id),target:'b'})).status,400);
+});

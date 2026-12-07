@@ -36,3 +36,11 @@ test('Rules are announced before play, results are private, and the story is rev
  c.game.phase='finished';c.game.recruitmentReveal={round:2,bossName:'<Boss>',targetName:'Citizen',outcome:'joined'};
  assert.match(c.recruitmentNotice(),/&lt;Boss&gt;/);assert.match(c.recruitmentNotice(),/انضم للمافيا/);
 });
+
+test('night guidance matches all-role recruitment, reveal-only switcher and inherited Cupid',()=>{
+ const {c,app}=client();c.game.enabledRoles.mafia_recruit_all_roles=true;c.renderNight();assert.match(app.innerHTML,/أي دور خارج المافيا/);assert.doesNotMatch(app.innerHTML,/تنجح فقط على مواطن عادي/);
+ c.game.enabledRoles.mafia_recruit_all_roles=false;c.renderNight();assert.match(app.innerHTML,/مواطن عادي/);
+ c.roleNames.switcher='المبدّل';c.game.me={id:'a',role:'switcher',switcherUsed:true};c.renderNight();assert.match(app.innerHTML,/أثناء كشف الأدوار/);assert.doesNotMatch(app.innerHTML,/من الليلة الثانية|nightAction/);
+ c.roleNames.cupid='كيوبيد';c.playerId='a';c.game.round=3;c.game.me={id:'a',role:'cupid',cupidAvailable:true,selectedIds:[],acted:false};c.renderNight();assert.match(app.innerHTML,/اختر حبيبين/);
+ c.game.me.cupidAvailable=false;c.renderNight();assert.match(app.innerHTML,/الربط غير متاح/);
+});

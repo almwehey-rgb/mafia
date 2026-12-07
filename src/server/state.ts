@@ -49,7 +49,7 @@ async function autoAdvanceMatch(code:string,room:any,players:any[]) {
   if(room.phase==='trial'&&(roleState(players.find(p=>p.id===room.accused_player)).phaseReady===key||players.find(p=>p.id===room.accused_player)?.is_bot||expired))action='advanceVerdict';
   if(room.phase==='day'){
     const ready=alive.every(p=>p.is_bot||roleState(p).phaseReady===key);
-    const abilities=alive.every(p=>p.role==='lawyer'?Boolean(p.action_target)||p.is_bot:p.role==='jailer'?Boolean(room.jailed_player)||p.is_bot:true);
+    const abilities=alive.every(p=>p.role==='lawyer'&&roleAbilityReady(room,p)?Boolean(p.action_target)||p.is_bot:canPrepareJail(room,p)?Boolean(room.jailed_player)||p.is_bot:true);
     if((ready&&abilities)||expired)action='startVote';
   }
   if(!action)return {room,players};
