@@ -1,5 +1,5 @@
 {
-  "release": "a49e13ebcb663095",
+  "release": "9f1684ec32aa98cb",
   "versions": {
     "/admin-qr.js": "9bd94d9c74e96f3a",
     "/admin-remote.js": "346e0cd082235d7c",
@@ -12,7 +12,7 @@
     "/discussion.js": "c058c437c03d7496",
     "/experience.css": "a5c211c80648a235",
     "/feature-loader.js": "99a0332c0b60b905",
-    "/game.js": "731569646ffd3430",
+    "/game.js": "da5ed752732a6c2b",
     "/landscape.css": "aa8da94e569ac4a7",
     "/large-type.css": "198c9311172b22f6",
     "/layout-refresh.css": "184497c534c3e93a",

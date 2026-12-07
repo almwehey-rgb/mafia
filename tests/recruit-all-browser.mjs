@@ -15,5 +15,7 @@ try{
  assert.ok(await page.getByText('عرض سرّي من المافيا',{exact:false}).isVisible());assert.ok(await page.getByText(/الهدف/).first().isVisible());
  await page.evaluate(()=>{game.phase='day';game.me.role='witch';game.me.inheritedRole={role:'witch',round:2};game.me.roleAbilityReady=false;delete game.me.recruitmentOffer;renderPlayer();});
  assert.ok(await page.getByText(/وصلك دور جديد/).isVisible());assert.ok(await page.getByText(/تبدأ قدرتك من الليلة التالية/).isVisible());
+ await page.evaluate(()=>{game.me.role='jester';game.me.inheritedRole={role:'jester',round:2,confirmed:false};renderPlayer();});
+ assert.ok(await page.getByText(/إذا خرجت بالتصويت قبل تأكيد البطاقة/).isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);console.log('PASS: optional all-role recruitment, special-role offer and inherited role notice');
 }finally{await browser.close();}
