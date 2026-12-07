@@ -31,7 +31,7 @@ async function routeStart(context:RoomRouteContext) {
       selectedRoles.switcher = switcher === 1;
       selectedRoles.survivor = survivor === 1;
       const fixedBase = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer + tracker + survivor + judge + switcher;
-      const reserveFramedCitizen = selectedRoles.framed_citizen && selectedRoles.detective ? 1 : 0;
+      const reserveFramedCitizen = selectedRoles.framed_citizen && selectedRoles.detective && players.length >= 7 ? 1 : 0;
       const maxDetectives = players.length < 3 ? 0 : Math.min(8, Math.max(0, players.length - mafiaCount - fixedBase - reserveFramedCitizen));
       const detectiveCount = selectedRoles.detective ? Math.min(maxDetectives, Math.max(0, Number.isFinite(+body.detectiveCount) ? +body.detectiveCount : room.detective_count)) : 0;
       const detectiveQuestions = detectiveQuestionCount(body.detectiveQuestions ?? room.detective_questions);

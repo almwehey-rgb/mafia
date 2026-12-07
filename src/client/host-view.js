@@ -37,7 +37,7 @@ function roleDistribution() {
   const judge = enabledRoles.judge ? 1 : 0;
   const switcher = enabledRoles.switcher && count >= 5 ? 1 : 0;
   const fixedBase = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer + tracker + survivor + judge + switcher;
-  const reserveFramedCitizen = enabledRoles.framed_citizen && enabledRoles.detective ? 1 : 0;
+  const reserveFramedCitizen = enabledRoles.framed_citizen && enabledRoles.detective && count >= 7 ? 1 : 0;
   const maxDetectives = count < 3 ? 0 : Math.max(0, count - mafia - fixedBase - reserveFramedCitizen);
   const detectives = enabledRoles.detective ? Math.min(maxDetectives, detectiveCount) : 0;
   const framedCitizen = detectives > 0 ? reserveFramedCitizen : 0;
@@ -49,7 +49,8 @@ function roleCard(role, icon, label, count, locked = false) {
   const active = Boolean(locked || enabledRoles[role]);
   const state = locked ? discussionText('أساسي','Required') : active ? discussionText('مفعّل','Enabled') : discussionText('غير مفعّل','Disabled');
   const art = role;
-  return `<button type="button" data-role="${role}" data-kids="${enabledRoles.kids_mode===true&&kidsCardRoles.has(art)}" class="role-toggle illustrated-role ${active ? 'active' : 'off'} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="toggleRole('${role}')"`} aria-label="${escapeHtml(label)}" aria-pressed="${active}"><img src="${roleCardAsset(art,false,enabledRoles.kids_mode===true)}" alt="${escapeHtml(label)}" width="512" height="768" loading="lazy" decoding="async"><span class="selection-mark" aria-hidden="true">${locked ? '◆' : active ? '✓' : '+'}</span><span class="selection-count" aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span><span class="selection-caption"><strong>${escapeHtml(label)}</strong><small>${state}</small></span></button>`;
+  const note = role==='framed_citizen' && active && !count ? discussionText('يتطلب ٧ لاعبين ومحققًا ضمن التوزيع','Requires 7 players and a dealt detective') : state;
+  return `<button type="button" data-role="${role}" data-kids="${enabledRoles.kids_mode===true&&kidsCardRoles.has(art)}" class="role-toggle illustrated-role ${active ? 'active' : 'off'} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="toggleRole('${role}')"`} aria-label="${escapeHtml(label + ' — ' + note)}" aria-pressed="${active}"><img src="${roleCardAsset(art,false,enabledRoles.kids_mode===true)}" alt="${escapeHtml(label)}" width="512" height="768" loading="lazy" decoding="async"><span class="selection-mark" aria-hidden="true">${locked ? '◆' : active ? '✓' : '+'}</span><span class="selection-count" aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span><span class="selection-caption"><strong>${escapeHtml(label)}</strong><small>${note}</small></span></button>`;
 }
 function godfatherRevealCard() {
   const disguised = enabledRoles.godfather_innocent;
@@ -220,11 +221,11 @@ function renderHostContent() {
 function winnerTitle() {
   if (game.winner === 'draw') return discussionText('⚖️ تعادل — لم يبقَ أحد حيًا','⚖️ Draw — no survivors');
   if (game.winner === 'cancelled') return '⛔ انتهت المباراة بدون نتيجة';
-  if (game.winner === 'mafia') return `🔴 فازت المافيا${game.survivorWinner?` · 🛡️ الناجي ${escapeHtml(nameOf(game.survivorWinner))} نجا`:''}`;
+  if (game.winner === 'mafia') return `🔴 فازت المافيا${game.survivorWinner?` · 🛡️ وفاز الناجي ${escapeHtml(nameOf(game.survivorWinner))} معها`:''}`;
   if (game.winner === 'jester') return `🃏 فاز المهرج${game.winnerPlayer ? `: ${escapeHtml(nameOf(game.winnerPlayer))}` : ''}`;
   if (game.winner === 'serial_killer') return '🩸 فاز القاتل المتسلسل';
   if (game.winner === 'survivor') return `🛡️ فاز الناجي${game.winnerPlayer ? `: ${escapeHtml(nameOf(game.winnerPlayer))}` : ''}`;
-  return `🏘️ فازت القرية${game.survivorWinner?` · 🛡️ الناجي ${escapeHtml(nameOf(game.survivorWinner))} نجا`:''}`;
+  return `🏘️ فازت القرية${game.survivorWinner?` · 🛡️ وفاز الناجي ${escapeHtml(nameOf(game.survivorWinner))} معها`:''}`;
 }
 function settingRow(label, key, value, min, max) {
   return `<div class="setting"><h3>${label}</h3><div class="step"><button aria-label="تقليل" onclick="changeSetting('${key}',-1,${min},${max})">−</button><span class="number">${value}</span><button aria-label="زيادة" onclick="changeSetting('${key}',1,${min},${max})">+</button></div></div>`;

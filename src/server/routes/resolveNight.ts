@@ -23,13 +23,6 @@ async function routeResolveNight(context:RoomRouteContext) {
         const {error} = await db.from("mafia_players").update({ investigation_result: JSON.stringify(history) }).eq("room_code",code).eq("id",detective.id);
         if (error) throw error;
       }
-      for (const tracker of players.filter(p => p.alive && p.role === "tracker" && canAct(p))) {
-        const followed = players.find(p => p.id === tracker.action_target && p.alive);
-        if (!followed || room.round === 1) continue;
-        const attacked = players.some(p => canAct(p) && ((mafiaRole(p.role) && p.action_target === followed.id) || (p.role === "serial_killer" && p.action_target === followed.id) || (p.role === "witch" && p.action_target === `POISON:${followed.id}`) || (p.role === "jailer" && p.action_target === "EXECUTE" && room.jailed_player === followed.id)));
-        const result = { round: room.round, name: followed.name, attacked };
-        await persist(db.from("mafia_players").update({ role_state: { ...roleState(tracker), trackerResults: [...(roleState(tracker).trackerResults || []), result] } }).eq("room_code", code).eq("id", tracker.id));
-      }
       if (blockedId) events.push("escort_blocked");
       const activeMafia = players.filter((x) => mafiaRole(x.role) && canAct(x));
       const bossChoice = activeMafia.find((x) => x.role === "mafia_boss")?.action_target;
@@ -45,6 +38,25 @@ async function routeResolveNight(context:RoomRouteContext) {
       const witchTarget = validPotion ? requestedTarget : "";
       const protectedIds = new Set([doctorTarget, room.jailed_player, witchKind === "SAVE" ? witchTarget : null].filter(Boolean));
       const victim = players.find((x) => x.id === factionChoice && x.alive);
+      // One Mafia member represents the resolved attack; votes alone are not attacks.
+      const mafiaActor = victim && !mafiaRole(victim.role)
+        ? (activeMafia.find(x => x.role === "mafia_boss" && x.action_target === factionChoice)
+          || activeMafia.find(x => x.action_target === factionChoice))
+        : null;
+      for (const tracker of players.filter(p => p.alive && p.role === "tracker" && canAct(p))) {
+        const followed = players.find(p => p.id === tracker.action_target && p.alive);
+        if (!followed || room.round === 1) continue;
+        const target = players.find(p => p.id === followed.action_target && p.alive);
+        const attacked = Boolean(canAct(followed) && (
+          followed.id === mafiaActor?.id ||
+          (followed.role === "serial_killer" && target && target.id !== followed.id) ||
+          (followed.role === "witch" && witch?.id === followed.id && witchKind === "POISON") ||
+          (followed.role === "jailer" && followed.action_target === "EXECUTE" &&
+            Number(room.jailer_executions) > 0 && players.some(p => p.id === room.jailed_player && p.alive))
+        ));
+        const result = { round: room.round, name: followed.name, attacked };
+        await persist(db.from("mafia_players").update({ role_state: { ...roleState(tracker), trackerResults: [...(roleState(tracker).trackerResults || []), result] } }).eq("room_code", code).eq("id", tracker.id));
+      }
       if (room.round === 1) events.push("detective_only_night");
       else if (!mafiaKillEnabled) events.push(mafiaKillStartRound > Number(room.round) ? "mafia_delayed" : "mafia_disabled");
       else if (locked) events.push("mafia_locked");

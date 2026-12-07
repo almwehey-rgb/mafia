@@ -98,7 +98,7 @@ test('Lobby UI suppresses duplicate requests and preserves history on failure',a
  const logic=client.slice(client.indexOf('let lifecycleRequestPending'),client.indexOf('async function hostAction'));
  let finish;let calls=0;let cleared=0;
  const c=vm.createContext({game:{phase:'finished',code:'8754',lifecycleVersion:4},hostToken:'test',playerId:'',playerToken:'',
-  localHistory:['old'],setupStep:3,localStorage:{removeItem(){cleared++;}},renderHost(){},alert(){},
+  localHistory:['old'],setupStep:3,localStorage:{removeItem(){cleared++;}},renderHost(){},alert(){},confirm:()=>true,
   withBusy:(_label,fn)=>fn(),api:()=>{calls++;return new Promise(resolve=>{finish=resolve;});}});
  vm.runInContext(logic,c);
  const first=c.returnToLobby();await c.returnToLobby();assert.equal(calls,1);assert.equal(cleared,0);
@@ -570,12 +570,12 @@ test('Language labels use one language and preserve numeric counters',()=>{
  assert.equal(c.langTest('2 / 8','ar'),'2 / 8');
 });
 
-test('Chat receiver reads without sending; latest 80 messages and channel isolation',async()=>{
+test('Mafia chat isolates living Mafia members and returns the latest 80 messages',async()=>{
  const publicFixture=fixture();
  publicFixture.players.find(p=>p.id==='bot').name='بوت بدر';
  const publicSend=await publicFixture.call('sendMessage',{id:'a',playerToken:'token-a',text:'أشك في بوت بدر'});
- assert.equal(publicSend.status,200);
- assert.equal(publicFixture.messages.some(m=>m.author_id==='bot'&&m.content.includes('بوت بدر')),true);
+ assert.equal(publicSend.status,403);
+ assert.equal(publicFixture.messages.length,0);
  const f=fixture();f.rooms[0].phase='night';f.players[0].role='mafia_boss';f.players[1].role='mafia';f.players[2].role='jailer';
  const a={id:'a',playerToken:'token-a'},b={id:'b',playerToken:'token-b'};
  assert.equal((await f.call('sendMessage',{...a,text:'hello'})).status,200);
@@ -586,9 +586,9 @@ test('Chat receiver reads without sending; latest 80 messages and channel isolat
  f.messages.length=0;
  for(let i=0;i<85;i++)f.messages.push({id:String(i),room_code:'8754',round:1,channel:'mafia',content:String(i),created_at:new Date(1800000000000+i*1000).toISOString()});
  received=await f.call('messages',b);assert.equal(received.body.messages.length,80);assert.equal(received.body.messages[0].content,'5');assert.equal(received.body.messages.at(-1).content,'84');
- f.rooms[0].jailed_player='b';assert.equal((await f.call('messages',b)).body.channel,'jail');assert.equal((await f.call('messages',b)).body.messages.length,0);
- const jail=await f.call('sendMessage',{id:'c',playerToken:'token-c',text:'private'});assert.equal(jail.body.messages[0].author_name,'السجّان');assert.equal(jail.body.messages[0].author_id,undefined);
- f.rooms[0].phase='paused';f.rooms[0].enabled_roles.paused_phase='day';assert.notEqual((await f.call('messages',a)).status,200);
+ f.rooms[0].jailed_player='b';assert.equal((await f.call('messages',b)).body.channel,'mafia');
+ assert.equal((await f.call('sendMessage',{id:'c',playerToken:'token-c',text:'private'})).status,403);
+ f.rooms[0].phase='paused';f.rooms[0].enabled_roles.paused_phase='day';assert.equal((await f.call('messages',a)).status,200);
  f.rooms[0].enabled_roles.paused_phase='night';assert.equal((await f.call('messages',a)).status,200);
 });
 test('Security: rejects script-like player IDs and safely encodes legacy IDs in buttons',async()=>{
@@ -699,7 +699,7 @@ test('Resume keeps saved credentials on network failure and reads the matching r
  const src=readFileSync(new URL('../dist/game.js',import.meta.url),'utf8');
  const session={code:'8754',host:false,playerId:'a',playerToken:'secret'};
  const saved=new Map([['mafia-session',JSON.stringify(session)]]);let offline=false;
- const c=vm.createContext({localStorage:{getItem:k=>saved.get(k)||null,removeItem:k=>saved.delete(k)},sessionKey:code=>'mafia-session-'+code,profileToken:'profile',api:async()=>{throw new Error('network')},renderResumeCard:(s,flag)=>{offline=flag},clearSession:()=>saved.delete('mafia-session')});
+ const c=vm.createContext({window:{addEventListener(){}},document:{addEventListener(){}},localStorage:{getItem:k=>saved.get(k)||null,removeItem:k=>saved.delete(k)},sessionKey:code=>'mafia-session-'+code,profileToken:'profile',api:async()=>{throw new Error('network')},renderResumeCard:(s,flag)=>{offline=flag},clearSession:()=>saved.delete('mafia-session')});
  vm.runInContext(src.slice(src.indexOf('function readSavedSession('),src.indexOf('function renderResumeCard(')),c);
  vm.runInContext(src.slice(src.indexOf('async function resumeGame('),src.indexOf('function startPolling(')),c);
  assert.equal(vm.runInContext("readSavedSession('9999')",c),null);

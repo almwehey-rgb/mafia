@@ -41,6 +41,8 @@ try {
  for(const count of [4,7,10,14,20]) {
   const started=Date.now();
   const host=await participant(1280),player=await participant(390);
+  await host.page.goto('https://mafia.test/?admin=1');
+  await host.page.waitForFunction(()=>typeof loginHost==='function');
   await host.page.locator('#hostPin').fill('12345678');
   await host.page.locator('[onclick="loginHost()"]').click();
   await host.page.locator('[onclick="createRoom()"]').click();

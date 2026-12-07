@@ -9,7 +9,7 @@ let mafiaCount = 3;
 let detectiveCount = 1;
 let detectiveQuestions = 3;
 const detectiveQuestionCount = (value) => Number.isFinite(Number(value)) && value != null ? Math.max(1, Math.min(5, Math.round(Number(value)))) : 3;
-let enabledRoles = { doctor: true, detective: true, lawyer: true, jailer: true, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, escort: false, godfather_innocent: true, mafia_kill_start_round: 2, mafia_kill_mode: 'always', mafia_kill_enabled: true, mafia_no_repeat: false, doctor_no_repeat: true, reveal_dead_roles: false, allow_no_vote: true, public_voting: false, full_trial: true, kids_mode: false };
+let enabledRoles = { doctor: true, detective: true, lawyer: true, jailer: true, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, escort: false, framed_citizen: false, tracker: false, survivor: false, judge: false, switcher: false, godfather_innocent: true, mafia_kill_start_round: 2, mafia_kill_mode: 'always', mafia_kill_enabled: true, mafia_no_repeat: false, doctor_no_repeat: true, reveal_dead_roles: false, allow_no_vote: true, public_voting: false, full_trial: true, kids_mode: false };
 let spectatorToken = '';
 Object.assign(enabledRoles, { discussion_mode: 'turns', discussion_seconds: 180, speaker_seconds: 30 });
 let spectatorId = '';
@@ -125,6 +125,11 @@ const roleNames = {
   cupid: '💘 كيوبيد / Cupid',
   escort: '🚫 المعطّل / Escort',
   citizen: '🏘️ المواطن / Citizen',
+  framed_citizen: '🕶️ المواطن المشبوه / Framed Citizen',
+  tracker: '🦉 المتعقّب / Tracker',
+  survivor: '🛡️ الناجي / Survivor',
+  judge: '⚖️ القاضي / Judge',
+  switcher: '🔄 المبدّل / Switcher',
 };
 const roleDescriptions = {
   mafia_boss: ['فريق المافيا', 'اختر هدف الاغتيال أو تخطَّ الليلة. قرارك هو النهائي.'],
@@ -141,6 +146,11 @@ const roleDescriptions = {
   cupid: ['فريق القرية', 'في الليلة الثانية اربط لاعبين؛ موت أحدهما يميت الآخر.'],
   escort: ['فريق القرية', 'عطّل قدرة لاعب واحد خلال هذه الليلة.'],
   citizen: ['فريق القرية', 'راقب وصوّت لكشف المافيا.'],
+  framed_citizen: ['فريق القرية', 'أنت من الشعب، لكن نتيجة فحص المحقق عليك تظهر «مافيا».'],
+  tracker: ['فريق القرية', 'راقب لاعبًا حيًا كل ليلة، واعرف صباحًا هل اختار قدرة ليلية هجومية.'],
+  survivor: ['دور مستقل', 'لا تنضم لأي فريق. إذا فازت المافيا أو القرية وأنت حي، تشاركهم الفوز.'],
+  judge: ['فريق القرية', 'مرة واحدة في المباراة، احسم تعادل التصويت إذا كان صوتك على أحد المتعادلين.'],
+  switcher: ['فريق القرية', 'من 5 لاعبين فأكثر، بدّل بطاقتك مرة واحدة مع لاعب حي أثناء كشف الأدوار وقبل بدء الليل. تتغير بطاقتك وبطاقة اللاعب الذي اخترته، ثم يؤكد كل منكما دوره الجديد.'],
 };
 const detailedRoleRules = {
  mafia_boss: ['فريق المافيا','تقود اختيار هدف الاغتيال وتتعاون سرًا مع أعضاء فريقك.','اختر لاعبًا حيًا من خارج المافيا أو تخطَّ الاغتيال. اختيار الزعيم القادر على العمل يتقدم على اختيارات بقية المافيا.','الليلة الأولى للمحقق فقط؛ بدء الاغتيال وتوفره لاحقًا يتبعان إعدادات الغرفة. ظهورك بريئًا للمحقق يعتمد على تفعيل تمويه العرّاب.'],
@@ -156,23 +166,30 @@ const detailedRoleRules = {
  revealer: ['فريق القرية','تحصل على عدد المافيا الأحياء لتقدير الخطر دون معرفة أسمائهم.','من الليلة الثانية اختر ليلة لاستخدام الكشف، أو تخطَّ لتحتفظ به. تُعرض النتيجة الخاصة بك صباحًا بعد حسم الليل.','الكشف مرة واحدة خلال المباراة. النتيجة تخص الجولة التي استُخدمت فيها ولا تتجدد كل صباح، ولا تكشف أسماء المافيا أو هوياتهم.'],
  cupid: ['فريق القرية','تربط مصير لاعبين معًا، فيصبح موت أحدهما خطرًا على الآخر.','في الليلة الثانية فقط اختر لاعبين مختلفين وأحياء، ولا يمكنك اختيار نفسك. يجب اكتمال الاختيارين لتنفيذ الربط.','إذا مات أحد المرتبطين يموت الآخر تبعًا له. الربط لا يغيّر الأدوار أو يمنح فوزًا مستقلًا، وقد يضر القرية إذا أُسيء اختياره.'],
  escort: ['فريق القرية','تعطّل قدرة لاعب مشتبه به خلال الليل.','ابتداءً من الليلة الثانية اختر لاعبًا حيًا غير نفسك. يمنع التعطيل تنفيذ قدرته الليلية في تلك الليلة.','التعطيل لا يكشف دور الهدف ولا يقصيه. اختيار لاعب من القرية قد يمنع حمايته أو فحصه، لذلك استند إلى النقاش والنتائج المتاحة.'],
- citizen: ['فريق القرية','تعتمد على النقاش والملاحظة والتصويت لاكتشاف أصحاب الأدوار المعادية.','راقب الأقوال والنتائج، وقارن الادعاءات، ثم رشّح وصوّت وفق الأدلة. لا تحتاج إلى اختيار قدرة أثناء الليل.','لا توجد لك قدرة كشف أو حماية سرية. لا تعتبر الاتهام دليلًا قاطعًا، ولا تفترض أن نتيجة «بريء» تكشف الدور الكامل.']
+ citizen: ['فريق القرية','تعتمد على النقاش والملاحظة والتصويت لاكتشاف أصحاب الأدوار المعادية.','راقب الأقوال والنتائج، وقارن الادعاءات، ثم رشّح وصوّت وفق الأدلة. لا تحتاج إلى اختيار قدرة أثناء الليل.','لا توجد لك قدرة كشف أو حماية سرية. لا تعتبر الاتهام دليلًا قاطعًا، ولا تفترض أن نتيجة «بريء» تكشف الدور الكامل.'],
+ framed_citizen: ['فريق القرية','أنت من فريق القرية، لكن فحص المحقق عليك يظهر نتيجة «مافيا».','لا تملك قدرة ليلية خاصة. شارك في النقاش والتصويت مثل بقية المواطنين.','نتيجة المحقق المضللة لا تغيّر فريقك: لا تعرف أعضاء المافيا، ولا تنضم إليهم، وتفوز مع القرية.'],
+ switcher: ['فريق القرية','تغيّر توزيع الأدوار قبل بدء اللعب من غير كشف أسماء فريق المافيا.','أثناء كشف الأدوار، مرة واحدة، اختر لاعبًا حيًا غير نفسك لتبديل البطاقتين. يتأكد كل منكما من بطاقته الجديدة قبل بدء الليل.','بعد التبديل تظهر أسماء فريق المافيا الجديد لأعضائه عند بدء الليل. من غادر المافيا لا تصله أسماء الفريق، ولا يمكن استخدام التبديل بعد بدء القيم. إذا لم تبدّل، فتأكيد بطاقتك يثبت دورك الحالي ويستهلك القدرة. الدور الذي تأخذه يغيّر فريقك.'],
+ tracker: ['فريق القرية','تتبع لاعبًا مشتبهًا به لمعرفة إن استخدم قدرة هجومية ليلية.','من الليلة الثانية اختر لاعبًا حيًا غير نفسك؛ تظهر لك النتيجة سرًا صباحًا.','تعرف فقط نعم أو لا. لا يكشف دور اللاعب أو هدفه. التعطيل والسجن يمنعان الهجوم؛ والحماية لا تمنع رصد الهجوم. في المافيا يُحسب صاحب الاختيار النهائي وحده.'],
+ survivor: ['دور مستقل','حافظ على حياتك حتى نهاية القيم.','لا تملك قدرة ليلية؛ اعتمد على النقاش والتصويت بحذر.','إذا فازت المافيا أو القرية وأنت حي، تشارك الفريق الفائز الانتصار. إذا فاز القاتل المتسلسل أو المهرج فلا تفوز معهم.'],
+ judge: ['فريق القرية','احتفظ بقدرتك لحسم تعادل التصويت العادي.','مرة واحدة في المباراة، إذا تعادل التصويت على لاعبين أو أكثر وكان صوتك لأحدهم، يُقصى هدفك.','لا تعمل في الترشيح أو المحاكمة، ولا عند تعادل الامتناع. حماية المحامي تنقذ الهدف لكنها تستهلك قدرتك.']
 };
 function detailedRoleProperties(role, personal=false) {
  const rule=detailedRoleRules[role];
  if(!rule)return '';
  const title=role==='mafia_boss'?'زعيم المافيا':roleLabel(role).split(' / ')[0];
- const win=mafiaRoleClient(role)?'يفوز فريق المافيا عندما لا يبقى قاتل متسلسل، ويصبح عدد المافيا مساويًا لبقية الأحياء أو أكبر منهم.':role==='serial_killer'?'تفوز عند عدم بقاء أي مافيا، ووصول عدد القتلة المتسلسلين إلى عدد بقية الأحياء أو تجاوزه.':role==='jester'?'تفوز وحدك بمجرد إقصائك فعليًا بنتيجة التصويت.':'تفوز القرية بعد خروج جميع أفراد المافيا والقتلة المتسلسلين.';
+ const win=role==='switcher'?'تفوز مع القرية إذا بقيت ضمن فريقها عند نهاية المباراة.':role==='survivor'?'تشارك المافيا أو القرية الفوز إذا كنت حيًا عند حسم المباراة.':mafiaRoleClient(role)?'يفوز فريق المافيا عندما لا يبقى قاتل متسلسل، ويصبح عدد المافيا مساويًا لبقية الأحياء أو أكبر منهم.':role==='serial_killer'?'تفوز عند عدم بقاء أي مافيا، ووصول عدد القتلة المتسلسلين إلى عدد بقية الأحياء أو تجاوزه.':role==='jester'?'تفوز وحدك بمجرد إقصائك فعليًا بنتيجة التصويت.':'تفوز القرية بعد خروج جميع أفراد المافيا والقتلة المتسلسلين.';
  const sections=[['مهمتك',rule[1]],['استخدام القدرة',rule[2]],['القيود المهمة',rule[3]],['شرط الفوز',win]];
  if(personal&&role==='mafia_boss')sections.push(['إعداد غرفتك',game.enabledRoles?.godfather_innocent?'تمويه العرّاب مفعّل: تظهر بريئًا في فحص المحقق.':'تمويه العرّاب غير مفعّل: يكشفك فحص المحقق كعضو مافيا.']);
  if(personal&&mafiaRoleClient(role))sections.push(['تكرار الاغتيال',game.enabledRoles?.mafia_no_repeat?'ممنوع اختيار هدف الاغتيال نفسه في ليلتين متتاليتين.':'تستطيع المافيا تكرار هدف الاغتيال في ليلتين متتاليتين.']);
  if(personal&&role==='doctor')sections.push(['تكرار الحماية',game.enabledRoles?.doctor_no_repeat?'ممنوع حماية نفس اللاعب في ليلتين متتاليتين.':'تستطيع حماية نفس اللاعب في ليلتين متتاليتين.']);
  if(personal&&role==='detective')sections.push(['إعداد غرفتك',`عدد جولات الفحص المحدد: ${detectiveQuestionCount(game.detectiveQuestions ?? game.detective_questions)}. فحص واحد في كل جولة مؤهلة.`]);
+ if(personal&&role==='detective'&&game.enabledRoles?.framed_citizen)sections.push(['تنبيه', 'المواطن المشبوه موجود في التشكيلة؛ نتيجة «مافيا» ليست دليلًا قاطعًا.']);
+ if(personal&&role==='judge')sections.push(['حالة قدرتك',game.me?.judgeUsed?'استُخدمت قدرتك على حسم التعادل.':'قدرة حسم التعادل متاحة مرة واحدة.']);
  return `${personal?`<header class="private-role-heading"><small>خصائص دورك</small><h2>${escapeHtml(title)}</h2></header>`:''}<div class="role-rule-sections">${sections.map(([heading,text])=>`<section class="role-rule-item"><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></section>`).join('')}</div>`;
 }
 function roleLabel(role){
   if(!game?.enabledRoles?.kids_mode)return roleNames[role]||role;
-  return ({mafia_boss:'🕵️ قائد الفريق الغامض',mafia:'🕵️ الفريق الغامض',doctor:'🛡️ الحارس',detective:'🔎 المحقق',citizen:'🙂 الأصدقاء'})[role]||roleNames[role]||role;
+  return ({mafia_boss:'🕵️ قائد الفريق الغامض',mafia:'🕵️ الفريق الغامض',doctor:'🛡️ الحارس',detective:'🔎 المحقق',citizen:'🙂 الأصدقاء',framed_citizen:'🙂 المواطن المشبوه'})[role]||roleNames[role]||role;
 }
 const eventText = {
   game_started: 'بدأ القيم / Game started',
@@ -187,6 +204,8 @@ const eventText = {
   lawyer_saved: '⚖️ أنقذ المحامي اللاعب من نتيجة التصويت.',
   vote_eliminated: '🗳️ تم استبعاد اللاعب صاحب أعلى تصويت.',
   vote_tie: '🤝 تعادل التصويت ولم يُستبعد أحد.',
+  judge_tiebreak: '⚖️ حُسم التعادل وأُقصي أحد المتعادلين.',
+  judge_tiebreak_saved: '⚖️ حُسم التعادل، لكن حماية أوقفت الاستبعاد.',
   serial_kill: '🩸 نفّذ القاتل المتسلسل جريمته.',
   vigilante_kill: '🎯 أطلق القناص طلقته الأخيرة. / The sniper took their final shot.',
   vigilante_skipped: '🎯 تم تخطي طلقة القناص. / The final shot was skipped.',
@@ -276,6 +295,11 @@ function normalizeEnabledRoles(value = {}) {
     cupid: value.cupid === true,
     revealer: value.revealer === true,
     escort: value.escort === true,
+    framed_citizen: value.framed_citizen === true,
+    tracker: value.tracker === true,
+    survivor: value.survivor === true,
+    judge: value.judge === true,
+    switcher: value.switcher === true,
     godfather_innocent: value.godfather_innocent !== false,
     mafia_kill_start_round: killStartRound,
     mafia_kill_mode: killStartRound === 0 ? 'disabled' : killStartRound === 1 ? 'always' : killStartRound === 2 ? 'after_first' : 'scheduled',
@@ -525,7 +549,7 @@ function showTrainingHelp() {
 const reviewCardViews = new Map();
 const mafiaTeamViews = new Map();
 const kidsCardRoles = new Set(['mafia_boss','mafia','detective','doctor','citizen']);
-function roleCardAsset(role,thumbnail=false,kids=false){return `/assets/${kids&&kidsCardRoles.has(role)?'role-cards-kids':'role-cards-v3'}/${role}${thumbnail?'-thumb':''}.webp`;}
+function roleCardAsset(role,thumbnail=false,kids=false){const assetRole=role;return `/assets/${kids&&kidsCardRoles.has(role)?'role-cards-kids':'role-cards-v3'}/${assetRole}${thumbnail?'-thumb':''}.webp`;}
 function selectRoleView(card,open){
  card=card.closest('.role-reader');
  card.dataset.view=open?'details':'image';
@@ -573,7 +597,7 @@ function mountHomeCharacters() {
  homeGalleryObserver.observe(gallery);
 }
 let homeCardIndex=0, homeCardPointer=null, homeCardWheelAt=0;
-const homeCardRoles=['mafia_boss','detective','mafia','citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
+const homeCardRoles=['mafia_boss','detective','mafia','citizen','framed_citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
 function homeCharacters() {
  return `<section class="home-carousel" aria-label="شخصيات اللعبة — اسحب للتنقل أو استخدم الأسهم" tabindex="0" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();moveHomeCard(1)}if(event.key==='ArrowRight'){event.preventDefault();moveHomeCard(-1)}"><div class="home-carousel-stage" onpointerdown="startHomeCardDrag(event)" onpointermove="dragHomeCard(event)" onpointerup="endHomeCardDrag(event)" onpointercancel="endHomeCardDrag(event,true)" onlostpointercapture="if(homeCardPointer)endHomeCardDrag(event,true)" onwheel="wheelHomeCard(event)">${homeCardRoles.map((role,i)=>`<figure class="carousel-card" style="${homeCardStyle(i,homeCardIndex)}" aria-hidden="${i!==homeCardIndex}"><img src="${roleCardAsset(role,true)}" alt="${escapeHtml(roleLabel(role))}" width="512" height="768" draggable="false"></figure>`).join('')}</div><span class="home-carousel-announcement" aria-live="polite">${escapeHtml(roleLabel(homeCardRoles[homeCardIndex]))}</span></section>`;
 }
@@ -915,17 +939,25 @@ function roleDistribution() {
   const cupid = enabledRoles.cupid ? 1 : 0;
   const escort = enabledRoles.escort ? 1 : 0;
   const revealer = enabledRoles.revealer ? 1 : 0;
-  const fixed = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer;
-  const maxDetectives = count < 3 ? 0 : Math.max(0, count - mafia - fixed);
+  const tracker = enabledRoles.tracker ? 1 : 0;
+  const survivor = enabledRoles.survivor && count >= 4 ? 1 : 0;
+  const judge = enabledRoles.judge ? 1 : 0;
+  const switcher = enabledRoles.switcher && count >= 5 ? 1 : 0;
+  const fixedBase = doctor + lawyer + jailer + vigilante + witch + serialKiller + jester + cupid + escort + revealer + tracker + survivor + judge + switcher;
+  const reserveFramedCitizen = enabledRoles.framed_citizen && enabledRoles.detective && count >= 7 ? 1 : 0;
+  const maxDetectives = count < 3 ? 0 : Math.max(0, count - mafia - fixedBase - reserveFramedCitizen);
   const detectives = enabledRoles.detective ? Math.min(maxDetectives, detectiveCount) : 0;
+  const framedCitizen = detectives > 0 ? reserveFramedCitizen : 0;
+  const fixed = fixedBase + framedCitizen;
   const selectedTotal = mafia + fixed + (enabledRoles.detective ? detectiveCount : 0);
-  return { mafia, doctor, lawyer, jailer, detectives, vigilante, witch, serialKiller, jester, cupid, escort, revealer, selectedTotal, valid: selectedTotal <= count, citizens: Math.max(0, count - mafia - fixed - detectives) };
+  return { mafia, doctor, lawyer, jailer, detectives, vigilante, witch, serialKiller, jester, cupid, escort, revealer, tracker, survivor, judge, switcher, framedCitizen, selectedTotal, valid: selectedTotal <= count, citizens: Math.max(0, count - mafia - fixed - detectives) };
 }
 function roleCard(role, icon, label, count, locked = false) {
   const active = Boolean(locked || enabledRoles[role]);
   const state = locked ? discussionText('أساسي','Required') : active ? discussionText('مفعّل','Enabled') : discussionText('غير مفعّل','Disabled');
   const art = role;
-  return `<button type="button" data-role="${role}" data-kids="${enabledRoles.kids_mode===true&&kidsCardRoles.has(art)}" class="role-toggle illustrated-role ${active ? 'active' : 'off'} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="toggleRole('${role}')"`} aria-label="${escapeHtml(label)}" aria-pressed="${active}"><img src="${roleCardAsset(art,false,enabledRoles.kids_mode===true)}" alt="${escapeHtml(label)}" width="512" height="768" loading="lazy" decoding="async"><span class="selection-mark" aria-hidden="true">${locked ? '◆' : active ? '✓' : '+'}</span><span class="selection-count" aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span><span class="selection-caption"><strong>${escapeHtml(label)}</strong><small>${state}</small></span></button>`;
+  const note = role==='framed_citizen' && active && !count ? discussionText('يتطلب ٧ لاعبين ومحققًا ضمن التوزيع','Requires 7 players and a dealt detective') : state;
+  return `<button type="button" data-role="${role}" data-kids="${enabledRoles.kids_mode===true&&kidsCardRoles.has(art)}" class="role-toggle illustrated-role ${active ? 'active' : 'off'} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="toggleRole('${role}')"`} aria-label="${escapeHtml(label + ' — ' + note)}" aria-pressed="${active}"><img src="${roleCardAsset(art,false,enabledRoles.kids_mode===true)}" alt="${escapeHtml(label)}" width="512" height="768" loading="lazy" decoding="async"><span class="selection-mark" aria-hidden="true">${locked ? '◆' : active ? '✓' : '+'}</span><span class="selection-count" aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span><span class="selection-caption"><strong>${escapeHtml(label)}</strong><small>${note}</small></span></button>`;
 }
 function godfatherRevealCard() {
   const disguised = enabledRoles.godfather_innocent;
@@ -964,7 +996,7 @@ function eventCards() {
 }
 
 function applyPreset(kind) {
-  const simpleRules = { lawyer: false, jailer: false, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, revealer: false, escort: false };
+  const simpleRules = { lawyer: false, jailer: false, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, revealer: false, escort: false, framed_citizen: false, tracker: false, survivor: false, judge: false, switcher: false };
   const standardRules = { kids_mode: false, reveal_dead_roles: false, allow_no_vote: true, full_trial: true, godfather_innocent: true, mafia_kill_start_round: 2, mafia_kill_mode: 'after_first', mafia_kill_enabled: true };
   const presets = {
     quick: { mafia: Math.max(1, Math.round(game.players.length / 4)), detective: 1, roles: { ...simpleRules, ...standardRules, doctor: true, detective: true } },
@@ -990,6 +1022,11 @@ function setupRoleCards(roles, review = false) {
     ['mafia','◆',enabledRoles.kids_mode?'الفريق الغامض':'فرد المافيا',Math.max(0,roles.mafia-1),true],
     ['doctor','🩺','الطبيب',roles.doctor],
     ['detective','🕵️','المحقق',roles.detectives],
+    ['framed_citizen','🕶️','المواطن المشبوه',roles.framedCitizen],
+    ['tracker','🦉','المتعقّب',roles.tracker],
+    ['survivor','🛡️','الناجي',roles.survivor],
+    ['judge','⚖️','القاضي',roles.judge],
+    ['switcher','🔄','المبدّل',roles.switcher],
     ['lawyer','⚖️','المحامي',roles.lawyer],
     ['jailer','🔐','السجّان',roles.jailer],
     ['vigilante','🎯','القناص',roles.vigilante],
@@ -1040,7 +1077,7 @@ function renderHostContent() {
     const joinUrl = `${location.origin}/game.html?room=${game.code}`;
     $('#app').innerHTML = `${phaseBar()}<div class="lobby-invite-strip"><div><b>${discussionText("اجمع اللاعبين","Invite your players")}</b><span>${discussionText("أرسل رابط الغرفة لأصحابك","Share the room link with your friends")}</span></div><button class="btn" onclick="shareRoom()">${discussionText("مشاركة الدعوة","Share invite")} ↗</button></div>${lobbyPaneTabs()}<div class="grid host-lobby" data-pane="${lobbyPane}"><aside class="lobby-side"><div class="card hero lobby-join"><div class="lobby-join-details"><span class="resume-eyebrow">دعوة إلى المباراة</span><div class="code">${game.code}</div><p class="muted">امسح الباركود للدخول مباشرة</p></div><img class="qr" width="240" height="240" src="${roomQrSource(joinUrl)}" alt="QR code"><div class="actions center"><button class="btn" onclick="shareRoom()">↗ مشاركة الغرفة</button><button class="btn" onclick="joinHostSeat()">العب مع أصحابك</button><button class="btn" onclick="fillBots()">🤖 إكمال إلى 8 بالبوتات</button><button class="btn" onclick="showModeration()">🛡️ الإدارة</button>${delegatedHostMode?'<button class="btn" onclick="toggleDelegatedHost()">👤 العودة لدوري</button>':''}</div></div><div class="card lobby-players"><div class="toolbar"><h2>اللاعبون (${game.players.length})</h2><span class="connection-count">${game.players.filter((p)=>p.connected||p.isBot).length} جاهز</span></div>${lobbyPlayers()}</div></aside><section class="card setup-card" data-step="${setupStep}">${setupPanel(roles)}</section></div>`;
     return;
-    $('#app').innerHTML = `<div class="grid host-lobby"><div><div class="card hero"><div class="code">${game.code}</div><img class="qr" src="${roomQrSource(joinUrl)}" alt="QR code"><p class="muted">امسح الباركود للدخول مباشرة / Scan to join</p></div><div class="card"><h2>اللاعبون / Players (${game.players.length})</h2><div class="players">${playerList()}</div></div></div><div class="card"><h2>إعداد القيم / Game setup</h2><div class="settings">${settingRow('عدد المافيا / Mafia', 'mafiaCount', mafiaCount, 1, 8)}${settingRow('عدد المحققين / Detectives', 'detectiveCount', detectiveCount, 0, 8)}${settingRow('إجمالي أسئلة كل محقق / Total questions per detective', 'detectiveQuestions', detectiveQuestions, 1, 5)}<p data-no-translate>${discussionText('سؤال واحد في كل جولة حتى انتهاء العدد المحدد.','One question per round until the selected total is reached.')}</p></div><h3 class="role-picker-title">كشف زعيم المافيا / Godfather investigation</h3><div class="role-preview boss-setting">${godfatherRevealCard()}</div><h3 class="role-picker-title">اضغط البطاقة لتفعيلها أو إلغائها</h3><div class="role-preview">${roleCard('mafia', '👑', 'المافيا والعرّاب', roles.mafia, true)}${roleCard('doctor', '🩺', 'الطبيب', roles.doctor)}${roleCard('detective', '🕵️', 'المحقق', roles.detectives)}${roleCard('lawyer', '⚖️', 'المحامي', roles.lawyer)}${roleCard('jailer', '🔐', 'السجّان', roles.jailer)}${roleCard('vigilante', '🎯', 'القناص', roles.vigilante)}${roleCard('witch', '🧪', 'الساحرة', roles.witch)}${roleCard('serial_killer', '🩸', 'القاتل المتسلسل', roles.serialKiller)}${roleCard('jester', '🃏', 'المهرج', roles.jester)}${roleCard('revealer','📡','الكاشف',roles.revealer)}${roleCard('cupid', '💘', 'كيوبيد', roles.cupid)}${roleCard('escort', '🚫', 'المعطّل', roles.escort)}${roleCard('citizen', '🏘️', 'المواطن', roles.citizens, true)}</div>${roles.valid ? '<p class="muted">الأدوار الملغية تتحول تلقائياً إلى مواطنين.</p>' : `<div class="status wait">⚠️ اخترت ${roles.selectedTotal} كرتاً ويوجد ${game.players.length} لاعبين فقط. ألغِ بعض الكروت.</div>`}<button class="btn red wide" ${game.players.length < 2 || !roles.valid ? 'disabled' : ''} onclick="startGame()">توزيع الأدوار وبدء الليل / Start game</button></div></div>`;
+    $('#app').innerHTML = `<div class="grid host-lobby"><div><div class="card hero"><div class="code">${game.code}</div><img class="qr" src="${roomQrSource(joinUrl)}" alt="QR code"><p class="muted">امسح الباركود للدخول مباشرة / Scan to join</p></div><div class="card"><h2>اللاعبون / Players (${game.players.length})</h2><div class="players">${playerList()}</div></div></div><div class="card"><h2>إعداد القيم / Game setup</h2><div class="settings">${settingRow('عدد المافيا / Mafia', 'mafiaCount', mafiaCount, 1, 8)}${settingRow('عدد المحققين / Detectives', 'detectiveCount', detectiveCount, 0, 8)}${settingRow('إجمالي أسئلة كل محقق / Total questions per detective', 'detectiveQuestions', detectiveQuestions, 1, 5)}<p data-no-translate>${discussionText('سؤال واحد في كل جولة حتى انتهاء العدد المحدد.','One question per round until the selected total is reached.')}</p></div><h3 class="role-picker-title">كشف زعيم المافيا / Godfather investigation</h3><div class="role-preview boss-setting">${godfatherRevealCard()}</div><h3 class="role-picker-title">اضغط البطاقة لتفعيلها أو إلغائها</h3><div class="role-preview">${roleCard('mafia', '👑', 'المافيا والعرّاب', roles.mafia, true)}${roleCard('doctor', '🩺', 'الطبيب', roles.doctor)}${roleCard('detective', '🕵️', 'المحقق', roles.detectives)}${roleCard('framed_citizen', '🕶️', 'المواطن المشبوه', roles.framedCitizen)}${roleCard('tracker','🦉','المتعقّب',roles.tracker)}${roleCard('survivor','🛡️','الناجي',roles.survivor)}${roleCard('judge','⚖️','القاضي',roles.judge)}${roleCard('switcher','🔄','المبدّل',roles.switcher)}${roleCard('lawyer', '⚖️', 'المحامي', roles.lawyer)}${roleCard('jailer', '🔐', 'السجّان', roles.jailer)}${roleCard('vigilante', '🎯', 'القناص', roles.vigilante)}${roleCard('witch', '🧪', 'الساحرة', roles.witch)}${roleCard('serial_killer', '🩸', 'القاتل المتسلسل', roles.serialKiller)}${roleCard('jester', '🃏', 'المهرج', roles.jester)}${roleCard('revealer','📡','الكاشف',roles.revealer)}${roleCard('cupid', '💘', 'كيوبيد', roles.cupid)}${roleCard('escort', '🚫', 'المعطّل', roles.escort)}${roleCard('citizen', '🏘️', 'المواطن', roles.citizens, true)}</div>${roles.valid ? '<p class="muted">الأدوار الملغية تتحول تلقائياً إلى مواطنين.</p>' : `<div class="status wait">⚠️ اخترت ${roles.selectedTotal} كرتاً ويوجد ${game.players.length} لاعبين فقط. ألغِ بعض الكروت.</div>`}<button class="btn red wide" ${game.players.length < 2 || !roles.valid ? 'disabled' : ''} onclick="startGame()">توزيع الأدوار وبدء الليل / Start game</button></div></div>`;
     return;
   }
   if (game.phase === 'paused') {
@@ -1091,10 +1128,11 @@ function renderHostContent() {
 function winnerTitle() {
   if (game.winner === 'draw') return discussionText('⚖️ تعادل — لم يبقَ أحد حيًا','⚖️ Draw — no survivors');
   if (game.winner === 'cancelled') return '⛔ انتهت المباراة بدون نتيجة';
-  if (game.winner === 'mafia') return '🔴 فازت المافيا';
+  if (game.winner === 'mafia') return `🔴 فازت المافيا${game.survivorWinner?` · 🛡️ وفاز الناجي ${escapeHtml(nameOf(game.survivorWinner))} معها`:''}`;
   if (game.winner === 'jester') return `🃏 فاز المهرج${game.winnerPlayer ? `: ${escapeHtml(nameOf(game.winnerPlayer))}` : ''}`;
   if (game.winner === 'serial_killer') return '🩸 فاز القاتل المتسلسل';
-  return '🏘️ فازت القرية';
+  if (game.winner === 'survivor') return `🛡️ فاز الناجي${game.winnerPlayer ? `: ${escapeHtml(nameOf(game.winnerPlayer))}` : ''}`;
+  return `🏘️ فازت القرية${game.survivorWinner?` · 🛡️ وفاز الناجي ${escapeHtml(nameOf(game.survivorWinner))} معها`:''}`;
 }
 function settingRow(label, key, value, min, max) {
   return `<div class="setting"><h3>${label}</h3><div class="step"><button aria-label="تقليل" onclick="changeSetting('${key}',-1,${min},${max})">−</button><span class="number">${value}</span><button aria-label="زيادة" onclick="changeSetting('${key}',1,${min},${max})">+</button></div></div>`;
@@ -1212,9 +1250,17 @@ function personalRoleCard(compact=false) {
   if(personalCardState.key!==key)personalCardState={key,open:false};
   return interactiveRoleCard(role,{personal:true,compact,open:personalCardState.open});
 }
+function switcherRevealControls() {
+  if (game?.phase !== 'reveal' || game.me?.role !== 'switcher' || game.me?.switcherUsed) return '';
+  const targets=(game.players||[]).filter(player=>player.alive&&player.id!==game.me.id);
+  return `<section class="switcher-reveal"><h2>${discussionText('تبديل قبل بداية اللعب','Switch before the game starts')}</h2><p>${discussionText('اختر لاعبًا حيًا لتبديل بطاقتكما. إذا اخترت لاعبًا من المافيا، تتبدل البطاقتان قبل ظهور أسماء الفريق.','Choose a living player to exchange cards with. If you choose a Mafia player, the exchange happens before the team names appear.')}</p><div class="actions">${targets.map(player=>`<button class="btn" type="button" onclick='switchRoleDuringReveal(${JSON.stringify(player.id)})'>${discussionText('تبديل مع','Swap with')} ${escapeHtml(player.name)}</button>`).join('')}</div><p class="muted">${discussionText('أو اضغط «أبقي دوري» لتثبيت بطاقتك الحالية واستهلاك القدرة.','Or choose “Keep my role” to lock your current card and use up the ability.')}</p></section>`;
+}
+function switchRoleDuringReveal(targetId) { return playerAction('act',targetId); }
 function roleReveal() {
   document.querySelector('.player-tools')?.remove();
-  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()}<div class="role-acknowledge"><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${discussionText('فهمت دوري','I understand my role')}</button></div></section>`;
+  const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. هذه بطاقتك الجديدة؛ أكدها قبل بدء الليل.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
+  const acknowledgeLabel=game.me?.role==='switcher'?discussionText('أبقي دوري بدون تبديل','Keep my role'):discussionText('فهمت دوري','I understand my role');
+  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
 }
 function mafiaRoleClient(role){return role==='mafia'||role==='mafia_boss'}
 function renderPlayerContent() {
@@ -1238,7 +1284,7 @@ function renderPlayerContent() {
   if (game.phase === 'reveal') { if (!roleAcknowledged()) roleReveal(); else $('#app').innerHTML = `${phaseBar()}<div class="card hero"><div class="role-title">✅ جاهز</div><p>انتظر بقية اللاعبين ثم يبدأ الليل.</p><div class="counter">${game.roleReadyCount} / ${game.players.length}</div></div>`; return; }
   if (!roleAcknowledged()) { roleReveal(); return; }
   if (game.phase === 'night') renderNight();
-  else if (game.phase === 'day') { renderDay(); $('#app').insertAdjacentHTML('afterbegin', discussionPanel(false)+(me.role==='detective'?investigationPanel():'')); }
+  else if (game.phase === 'day') { renderDay(); $('#app').insertAdjacentHTML('afterbegin', discussionPanel(false)+(['detective','tracker'].includes(me.role)?investigationPanel():'')); }
   else if (game.phase === 'trial') renderTrialPlayer();
   else if (game.phase === 'verdict') renderVerdict();
   else renderVote();
@@ -1403,6 +1449,16 @@ function renderNight() {
     $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames[me.role]}</div><div class="status wait">فريقك: ${(me.mafiaTeam || []).map((x) => escapeHtml(x.name)).join('، ')}</div>${me.acted ? '<h2 class="ok">تم تسجيل اختيارك ✅</h2>' : `<h2>اختر هدف الاغتيال</h2>${choiceButtons(targets, 'confirmNightTarget', { icon: '🔪' })}<button class="pick skip" onclick="nightAction('SKIP')">⏭️ تخطي الاغتيال / Skip kill</button>`}<p class="muted">${game.enabledRoles?.mafia_no_repeat ? 'لا يمكن تكرار هدف الليلة الماضية. ' : ''}اختيار زعيم المافيا هو النهائي عند الاختلاف.</p></div>`;
     return;
   }
+  if (me.role === 'switcher') {
+    const targets=alivePlayers().filter(p=>p.id!==playerId);
+    $('#app').innerHTML=`<div class="card"><div class="role-title">${roleNames.switcher}</div><p>مرة واحدة من الليلة الثانية: اختر لاعبًا حيًا. إذا بقيتما حتى الفجر تتبادلان الدورين.</p>${me.switcherUsed?'<h2 class="ok">بطاقة المبدّل التي وصلتك مستهلكة؛ ما تقدر تبدّل مرة ثانية.</h2>':me.acted?'<h2 class="ok">تم تسجيل اختيارك؛ تظهر النتيجة عند الفجر.</h2>':choiceButtons(targets,'nightAction',{icon:'🔄'})}</div>`;
+    return;
+  }
+  if (me.role === 'tracker') {
+    const targets=alivePlayers().filter(p=>p.id!==playerId);
+    $('#app').innerHTML=`<div class="card"><div class="role-title">${roleNames.tracker}</div><p>اختر لاعبًا لتتبّع نشاطه. النتيجة تظهر لك صباحًا.</p>${me.acted?'<h2 class="ok">تم تسجيل التتبّع ✅</h2>':choiceButtons(targets,'nightAction',{icon:'🦉'})}</div>`;
+    return;
+  }
   if (me.role === 'doctor') {
     if (!me.doctorAvailable) {
     $('#app').innerHTML = `<div class="card" data-no-translate><h2>${discussionText('🩺 الطبيب','🩺 Doctor')}</h2><p>${discussionText('تبدأ الحماية من الليلة الثانية وتستمر حتى نهاية القيم.','Protection starts on night two and continues until the game ends.')}</p></div>`;
@@ -1462,23 +1518,28 @@ function renderNight() {
 }
 
 function investigationPanel() {
+  if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
   if(game.me?.role!=='detective')return '';
   const results=(game.me?.investigationResults||[]).filter(r=>r.round===game.round);
   return `<section class="card investigation-results" data-no-translate aria-label="نتائج التحقيق الخاصة"><header><h2>${discussionText('نتيجة تحقيقك','Your investigation')}</h2><span>${discussionText('خاص بك فقط','Only you can see this')} · ${discussionText('الجولة','Round')} ${game.round}</span></header>${results.map(r=>`<article class="investigation-result ${r.result==='مافيا'?'result-mafia':'result-innocent'}"><strong class="investigated-name">${escapeHtml(r.name)}</strong><b class="investigation-verdict">${r.result==='مافيا'?'✕':'✓'} ${discussionText(r.result,r.result==='مافيا'?'Mafia':'Innocent')}</b><small>${discussionText('نتيجة الفحص حسب قواعد الغرفة','Investigation result under room rules')}</small></article>`).join('')||`<p class="investigation-empty">${(game.round>detectiveQuestionCount(game.detectiveQuestions)?discussionText('انتهت فرص التحقيق المحددة.','Your investigation rounds are over.'):discussionText('لا توجد نتيجة هذه الليلة؛ قد تكون القدرة معطّلة أو لم يُسجّل اختيار.','No result tonight; your ability may have been blocked or no choice was recorded.'))}</p>`}</section>`;
+}
+function roleSwapBanner(){
+  const notice=game.me?.roleSwapNotice;if(!notice||notice.round!==game.round)return '';
+  return notice.success?`<section class="card role-swap-notice"><h2>🔄 تم تبديل الأدوار</h2><p>بطاقتك الجديدة: <b>${escapeHtml(roleNames[game.me.role]||game.me.role)}</b></p>${notice.leftMafia?'<p>خرجت من فريق المافيا؛ حافظ على سرية المعلومات التي عرفتها عنه.</p>':''}${personalRoleCard(true)}</section>`:`<section class="card role-swap-notice"><h2>🔄 لم يتم التبديل</h2><p>ما تم تبديل الأدوار، وقدرتك استُهلكت.</p></section>`;
 }
 function renderDay() {
   const me = game.me;
   if (me.role === 'jailer') {
     const targets = alivePlayers().filter((player) => player.id !== playerId);
-    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames.jailer}</div>${me.jailerSelected ? `<h2 class="ok">السجين الليلة: ${escapeHtml(nameOf(me.jailerSelected))} ✅</h2>` : `<h2>من ستسجن الليلة؟</h2>${choiceButtons(targets, 'jailPlayer', { icon: '🔐' })}`}<p class="muted">المسجون لا يستخدم قدرته. إذا كان من المافيا يتوقف اغتيال الفريق.</p></div>`;
+    $('#app').innerHTML = `${roleSwapBanner()}<div class="card"><div class="role-title">${roleNames.jailer}</div>${me.jailerSelected ? `<h2 class="ok">السجين الليلة: ${escapeHtml(nameOf(me.jailerSelected))} ✅</h2>` : `<h2>من ستسجن الليلة؟</h2>${choiceButtons(targets, 'jailPlayer', { icon: '🔐' })}`}<p class="muted">المسجون لا يستخدم قدرته. إذا كان من المافيا يتوقف اغتيال الفريق.</p></div>`;
     return;
   }
   if (me.role === 'lawyer') {
-    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames.lawyer}</div>${me.acted ? '<h2 class="ok">تم تسجيل الحماية ✅</h2>' : `<h2>من ستحمي من التصويت؟</h2>${choiceButtons(alivePlayers(), 'lawyerProtect', { icon: '⚖️' })}`}</div>`;
+    $('#app').innerHTML = `${roleSwapBanner()}<div class="card"><div class="role-title">${roleNames.lawyer}</div>${me.acted ? '<h2 class="ok">تم تسجيل الحماية ✅</h2>' : `<h2>من ستحمي من التصويت؟</h2>${choiceButtons(alivePlayers(), 'lawyerProtect', { icon: '⚖️' })}`}</div>`;
     return;
   }
   const events=eventCards();
-  $('#app').innerHTML = `${events?`<div class="card hero player-day-status">${events}</div>`:''}${game.enabledRoles?.automatic_game?'':`<div class="card player-day-status"><p>${discussionText('انتظر المضيف لبدء التصويت.','Wait for the host to start voting.')}</p></div>`}`;
+  $('#app').innerHTML = `${roleSwapBanner()}${events?`<div class="card hero player-day-status">${events}</div>`:''}${game.enabledRoles?.automatic_game?'':`<div class="card player-day-status"><p>${discussionText('انتظر المضيف لبدء التصويت.','Wait for the host to start voting.')}</p></div>`}`;
 }
 function renderVote() {
   const me = game.me;

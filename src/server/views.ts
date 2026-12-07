@@ -79,6 +79,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       mafiaLocked: mafiaRole(me.role) ? locked : undefined,
       mafiaCountResult: me.role === "revealer" ? roleState(me).mafiaCountResult || null : undefined,
       trackerResults: me.role === "tracker" ? roleState(me).trackerResults || [] : undefined,
+      judgeUsed: me.role === "judge" ? roleState(me).judgeUsed === true : undefined,
       switcherUsed: me.role === "switcher" ? roleState(me).switcherUsed === true : undefined,
       roleSwapNotice: roleState(me).roleSwapNotice?.round === room.round ? roleState(me).roleSwapNotice : undefined,
       investigationResults: me.role === "detective" ? results(me).filter((r: any) => r.round < room.round || !(room.phase === "night" || (room.phase === "paused" && settings.paused_phase === "night"))) : undefined,
