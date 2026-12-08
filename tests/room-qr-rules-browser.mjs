@@ -18,7 +18,7 @@ try{
   await page.goto(origin+'/game.html');
   await page.evaluate(()=>{window.focusTrace=[];document.addEventListener('focusin',e=>window.focusTrace.push(e.target.outerHTML.slice(0,120)));});
   await page.evaluate(()=>{game={code:'1234',matchId:'m1',phase:'lobby',round:0,players:Array.from({length:7},(_,i)=>({id:'p'+i,name:'لاعب '+i,alive:true,connected:true})),enabledRoles:{},settings:{},me:{id:'p0',alive:true}};hostToken='private-test-token';setupStep=1;lobbyPane='room';renderHost();});
-  for(const [width,height] of [[320,568],[390,844],[768,1024],[1280,800],[1277,640],[844,390],[400,400]]){
+  for(const [width,height] of [[320,568],[390,844],[768,1024],[1280,800],[1267,635],[1277,640],[844,390],[400,400]]){
     await page.setViewportSize({width,height});
     const trigger=page.locator('.room-qr-trigger');await trigger.click();
     const dialog=page.locator('.room-qr-sheet');const qr=dialog.locator('.room-qr-large');
@@ -28,8 +28,9 @@ try{
     const details=await page.evaluate(()=>{const sheet=document.querySelector('.room-qr-sheet').getBoundingClientRect(),image=document.querySelector('.room-qr-large').getBoundingClientRect();return {url:roomQrUrl,src:document.querySelector('.room-qr-large').src,sheet:{x:sheet.x,y:sheet.y,width:sheet.width,height:sheet.height},image:{x:image.x,y:image.y,width:image.width,height:image.height},overflow:document.documentElement.scrollWidth>innerWidth};});
     assert.equal(details.url,origin+'/game.html?room=1234');assert.ok(details.src.startsWith('data:image/'));assert.ok(!details.url.includes('private-test-token'));
     assert.ok(details.sheet.width>=width-2&&details.sheet.height>=height-2,JSON.stringify(details));
-    assert.ok(Math.abs(details.image.width-width)<=1 && Math.abs(details.image.height-height)<=1,JSON.stringify(details));
-    assert.ok(Math.abs(details.image.x)<=1 && Math.abs(details.image.y)<=1,JSON.stringify(details));
+    const side=Math.min(width,height);
+    assert.ok(Math.abs(details.image.width-side)<=1 && Math.abs(details.image.height-side)<=1,JSON.stringify(details.image));
+    assert.ok(Math.abs(details.image.x-(width-side)/2)<=1 && Math.abs(details.image.y-(height-side)/2)<=1,JSON.stringify(details.image));
     const qrLayout=await dialog.evaluate(el=>{
       const card=el.querySelector('.sheet-card');
       return {scroll:card.scrollHeight-card.clientHeight,text:el.innerText.trim(),buttons:[...el.querySelectorAll('button')].filter(b=>b.getClientRects().length).length};
