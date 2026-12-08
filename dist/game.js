@@ -1170,8 +1170,9 @@ function roomQrSource(url) {
 async function openRoomQr() {
   if(game?.phase!=='lobby'||!/^\d{4}$/.test(String(game.code||'')))return;
   const code=String(game.code),url=`${location.origin}/game.html?room=${code}`;
-  openSheet(discussionText('باركود دخول الغرفة','Room join QR code'),`<div class="room-qr-content" data-no-translate><p>${discussionText('امسح الباركود للدخول','Scan the code to join')}</p><strong class="room-qr-code" dir="ltr">${escapeHtml(code)}</strong><p class="room-qr-status" role="status">${discussionText('جاري تجهيز الباركود…','Preparing the QR code…')}</p><img class="room-qr-large" hidden alt="${discussionText('باركود رابط دخول الغرفة','QR code for joining the room')}"><button class="btn room-qr-done" type="button" onclick="closeSheet()">${discussionText('إغلاق','Close')}</button></div>`);
+  openSheet(discussionText('باركود دخول الغرفة','Room join QR code'),`<div class="room-qr-content" data-no-translate><p class="room-qr-status" role="status">${discussionText('جاري تجهيز الباركود…','Preparing the QR code…')}</p><button type="button" class="room-qr-dismiss" aria-label="${discussionText('إغلاق باركود الغرفة','Close room QR code')}" onclick="closeSheet()"><img class="room-qr-large" hidden alt=""></button></div>`);
   const sheet=document.querySelector('.game-sheet');if(!sheet)return;sheet.classList.add('room-qr-sheet');sheet.dataset.roomCode=code;
+  sheet.querySelector('.room-qr-dismiss').focus({preventScroll:true});
   try{
     if(typeof qrcode!=='function')await loadFeatureScript('/qrcode.js');
     if(!sheet.isConnected||game?.phase!=='lobby'||String(game.code)!==code)return;
