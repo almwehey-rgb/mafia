@@ -40,5 +40,18 @@ try {
     assert.match(await page.locator('#app').innerText(),/10\/10/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   }
+  await page.evaluate(()=>{game.matchReview.players[0].name='لاعب'.repeat(18);renderPlayerContent();});
+  const ratings=page.locator('.player-ratings');
+  assert.equal(await ratings.locator('li').count(),2);
+  assert.equal(await ratings.locator('.rating-score').innerText(),'10/10');
+  assert.match(await ratings.locator('.rating-empty').innerText(),/فرصة|opportunity/i);
+  for(const width of [320,390,768,1280]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await ratings.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+  }
+  const guide=page.locator('.rating-guide');
+  await guide.locator('summary').press('Enter');
+  assert.equal(await guide.locator('p').isVisible(),true);
   console.log('PASS mobile player, spectator and host recap, private history disclosure, and horizontal fit');
 } finally {await browser.close();}

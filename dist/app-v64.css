@@ -1132,6 +1132,36 @@ html:has(.room-qr-sheet),body:has(.room-qr-sheet){overflow:hidden}
 .room-qr-status{pointer-events:none;z-index:1;color:#171717}
 .match-rules{display:grid;gap:10px;margin:12px 0 0}.match-rules>div{padding:10px 12px;border:1px solid currentColor;border-radius:12px}.match-rules dt{font-weight:800}.match-rules dd{margin:4px 0 0;line-height:1.5;overflow-wrap:anywhere}
 
+.player-ratings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+  gap: .75rem;
+  padding: 0;
+  margin: .75rem 0 1.25rem;
+  list-style: none;
+  text-align: start;
+}
+.rating-card {
+  min-width: 0;
+  padding: .875rem;
+  border: 1px solid var(--line);
+  border-radius: .75rem;
+}
+.rating-title, .rating-metrics > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: .25rem .75rem;
+}
+.rating-title strong { font-size: 1.1em; overflow-wrap: anywhere; }
+.rating-score { font-weight: 800; font-size: 1.25em; font-variant-numeric: tabular-nums; }
+.rating-metrics { display: grid; gap: .375rem; margin: .625rem 0 0; }
+.rating-metrics dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.rating-highlights { display: flex; flex-wrap: wrap; gap: .375rem; margin-block-start: .625rem; }
+.rating-highlights span { padding: .125rem .5rem; border: 1px solid var(--line); border-radius: .4rem; }
+.rating-guide summary { min-height: 44px; align-content: center; cursor: pointer; }
+
 /* Linear-inspired dark system: midnight surfaces, hairline geometry, one acid-lime action. */
 :root {
   color-scheme: dark;

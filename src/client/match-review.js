@@ -71,12 +71,18 @@ function matchReviewCard() {
   const rows = players.map(p => {
     const badges = Object.entries(p.highlights).map(([key,count]) => `${highlights[key]} × ${count}`);
     if (p.aimed>=2 && best && p.hits/p.aimed===best) badges.push(t('أدق تصويت','Most accurate voter'));
-    return `<li><strong>${escapeHtml(p.name)}</strong> · <bdi>${p.score===null ? t('ما توفرت فرصة للتقييم','No opportunity to rate') : p.score+'/10'}</bdi>
+    const score = p.score === null
+      ? '<span class="rating-empty">'+t('ما توفرت فرصة للتقييم','No opportunity to rate')+'</span>'
+      : '<bdi class="rating-score" dir="ltr">'+p.score+'/10</bdi>';
+    const metric = (label,value) => '<div><dt>'+label+'</dt><dd><bdi dir="ltr">'+value+'</bdi></dd></div>';
+    return `<li class="rating-card"><div class="rating-title"><strong><bdi>${escapeHtml(p.name)}</bdi></strong>${score}</div>
       ${p.score!==null && !p.assessed ? '<small>'+t('تقييم المشاركة فقط','Participation rating only')+'</small>' : ''}
-      <div>${t('المشاركة في الفرص المسجّلة','Participation in recorded opportunities')} <bdi>${p.participated}/${p.opportunities}</bdi>
-      ${p.aimed ? ' · '+t('دقّة أصواته مع القرية','Accuracy while in village')+' <bdi>'+rate(p.hits,p.aimed)+'</bdi>' : ''}</div>
-      ${p.assessed>p.aimed ? '<small>'+t('اختيارات ضد خصوم فريقه','Votes targeting team opponents')+' <bdi>'+p.aligned+'/'+p.assessed+'</bdi></small>' : ''}
-      ${badges.length ? '<small>'+badges.join(' · ')+'</small>' : ''}</li>`;
+      <dl class="rating-metrics">
+        ${metric(t('المشاركة في الفرص المسجّلة','Participation in recorded opportunities'),p.participated+'/'+p.opportunities)}
+        ${p.aimed ? metric(t('دقّة أصواته مع القرية','Accuracy while in village'),rate(p.hits,p.aimed)) : ''}
+        ${p.assessed>p.aimed ? metric(t('اختيارات ضد خصوم فريقه','Votes targeting team opponents'),p.aligned+'/'+p.assessed) : ''}
+      </dl>
+      ${badges.length ? '<div class="rating-highlights">'+badges.map(label=>'<span>'+label+'</span>').join('')+'</div>' : ''}</li>`;
   }).join('');
   const choices = {SKIP:t('امتناع','Abstained'), TIMEOUT:t('انتهت المهلة','Timed out'), GUILTY:t('مذنب','Guilty'), INNOCENT:t('بريء','Innocent')};
   const phases = {vote:t('تصويت','Vote'),nomination:t('ترشيح','Nomination'),verdict:t('حكم','Verdict')};
@@ -91,6 +97,6 @@ function matchReviewCard() {
     ${t('أصوات على المافيا','Votes for Mafia')} ${votes.mafia} · ${t('على القاتل المتسلسل','For serial killer')} ${votes.serial} · ${t('امتناع أو انتهاء مهلة','Abstentions or timeouts')} ${votes.abstained}</p>
     <p>${t('الإقصاءات المباشرة بالتصويت أو المحكمة','Direct vote or trial eliminations')} ${exits.total} · ${t('نسبة إخراج خصوم الشعب','Hostile elimination rate')} <bdi>${rate(exits.mafia+exits.serial,exits.total)}</bdi> · ${t('مافيا','Mafia')} ${exits.mafia} · ${t('قاتل متسلسل','Serial killer')} ${exits.serial} · ${t('مهرّج','Jester')} ${exits.jester}</p>
     <h3>${t('تقييم كل لاعب','Player ratings')}</h3>
-    <p class="muted">${t('الدرجة من ١٠. نحسب المشاركة في التصويت والقرارات الليلية المسجّلة. عند اختيار أهداف مع الشعب أو المافيا، نصف الدرجة للمشاركة ونصفها لاختيار خصم. هدف الشعب المافيا أو القاتل، وهدف المافيا لاعب خارج فريقها. يُحسب الفريق وقت التصويت. الامتناع المتعمّد يُحسب مشاركة.','Out of 10. Participation counts votes and recorded night decisions. When voting as village or Mafia, participation and targeting opponents each count half. Village targets Mafia or serial killers. Mafia targets non-Mafia players. An explicit abstention counts as participation.')}</p>
-    <ul>${rows}</ul>${persuasionCard(review.persuasion)}${personal ? '<details><summary>'+t('تفاصيل أصواتي','My ballot history')+'</summary><ol>'+personal+'</ol></details>' : ''}</section>`;
+    <details class="rating-guide"><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p class="muted">${t('الدرجة من ١٠. نحسب المشاركة في التصويت والقرارات الليلية المسجّلة. عند اختيار أهداف مع الشعب أو المافيا، نصف الدرجة للمشاركة ونصفها لاختيار خصم. هدف الشعب المافيا أو القاتل، وهدف المافيا لاعب خارج فريقها. يُحسب الفريق وقت التصويت. الامتناع المتعمّد يُحسب مشاركة.','Out of 10. Participation counts votes and recorded night decisions. When voting as village or Mafia, participation and targeting opponents each count half. Village targets Mafia or serial killers. Mafia targets non-Mafia players. An explicit abstention counts as participation.')}</p></details>
+    <ul class="player-ratings" role="list">${rows}</ul>${persuasionCard(review.persuasion)}${personal ? '<details><summary>'+t('تفاصيل أصواتي','My ballot history')+'</summary><ol>'+personal+'</ol></details>' : ''}</section>`;
 }
