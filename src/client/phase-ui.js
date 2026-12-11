@@ -37,12 +37,12 @@ function clientPhaseRemaining() {
   if(!clock||!Number.isFinite(clock.startedAt))return Infinity;
   return Math.max(0,clock.startedAt+clock.seconds*1000-(clock.pausedAt||Date.now()+discussionClockOffset));
 }
-function firstNightWithoutDetective(){return game?.phase==='night'&&game.round===1&&!game.players?.some(player=>player.alive&&player.role==='detective')}
+function firstNightWithoutDetective(){return game?.phase==='night'&&game.round===1&&game.detectiveCount===0&&game.nightReady===true}
 function phaseTimeExpired(){return game?.phase!=='paused'&&clientPhaseRemaining()===0;}
 function updatePhaseTimer() {
   for(const button of document.querySelectorAll('[data-timeout-action]')) {
     const action=button.dataset.timeoutAction;
-    const ready=action==='resolveNight'?(game?.nightReady||firstNightWithoutDetective()):game?.voteCount>=Math.max(0,alivePlayers().length-(game.phase==='verdict'?1:0));
+    const ready=action==='resolveNight'?game?.nightReady:game?.voteCount>=Math.max(0,alivePlayers().length-(game.phase==='verdict'?1:0));
     button.disabled=(action==='resolveNight'&&game?.nightResolutionBlocked)||!(ready||phaseTimeExpired());
   }
   updateRecruitmentClock();
