@@ -8,18 +8,9 @@ function adminPlayerView(player: any) {
     claim: state.discussionClaim, promoted: state.promotedBoss === true, leaderVote:state.leaderVote || null,
     warnings: state.warnings || [], elimination: state.elimination || null };
 }
-function publicView(room: any, players: any[], meId?: string, host = false) {
-  observeRoom(room);
-  const me = players.find((x) => x.id === (meId || (host ? room.host_player_id : undefined)));
-  const lawyer = players.find((x) => x.alive && x.role === "lawyer" && roleAbilityReady(room,x));
-  const jailer = players.find((x) => room.phase === 'day' ? canPrepareJail(room,x) : x.alive && x.role === 'jailer' && roleAbilityReady(room,x));
-  const limit = detectiveLimit(room, players);
-  const locked = isMafiaLocked(room, players);
-  const settings = enabledRoles(room.enabled_roles);
-  const now = Date.now();
-  const votingActive = ["vote", "nomination", "verdict"].includes(room.phase === "paused" ? settings.paused_phase : room.phase);
+function reviewNightActors(room:any, players:any[], locked:boolean) {
   const escortTarget = room.round === 1 ? null : players.find((x) => x.alive && x.role === "escort" && x.id !== room.jailed_player)?.action_target;
-  const nightRoles = players.filter((x) => {
+  return players.filter((x) => {
     if (room.round === 1) return x.alive && x.role === "detective";
     if (!x.alive || !roleAbilityReady(room,x) || x.id === room.jailed_player || x.id === escortTarget) return false;
     if (mafiaRole(x.role)) return !currentRecruitment(room) && mafiaKillEnabledForRound(room) && !locked;
@@ -30,12 +21,25 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
 
     if (x.role === "doctor") return doctorAvailable(room);
     if (x.role === "witch") return roleState(x).life !== false || roleState(x).poison !== false;
-    if (x.role === "cupid") return canUseCupid(room,x) && selected(x).length < 2;
+    if (x.role === "cupid") return canUseCupid(room,x);
     return ["doctor", "detective", "serial_killer", "escort", "revealer", "tracker"].includes(x.role);
   });
+}
+function publicView(room: any, players: any[], meId?: string, host = false) {
+  observeRoom(room);
+  const me = players.find((x) => x.id === (meId || (host ? room.host_player_id : undefined)));
+  const lawyer = players.find((x) => x.alive && x.role === "lawyer" && roleAbilityReady(room,x));
+  const jailer = players.find((x) => room.phase === 'day' ? canPrepareJail(room,x) : x.alive && x.role === 'jailer' && roleAbilityReady(room,x));
+  const limit = detectiveLimit(room, players);
+  const locked = isMafiaLocked(room, players);
+  const settings = enabledRoles(room.enabled_roles);
+  const now = Date.now();
+  const votingActive = ["vote", "nomination", "verdict"].includes(room.phase === "paused" ? settings.paused_phase : room.phase);
+  const nightRoles = reviewNightActors(room, players, locked).filter(x => x.role !== "cupid" || selected(x).length < 2);
   const nightReady = !recruitmentWaiting(room) && nightRoles.every((x) => x.role === "detective" ? selected(x).length >= limit : x.role === "cupid" ? selected(x).length >= 2 : Boolean(x.action_target));
   return {
     code: room.code, phase: room.phase, round: room.round, lifecycleVersion: room.lifecycle_version || 0, matchId: room.match_id || null,
+    matchReview: finishedReview(room, players, meId),
     canControl: host, hostPlayerId: room.host_player_id || null,
     phaseClock: { startedAt: new Date(room.phase_started_at).getTime(), pausedAt: room.enabled_roles?.pending_shot && room.phase !== "finished" ? (room.enabled_roles.pending_shot.startedAt || new Date(room.phase_started_at).getTime()) : room.phase_paused_at ? new Date(room.phase_paused_at).getTime() : null, seconds: phaseSeconds(room) },
     serverTime: now,

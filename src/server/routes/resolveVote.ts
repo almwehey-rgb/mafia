@@ -6,6 +6,7 @@ async function routeResolveVote(context:RoomRouteContext) {
       const alive = players.filter((x) => x.alive);
       const requiredVoters = room.phase === "verdict" ? alive.filter((x) => x.id !== room.accused_player) : alive;
       if (!requiredVoters.every((x) => x.vote_target) && !phaseExpired(room)) return out({ error: "WAITING_VOTES" }, 409);
+      const submitted = new Set(requiredVoters.filter(p => p.vote_target).map(p => p.id));
       // Missing votes abstain. Never invent a guilty vote on behalf of a player.
       for (const voter of requiredVoters) if (!voter.vote_target) voter.vote_target = "SKIP";
       await snapshot(room, players, "before_vote_result");
@@ -20,9 +21,19 @@ async function routeResolveVote(context:RoomRouteContext) {
           ...(enabledRoles(room.enabled_roles).public_voting ? { voters: requiredVoters.filter(p => p.vote_target === id).map(p => ({ id: p.id, name: p.name })) } : {})
         })).sort((a,b) => b.count-a.count) };
       room.enabled_roles = { ...room.enabled_roles, vote_summary: voteSummary };
-      const { error: summaryError } = await db.from("mafia_rooms").update({ enabled_roles: room.enabled_roles }).eq("code",code);
-      if (summaryError) throw summaryError;
+      const turn = voteReviewTurn(room, players, requiredVoters, submitted);
+      const saveSummary = async (eliminated?:string|null, event?:string) => {
+        const target = eliminated && players.find(p => p.id === eliminated);
+        if (target) turn.eliminated = reviewKind(target.role);
+        if (event === "lawyer_saved" || event === "judge_tiebreak_saved") {
+          const lawyer = alive.find(p => p.role === "lawyer");
+          if (lawyer) turn.highlights!.push({id:lawyer.id, kind:"lawyer"});
+        }
+        saveReviewTurn(room, turn);
+        await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));
+      };
       if (room.phase === "nomination") {
+        await saveSummary();
         const nominationCounts: Record<string, number> = {};
         alive.forEach((x) => nominationCounts[x.vote_target] = (nominationCounts[x.vote_target] || 0) + 1);
         const max = Math.max(...Object.values(nominationCounts));
@@ -50,6 +61,7 @@ async function routeResolveVote(context:RoomRouteContext) {
         let eliminated: string | null = guilty > innocent && accused ? accused.id : null;
         let event = eliminated ? "trial_guilty" : "trial_innocent";
         if (eliminated === lawyerTarget) { eliminated = null; event = "lawyer_saved"; }
+        await saveSummary(eliminated,event);
         const voteDeaths: string[] = eliminated ? [eliminated] : [];
         const linkedPlayers: string[] = Array.isArray(room.linked_players) ? room.linked_players : [];
         if (eliminated && linkedPlayers.includes(eliminated)) {
@@ -82,6 +94,7 @@ async function routeResolveVote(context:RoomRouteContext) {
       } else {
         const judge = alive.find((x) => x.role === "judge" && roleAbilityReady(room,x) && !roleState(x).judgeUsed && top.includes(x.vote_target));
         if (judge && top.length > 1 && !top.includes("SKIP")) {
+          turn.highlights!.push({id:judge.id, kind:judge.vote_target === lawyerTarget ? "judge_saved" : "judge"});
           eliminated = judge.vote_target;
           event = eliminated === lawyerTarget ? "judge_tiebreak_saved" : "judge_tiebreak";
           if (eliminated === lawyerTarget) eliminated = null;
@@ -89,6 +102,7 @@ async function routeResolveVote(context:RoomRouteContext) {
           await persist(db.from("mafia_players").update({ role_state: judge.role_state }).eq("room_code", code).eq("id", judge.id));
         }
       }
+      await saveSummary(eliminated,event);
       const voteDeaths: string[] = eliminated ? [eliminated] : [];
       const linkedPlayers: string[] = Array.isArray(room.linked_players) ? room.linked_players : [];
       if (eliminated && linkedPlayers.includes(eliminated)) {

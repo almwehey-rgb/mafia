@@ -41,6 +41,7 @@ async function routeStart(context:RoomRouteContext) {
       const totalRoles = mafiaCount + fixed + detectiveCount;
       if (totalRoles > players.length) return out({ error: "TOO_MANY_ROLES" }, 400);
       const roles = shuffle(["mafia_boss", ...Array(Math.max(0, mafiaCount - 1)).fill("mafia"), ...Array(doctor).fill("doctor"), ...Array(lawyer).fill("lawyer"), ...Array(jailer).fill("jailer"), ...Array(vigilante).fill("vigilante"), ...Array(witch).fill("witch"), ...Array(serialKiller).fill("serial_killer"), ...Array(jester).fill("jester"), ...Array(cupid).fill("cupid"), ...Array(escort).fill("escort"), ...Array(revealer).fill("revealer"), ...Array(tracker).fill("tracker"), ...Array(survivor).fill("survivor"), ...Array(judge).fill("judge"), ...Array(switcher).fill("switcher"), ...Array(detectiveCount).fill("detective"), ...Array(framedCitizen).fill("framed_citizen"), ...Array(players.length - totalRoles).fill("citizen")]);
+      (selectedRoles as any).match_review = {};
       (selectedRoles as any).leader_election = null;
       const assignments = players.map((player, i) => {
         const ack = player.is_bot === true;

@@ -9,6 +9,11 @@ async function routeResolveNight(context:RoomRouteContext) {
       const events: string[] = [], deaths: string[] = [];
       const causes: Record<string, string> = {};
       const locked = isMafiaLocked(room, players);
+      const nightTurn:ReviewTurn = {round:room.round, phase:"night", highlights:[],
+        actions:reviewNightActors(room,players,locked)
+          .filter(p => p.role !== "detective" || detectiveLimit(room,players)>0)
+          .map(p => ({id:p.id, done:["detective","cupid"].includes(p.role)
+            ? selected(p).length >= (p.role === "cupid" ? 2 : 1) : Boolean(p.action_target)}))};
       const mafiaKillEnabled = mafiaKillEnabledForRound(room);
       const mafiaKillStartRound = enabledRoles(room.enabled_roles).mafia_kill_start_round;
       const escort = players.find((x) => x.alive && x.role === "escort" && x.id !== room.jailed_player);
@@ -141,6 +146,10 @@ async function routeResolveNight(context:RoomRouteContext) {
           await persist(db.from('mafia_players').update({role:oldRole,role_state:state,investigation_result:null,action_target:null}).eq('room_code',code).eq('id',recipientId));
         }
       }
+      for (const [event, actor] of [["doctor_saved",doctor],["witch_saved",witch],["jail_saved",jailer]] as const) {
+        if (actor && events.includes(event)) nightTurn.highlights!.push({id:actor.id,kind:"save"});
+      }
+      saveReviewTurn(room,nightTurn);
       await eliminatePlayers(room, players, causes);
       // The switcher resolves during role reveal, before Mafia teammates are shown.
       // Remember the faction's final choice, including a target saved by the doctor.
@@ -150,7 +159,7 @@ async function routeResolveNight(context:RoomRouteContext) {
         await patchRoleState(code, member, { lastMafiaTarget: victim?.id || null });
       }
       await persist(db.from("mafia_players").update({ action_target: null, vote_target: null }).eq("room_code", code));
-      await persist(db.from("mafia_rooms").update({ phase: "day", jailed_player: null, jailer_executions: executions, doctor_last_target: doctorTarget || null, linked_players: linkedPlayers, last_event: events.join(","), last_deaths: deaths, last_eliminated: deaths[0] || null, last_saved: events.some((x) => x.endsWith("saved")) }).eq("code", code));
+      await persist(db.from("mafia_rooms").update({ enabled_roles:room.enabled_roles, phase: "day", jailed_player: null, jailer_executions: executions, doctor_last_target: doctorTarget || null, linked_players: linkedPlayers, last_event: events.join(","), last_deaths: deaths, last_eliminated: deaths[0] || null, last_saved: events.some((x) => x.endsWith("saved")) }).eq("code", code));
       await prepareLastShot(code, causes, "day", room.round);
       await promoteMafia(code);
       const nightWinner = await checkWin(code);

@@ -9,6 +9,24 @@ async function routeClaimSeat(context:RoomRouteContext) {
       requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
       const playerToken = crypto.randomUUID();
       const profileToken = cleanText(body.profileToken, 80) || crypto.randomUUID();
+      // Keep each occupant's contribution separate even though the seat ID is reused.
+      if (room.enabled_roles?.match_review && room.phase !== "lobby") {
+        const review = room.enabled_roles.match_review;
+        const formerId = "former:" + crypto.randomUUID();
+        for (const turn of Object.values(review) as ReviewTurn[]) {
+          for (const ballot of turn.ballots || []) if (ballot.voter === target.id) ballot.voter = formerId;
+          for (const entry of [...(turn.actions || []), ...(turn.highlights || [])]) if (entry.id === target.id) entry.id = formerId;
+        }
+        if (room.phase === "finished") {
+          room.enabled_roles.persuasion_replacements = [...new Set([...(room.enabled_roles.persuasion_replacements || []),target.id])];
+          for (const ballot of room.enabled_roles.persuasion_votes || []) {
+            if (ballot.voter===target.id) ballot.voter=formerId;
+            if (ballot.target===target.id) ballot.target=formerId;
+          }
+        }
+        review[formerId] = {phase:"replacement", round:room.round, former:{id:formerId,name:target.name}};
+        await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));
+      }
       await persist(db.from("mafia_players").update({ name, session_token: playerToken, profile_token: profileToken, replacement_code: null, replacement_expires_at: null, last_seen: new Date().toISOString() }).eq("room_code", code).eq("id", target.id));
       ({ room, players } = await load(code));
       await audit(code, action, "ok", started);
