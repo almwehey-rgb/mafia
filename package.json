@@ -12,7 +12,7 @@
     "dev": "node tests/browser-server.mjs",
     "test:performance": "node tests/performance-cache.mjs && node --test --test-isolation=none tests/feature-loader.test.mjs",
     "test:browser": "node tests/browser-server.mjs",
-    "test:acceptance:browser": "node tests/ux-entry-browser.mjs && node tests/role-cards-browser.mjs && node tests/layout-audit-browser.mjs && node tests/final-journeys-browser.mjs && node tests/first-night-detective-browser.mjs",
+    "test:acceptance:browser": "node tests/ux-entry-browser.mjs && node tests/role-cards-browser.mjs && node tests/layout-audit-browser.mjs && node tests/final-journeys-browser.mjs && node tests/first-night-detective-browser.mjs && node tests/detective-recruitment-browser.mjs",
     "build": "node scripts/build-fast-start.mjs",
     "test:backup": "node tests/backup-restore.mjs",
     "test:human-balance": "node --test --test-isolation=none tests/human-balance.test.mjs",
