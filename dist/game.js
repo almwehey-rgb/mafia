@@ -70,11 +70,26 @@ function clientPhaseRemaining() {
 }
 function firstNightWithoutDetective(){return game?.phase==='night'&&game.round===1&&game.detectiveCount===0&&game.nightReady===true}
 function phaseTimeExpired(){return game?.phase!=='paused'&&clientPhaseRemaining()===0;}
+function canAnnounceMorning() {
+  return !game.nightResolutionBlocked && (game.nightReady || phaseTimeExpired());
+}
+function hostNightStatus() {
+  if (firstNightWithoutDetective()) return discussionText('لا يوجد محقق؛ لا توجد اختيارات هذه الليلة. أعلن الصباح الآن.','There is no detective, so there are no choices tonight. Announce morning now.');
+  if (game.nightReady) return discussionText('اكتملت اختيارات الليل ✅','Night choices are complete ✅');
+  if (canAnnounceMorning()) return discussionText('انتهت المهلة. تقدر تعلن الصباح الآن','Time is up. You can announce morning now.');
+  return discussionText('بانتظار اختيارات الليل أو انتهاء المهلة…','Waiting for night choices or the timer…');
+}
 function updatePhaseTimer() {
+  const nightStatus=document.querySelector('[data-host-night-status]');
+  if (nightStatus && game?.phase==='night') {
+    const message=hostNightStatus();
+    if (nightStatus.textContent!==message) nightStatus.textContent=message;
+    nightStatus.classList.toggle('wait',!canAnnounceMorning());
+  }
   for(const button of document.querySelectorAll('[data-timeout-action]')) {
     const action=button.dataset.timeoutAction;
-    const ready=action==='resolveNight'?game?.nightReady:game?.voteCount>=Math.max(0,alivePlayers().length-(game.phase==='verdict'?1:0));
-    button.disabled=(action==='resolveNight'&&game?.nightResolutionBlocked)||!(ready||phaseTimeExpired());
+    if (action==='resolveNight') button.disabled=!canAnnounceMorning();
+    else button.disabled=!(game?.voteCount>=Math.max(0,alivePlayers().length-(game.phase==='verdict'?1:0))||phaseTimeExpired());
   }
   updateRecruitmentClock();
   updateDiscussionClocks();
@@ -1300,9 +1315,8 @@ function renderHostContent() {
     return;
   }
   if (game.phase === 'night') {
-    const firstNightNoDetective=firstNightWithoutDetective();
-    const nightStatus=firstNightNoDetective?discussionText('لا يوجد محقق؛ لا توجد اختيارات هذه الليلة. أعلن الصباح الآن.','There is no detective, so there are no choices tonight. Announce morning now.'):game.nightReady?discussionText('اكتملت اختيارات الليل ✅','Night choices are complete ✅'):discussionText('بانتظار اختيارات الليل أو انتهاء المهلة…','Waiting for night choices or the timer…');
-    $('#app').innerHTML = `${phaseBar()}<div class="grid"><div class="card hero"><div class="role-title">🌙 الليلة ${game.round}</div><p data-no-translate>${discussionText('الجميع يثبت اختياره سرًا. بعد المهلة يمكن إعلان الصباح دون اختيارات المتأخرين.','Everyone makes a private choice. After the timer, morning can be announced without late choices.')}</p><div class="status ${game.nightReady?'':'wait'}" data-no-translate>${nightStatus}</div><button class="btn red wide" ${game.nightReady||phaseTimeExpired() ? '' : 'disabled'} data-timeout-action="resolveNight" onclick="hostAction('resolveNight')">${discussionText('إعلان الصباح','Announce morning')}</button></div><div><div class="card">${eventCards()}<h2>حالة اللاعبين</h2><div class="players">${playerList()}</div></div></div></div>`;
+    const morningAvailable=canAnnounceMorning();
+    $('#app').innerHTML = `${phaseBar()}<div class="grid"><div class="card hero"><div class="role-title">🌙 الليلة ${game.round}</div><p data-no-translate>${discussionText('الجميع يثبت اختياره سرًا. بعد المهلة يمكن إعلان الصباح دون اختيارات المتأخرين.','Everyone makes a private choice. After the timer, morning can be announced without late choices.')}</p><div class="status ${morningAvailable?'':'wait'}" role="status" data-host-night-status data-no-translate>${hostNightStatus()}</div><button class="btn red wide" ${morningAvailable ? '' : 'disabled'} data-timeout-action="resolveNight" onclick="hostAction('resolveNight')">${discussionText('إعلان الصباح','Announce morning')}</button></div><div><div class="card">${eventCards()}<h2>حالة اللاعبين</h2><div class="players">${playerList()}</div></div></div></div>`;
     return;
   }
   if (game.phase === 'day') {

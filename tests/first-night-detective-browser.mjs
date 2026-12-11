@@ -24,7 +24,8 @@ try {
     assert.match(await page.locator('#app .hero .status').innerText(),expected);
     assert.equal(await page.locator('[data-timeout-action="resolveNight"]').isEnabled(),enabled);
   }
-  for(const count of [1,0]){
+  for(const scenario of ['answered','no detective','timed out']){
+    const count=scenario==='no detective' ? 0 : 1;
     let code,version=0;
     async function call(action,args={},status=200){
       const response=await handler(new Request('https://local.test/',{method:'POST',body:JSON.stringify({action,code,lifecycleVersion:version,...args})}));
@@ -40,7 +41,7 @@ try {
     for(const id of ['a','b','c','d']){
       const joined=await call('join',{id,name:id});seats.push({id,playerToken:joined.playerToken});
     }
-    await call('start',{...host,mafiaCount:1,detectiveCount:count,enabledRoles:{detective:count>0,doctor:false,lawyer:false,jailer:false,full_trial:false,discussion_mode:'off'}});
+    await call('start',{...host,mafiaCount:1,detectiveCount:count,enabledRoles:{detective:count>0,doctor:false,lawyer:false,jailer:false,full_trial:false,discussion_mode:'off',phase_seconds:30}});
     let detective,boss;
     for(const seat of seats){
       const view=await call('acknowledgeRole',seat);
@@ -53,15 +54,36 @@ try {
     if(detective){
       await verifyScreen(night,/بانتظار|Waiting/i,false);
       await call('resolveNight',host,409);
-      await call('act',{...detective,target:boss.id});
-      await verifyScreen(await call('state',host),/اكتملت|complete/i,true);
+      if(scenario==='timed out'){
+        await page.waitForFunction(()=>document.querySelector('#phaseTimer')?.textContent==='0',null,{timeout:40000});
+        assert.equal(await page.locator('#app .hero .status').innerText(),'انتهت المهلة. تقدر تعلن الصباح الآن');
+        assert.equal(await page.locator('[data-timeout-action="resolveNight"]').isEnabled(),true);
+        assert.equal((await call('state',detective)).me.acted,false);
+      }else{
+        await call('act',{...detective,target:boss.id});
+        await verifyScreen(await call('state',host),/اكتملت|complete/i,true);
+      }
     }else{
       await verifyScreen(night,/لا يوجد محقق|no detective/i,true);
     }
-    assert.equal((await call('resolveNight',host)).phase,'day');
+    if(scenario==='timed out'){
+      await page.evaluate(token=>{hostToken=token;},host.hostToken);
+      await page.route('**/functions/v1/mafia-room*',async route=>{
+        const payload=route.request().postDataJSON();
+        assert.equal(payload.action,'resolveNight');
+        const day=await call(payload.action,payload);
+        assert.equal(day.phase,'day');
+        await route.fulfill({json:day});
+      },{times:1});
+      await page.locator('[data-timeout-action="resolveNight"]').click();
+      await page.getByRole('region',{name:/نتيجة الليل|Night result/i}).waitFor();
+      assert.deepEqual((await call('state',detective)).me.investigationResults,[]);
+    }else{
+      assert.equal((await call('resolveNight',host)).phase,'day');
+    }
     await call('startVote',host);
     for(const seat of seats)await call('vote',{...seat,target:seat===boss?'SKIP':boss.id});
     assert.equal((await call('resolveVote',host)).winner,'village');
-    console.log('PASS complete match, detective count '+count);
+    console.log('PASS complete match: '+scenario);
   }
 }finally{await browser.close();await db.close();}

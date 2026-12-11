@@ -1,4 +1,4 @@
-const CACHE = 'mafia-5332eff055821d38';
+const CACHE = 'mafia-3b1ec7efb0e77bef';
 // Warm only the entry point, not megabytes of unused artwork.
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.add('/game.html')));
