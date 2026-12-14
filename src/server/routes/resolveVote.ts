@@ -24,10 +24,18 @@ async function routeResolveVote(context:RoomRouteContext) {
       const turn = voteReviewTurn(room, players, requiredVoters, submitted);
       const saveSummary = async (eliminated?:string|null, event?:string) => {
         const target = eliminated && players.find(p => p.id === eliminated);
-        if (target) turn.eliminated = reviewKind(target.role);
+        if (target) {
+          turn.eliminated = reviewKind(target.role);
+          turn.eliminatedId = target.id;
+        }
         if (event === "lawyer_saved" || event === "judge_tiebreak_saved") {
           const lawyer = alive.find(p => p.role === "lawyer");
-          if (lawyer) turn.highlights!.push({id:lawyer.id, kind:"lawyer"});
+          const saved = players.find(p=>p.id===lawyer?.action_target);
+          if (lawyer && saved) {
+            turn.highlights!.push({id:lawyer.id, kind:"lawyer"});
+            turn.actions = [{id:lawyer.id, role:"lawyer", done:true, targetName:saved.name,
+              event:"defend", effect:reviewVillageEffect(saved.role,"protect")}];
+          }
         }
         saveReviewTurn(room, turn);
         await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));

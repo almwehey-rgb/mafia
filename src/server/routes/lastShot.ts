@@ -22,7 +22,11 @@ async function routeLastShot(context:RoomRouteContext) {
       }
       const spent = await db.from("mafia_players").update({ role_state: { ...roleState(shooter), bullets: 0 } }).eq("room_code", code).eq("id", shooter.id);
       if (spent.error) throw spent.error;
-      const completed = await db.from("mafia_rooms").update({ enabled_roles: { ...lockedSettings, pending_shot: null }, phase: pending.nextPhase, round: pending.nextRound, phase_started_at: new Date(Date.now()).toISOString(), phase_paused_at: null, last_deaths: [...new Set([...(room.last_deaths || []), ...Object.keys(causes)])], last_event: [room.last_event, skip ? "vigilante_skipped" : "vigilante_kill"].filter(Boolean).join(",") }).eq("code", code);
+      const reviewRoom = {enabled_roles:lockedSettings};
+      if (target || me?.id===shooter.id) saveReviewTurn(reviewRoom, {phase:"shot",round:room.round,
+        actions:[{id:shooter.id,role:shooter.role,done:true,targetName:target?.name,
+          event:target?"strike":"skip",effect:target ? reviewVillageEffect(target.role,"attack") : 0}]});
+      const completed = await db.from("mafia_rooms").update({ enabled_roles: { ...reviewRoom.enabled_roles, pending_shot: null }, phase: pending.nextPhase, round: pending.nextRound, phase_started_at: new Date(Date.now()).toISOString(), phase_paused_at: null, last_deaths: [...new Set([...(room.last_deaths || []), ...Object.keys(causes)])], last_event: [room.last_event, skip ? "vigilante_skipped" : "vigilante_kill"].filter(Boolean).join(",") }).eq("code", code);
       if (completed.error) throw completed.error;
       await promoteMafia(code);
       const winner = await checkWin(code);

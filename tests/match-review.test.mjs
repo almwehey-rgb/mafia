@@ -88,3 +88,53 @@ test('resolved decisions produce a private ballot history and a shared end-of-ma
     assert.equal(replay.matchReview,undefined);assert.deepEqual((await db.query("select enabled_roles->'match_review' as review from mafia_rooms")).rows[0].review,{});
   }finally{await db.close();}
 });
+
+test('weighted analysis normalizes available metrics, distinguishes an abstention and a timeout, and keeps ties',()=>{
+  const source=readFileSync(new URL('../src/server/match-review.ts',import.meta.url),'utf8');
+  const {finishedReview,reviewGrade}=vm.runInNewContext(stripTypeScriptTypes(source)+';({finishedReview,reviewGrade})',
+    {mafiaRole:role=>['mafia','mafia_boss'].includes(role)});
+  const grade={correct:1,judged:2,goodUses:1,uses:1,participated:3,opportunities:4,helped:0,harmed:1};
+  assert.equal(reviewGrade(grade).score,6);
+  const players=['d','c','m'].map((id,i)=>({name:id,id,role:['detective','citizen','mafia'][i]}));
+  const ballot=(voter,choice,kind)=>({voter,choice,submitted:true,side:'village',targetKind:kind});
+  const room={phase:'finished',winner:'village',enabled_roles:{match_review:{
+    later:{round:2,phase:'vote',ballots:[ballot('d','m','mafia'),ballot('c','m','mafia')],eliminatedId:'m',eliminated:'mafia'},
+    first:{round:1,phase:'night',actions:[{id:'d',done:true,role:'detective',checks:[{id:'c',finding:'misleading'}],targetName:'hidden-name'}]},
+    second:{round:1,phase:'vote',ballots:[ballot('d','c','village'),ballot('c','SKIP'),{...ballot('m','SKIP'),side:'mafia',submitted:false}]}
+  }}};
+  const view=finishedReview(room,players,'d');
+  const [d,c,m]=view.players;
+  assert.equal(d.aimed,2);assert.equal(d.innocents,1);assert.equal(d.judged,1);
+  assert.equal(d.score,10);assert.equal(d.uses,0);
+  assert.deepEqual(Array.from(view.myDecisions,x=>x.event),['misled','misled','exit']);
+  assert.equal(c.participated,2);assert.equal(m.participated,0);assert.equal(m.score,0);
+  assert.equal(d.helped,1);assert.equal(d.harmed,0);
+  assert.equal(view.awards.find(a=>a.kind==='impact').ids.length,2);
+  assert.ok(!view.awards.some(a=>a.kind==='mvp'));
+  const other=finishedReview(room,players,'m');
+  assert.ok(!JSON.stringify(other).includes('hidden-name'));
+  assert.equal(other.hostEvents,undefined);
+  assert.equal(other.players[0].decisions[1].event,'ballot');
+  room.winner='cancelled';assert.equal(finishedReview(room,players),undefined);
+});
+
+test('a tied vote saved by counsel earns a save without a false judge elimination, repeated votes are idempotent',async()=>{
+  const {fixture}=await import('./helpers/reply-fixture.mjs');
+  const f=fixture(),room=f.rooms[0];
+  Object.assign(room,{phase:'vote',round:2,mafia_count:1});
+  room.enabled_roles.match_review={};
+  const [judge,lawyer,boss,villager]=f.players;
+  judge.role='judge';lawyer.role='lawyer';boss.role='mafia_boss';
+  villager.is_bot=false;lawyer.action_target=villager.id;
+  const vote=target=>f.call('vote',{id:'a',playerToken:'token-a',target});
+  for(const id of ['c','bot','bot'])assert.equal((await vote(id)).status,200);
+  lawyer.vote_target='c';boss.vote_target='bot';villager.vote_target='c';
+  const result=await f.call('resolveVote',f.host);assert.equal(result.status,200,JSON.stringify(result.body));
+  assert.equal(judge.role_state.judgeUsed,true);assert.equal(villager.alive,true);
+  room.phase='finished';room.winner='village';
+  const review=(await f.call('state',f.host)).body.matchReview;
+  const row=id=>review.players.find(p=>p.id===id);
+  assert.equal(row('a').changes,1);assert.equal(row('a').harmed,0);assert.equal(row('a').uses,0);
+  assert.equal(row('b').goodUses,1);assert.equal(row('b').helped,1);
+  assert.equal(review.exits.total,0);
+});

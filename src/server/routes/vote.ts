@@ -7,7 +7,13 @@ async function routeVote(context:RoomRouteContext) {
       const skip = body.target === "SKIP" && enabledRoles(room.enabled_roles).allow_no_vote;
       const verdictChoice = ["GUILTY", "INNOCENT"].includes(body.target);
       if (!me?.alive || (!nomination && !verdict) || (nomination && !skip && (!target?.alive || target.id === me.id)) || (verdict && (!verdictChoice || me.id === room.accused_player))) return out({ error: "INVALID_VOTE" }, 400);
-      await persist(db.from("mafia_players").update({ vote_target: verdict ? body.target : skip ? "SKIP" : target!.id }).eq("room_code", code).eq("id", me.id));
+      const choice = verdict ? body.target : skip ? "SKIP" : target!.id;
+      const change = me.vote_target && me.vote_target !== choice && room.enabled_roles?.match_review;
+      const state = roleState(me);
+      const key = room.round+":"+room.phase;
+      const changes = state.reviewVote?.key === key ? state.reviewVote.changes + 1 : 1;
+      await persist(db.from("mafia_players").update({ vote_target: choice,
+        ...(change ? {role_state:{...state,reviewVote:{key,changes}}} : {}) }).eq("room_code", code).eq("id", me.id));
       ({ room, players } = await load(code));
       return out(publicView(room, players, me.id));
     

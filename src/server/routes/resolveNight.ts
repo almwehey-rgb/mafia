@@ -12,8 +12,10 @@ async function routeResolveNight(context:RoomRouteContext) {
       const nightTurn:ReviewTurn = {round:room.round, phase:"night", highlights:[],
         actions:reviewNightActors(room,players,locked)
           .filter(p => p.role !== "detective" || detectiveLimit(room,players)>0)
-          .map(p => ({id:p.id, done:["detective","cupid"].includes(p.role)
+          .map(p => ({id:p.id, role:p.role, event:p.action_target==="SKIP" ? "skip" : undefined,
+            targetName:players.find(x=>x.id===p.action_target)?.name, done:["detective","cupid"].includes(p.role)
             ? selected(p).length >= (p.role === "cupid" ? 2 : 1) : Boolean(p.action_target)}))};
+      const actionFor = (actor:any) => nightTurn.actions!.find(a=>a.id===actor?.id);
       const mafiaKillEnabled = mafiaKillEnabledForRound(room);
       const mafiaKillStartRound = enabledRoles(room.enabled_roles).mafia_kill_start_round;
       const escort = players.find((x) => x.alive && x.role === "escort" && x.id !== room.jailed_player);
@@ -51,6 +53,8 @@ async function routeResolveNight(context:RoomRouteContext) {
           (followed.role === "jailer" && followed.action_target === "EXECUTE" &&
             Number(room.jailer_executions) > 0 && players.some(p => p.id === room.jailed_player && p.alive))
         ));
+        const watch=actionFor(tracker);
+        if (watch && attacked) Object.assign(watch,{event:"trace",effect:1});
         const result = { round: room.round, name: followed.name, attacked };
         await persist(db.from("mafia_players").update({ role_state: { ...roleState(tracker), trackerResults: [...(roleState(tracker).trackerResults || []), result] } }).eq("room_code", code).eq("id", tracker.id));
       }
@@ -92,6 +96,25 @@ async function routeResolveNight(context:RoomRouteContext) {
         witch.role_state = { ...roleState(witch), [witchKind === "SAVE" ? "life" : "poison"]: false };
         await persist(db.from("mafia_players").update({ role_state: witch.role_state }).eq("room_code", code).eq("id", witch.id));
       }
+      // Score only resolved effects. Untargeted protection and a blocked attack are neutral.
+      for (const [event, actor, id] of [["doctor_saved",doctor,doctorTarget],["witch_saved",witch,witchTarget],["jail_saved",jailer,room.jailed_player]] as const) {
+        const target=players.find(p=>p.id===id);
+        if (!actor || !target || !events.includes(event) || deaths.includes(id)) continue;
+        nightTurn.highlights!.push({id:actor.id,kind:"save"});
+        let entry=actionFor(actor);
+        if(!entry && event==="jail_saved") {
+          entry={id:actor.id,role:actor.role,done:true};
+          nightTurn.actions!.push(entry);
+        }
+        if(entry) Object.assign(entry,{event:"protect",targetName:target.name,effect:reviewVillageEffect(target.role,"protect")});
+      }
+      for(const [id,cause] of Object.entries(causes)) {
+        const actor=cause==="mafia_kill"?mafiaActor:cause==="witch_poison"?witch:cause==="jailer_executed"?jailer:
+          cause==="serial_kill"?players.find(p=>p.role==="serial_killer" && canAct(p) && p.action_target===id):null;
+        const entry=actionFor(actor), target=players.find(p=>p.id===id);
+        if(entry && target) Object.assign(entry,{event:"strike",targetName:target.name,
+          effect:mafiaRole(actor.role)||actor.role==="serial_killer"?1:reviewVillageEffect(target.role,"attack")});
+      }
       const nightDetectives=players.filter((p) => p.alive && p.role === "detective").map(p=>({...p}));
       const nightRevealers=players.filter(p => p.role === "revealer").map(p=>({...p}));
       let roleTransfer:any=null;
@@ -101,6 +124,8 @@ async function routeResolveNight(context:RoomRouteContext) {
         const available=canAct(boss)&&!locked&&mafiaKillEnabled;
         const joined=Boolean(eligible&&available&&recruitment.response==='accept'&&!deaths.includes(target.id));
         const outcome=joined?'joined':!available?'blocked':!eligible?'unavailable':deaths.includes(target.id)?'target_eliminated':recruitment.response==='decline'?'declined':'timeout';
+        if(boss && available && eligible) nightTurn.actions!.push({id:boss.id,role:boss.role,done:true,
+          event:joined?"recruit":"attempt",effect:joined?1:0,targetName:target.name});
         if(joined){
           const oldRole=target.role;
           const updatedTarget=(await load(code)).players.find((p:any)=>p.id===target.id);
@@ -120,7 +145,15 @@ async function routeResolveNight(context:RoomRouteContext) {
         const history = results(detective).filter((r: any) => r.round !== room.round);
         if (canAct(detective)) for (const id of selected(detective).slice(0, detectiveLimit(room, players))) {
           const target = players.find((p) => p.id === id);
-          if (target) history.push({ round: room.round, name: target.name, result: target.role === "mafia" || target.role === "framed_citizen" || (target.role === "mafia_boss" && !enabledRoles(room.enabled_roles).godfather_innocent) ? "مافيا" : "بريء" });
+          if (target) {
+            const positive = target.role === "mafia" || target.role === "framed_citizen" || (target.role === "mafia_boss" && !enabledRoles(room.enabled_roles).godfather_innocent);
+            history.push({ round: room.round, name: target.name, result: positive ? "مافيا" : "بريء" });
+            const entry=actionFor(detective);
+            if(entry) {
+              (entry.checks ||= []).push({id, finding:positive!==mafiaRole(target.role)?"misleading":positive?"found":"clear"});
+              entry.targetName=entry.checks.map(check=>players.find(p=>p.id===check.id)?.name).join("، ");
+            }
+          }
         }
         const {error} = await db.from("mafia_players").update({ investigation_result: JSON.stringify(history) }).eq("room_code",code).eq("id",detective.id);
         if (error) throw error;
@@ -145,9 +178,6 @@ async function routeResolveNight(context:RoomRouteContext) {
           recipient.role=oldRole;recipient.role_state=state;
           await persist(db.from('mafia_players').update({role:oldRole,role_state:state,investigation_result:null,action_target:null}).eq('room_code',code).eq('id',recipientId));
         }
-      }
-      for (const [event, actor] of [["doctor_saved",doctor],["witch_saved",witch],["jail_saved",jailer]] as const) {
-        if (actor && events.includes(event)) nightTurn.highlights!.push({id:actor.id,kind:"save"});
       }
       saveReviewTurn(room,nightTurn);
       await eliminatePlayers(room, players, causes);

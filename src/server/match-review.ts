@@ -1,7 +1,9 @@
 // Keep ballots in server-side match settings, outside the public settings allowlist.
-type ReviewBallot = { voter: string; choice: string; submitted:boolean; side:string; targetName?:string; targetKind?: string };
+type ReviewBallot = { voter: string; choice: string; submitted:boolean; side:string; changes?:number; targetName?:string; targetKind?: string };
+type ReviewAction = {id:string; done:boolean; role?:string; targetName?:string; effect?:number; event?:string;
+  checks?:{id:string; finding:string}[]};
 type ReviewTurn = { phase: string; round: number; ballots?: ReviewBallot[]; accused?: string; accusedName?:string; former?:{id:string;name:string};
-  actions?: { id:string; done:boolean }[]; eliminated?: string; highlights?: {id:string; kind:string}[] };
+  actions?: ReviewAction[]; eliminated?: string; eliminatedId?:string; accusedKind?:string; highlights?: {id:string; kind:string}[] };
 
 function reviewKind(role:string) {
   if (mafiaRole(role)) return "mafia";
@@ -18,10 +20,12 @@ function saveReviewTurn(room:any, turn:ReviewTurn) {
 
 function voteReviewTurn(room:any, players:any[], voters:any[], submitted:Set<string>):ReviewTurn {
   return {phase:room.phase, round:room.round, accused:room.accused_player || undefined,
+    accusedKind:room.accused_player ? reviewKind(players.find(p=>p.id===room.accused_player)?.role) : undefined,
     accusedName:players.find(p => p.id===room.accused_player)?.name,
     ballots:voters.map(p => {
       const target = players.find(x => x.id === p.vote_target);
       return {voter:p.id, choice:p.vote_target, submitted:submitted.has(p.id), side:reviewKind(p.role),
+        changes:p.role_state?.reviewVote?.key===room.round+":"+room.phase ? p.role_state.reviewVote.changes : 0,
         targetName:target?.name, targetKind:target ? reviewKind(target.role) : undefined};
     }), highlights:[]};
 }
@@ -46,9 +50,11 @@ function persuasionPoll(room:any, players:any[], viewer?:string) {
   const candidates = eligible.map(p=>({id:p.id,name:p.name}));
   // Former occupants keep votes they received while they held the seat.
   const former = Object.values(room.enabled_roles.match_review || {}).flatMap((turn:any)=>turn.former ? [turn.former] : []);
-  const counts = [...players.filter(p=>!blocked.includes(p.id)),...former].map(p=>({name:p.name,count:ballots.filter(v=>v.target===p.id).length}));
+  const nominees = [...players.filter(p=>!blocked.includes(p.id)),...former];
+  const received = Object.fromEntries(nominees.map(p=>[p.id,ballots.filter(v=>v.target===p.id).length]));
+  const counts = nominees.map(p=>({name:p.name,count:received[p.id]}));
   const highest = Math.max(0,...counts.map(p=>p.count));
-  return {candidates, canVote:eligible.some(p=>p.id===viewer) && candidates.some(p=>p.id!==viewer),
+  return {candidates, received, canVote:eligible.some(p=>p.id===viewer) && candidates.some(p=>p.id!==viewer),
     mine:ballots.find(v=>v.voter===viewer)?.target || null, total:ballots.length,
     leaders:counts.filter(p=>highest>0 && p.count===highest)};
 }
@@ -67,57 +73,167 @@ async function castPersuasion(room:any, players:any[], me:any, body:any) {
   return out({poll:persuasionPoll(room,players,me.id)});
 }
 
-function finishedReview(room:any, players:any[], viewer?:string) {
+function reviewVillageEffect(role:string, intent:"protect"|"attack") {
+  const kind=reviewKind(role);
+  const threat=kind==="mafia" || kind==="serial_killer";
+  const attack=threat ? 1 : kind==="village" ? -1 : 0;
+  return intent==="attack" ? attack : -attack;
+}
+
+function reviewRow(p:any) {
+  return {id:p.id,name:p.name,opportunities:0,participated:0,aimed:0,hits:0,aligned:0,assessed:0,
+    correct:0,judged:0,goodUses:0,uses:0,helped:0,harmed:0,innocents:0,changes:0,
+    highlights:{} as Record<string,number>, decisions:[] as {round:number;phase:string;event:string;value:number}[]};
+}
+
+function reviewGrade(row:ReturnType<typeof reviewRow>) {
+  const metrics=[
+    [35,row.correct,row.judged], [30,row.goodUses,row.uses],
+    [20,row.participated,row.opportunities], [15,row.helped,row.helped+row.harmed]
+  ];
+  let total=0, weight=0;
+  for(const [w,n,d] of metrics) if(d) { total+=w*n/d; weight+=w; }
+  return {...row,score:weight?Math.round(10*total/weight):null};
+}
+
+function finishedReview(room:any, players:any[], viewer?:string, host=false) {
   const review = room.enabled_roles?.match_review;
   if (room.phase !== "finished" || !review || room.winner === "cancelled") return undefined;
   const votes = {total:0, mafia:0, serial:0, abstained:0};
   const exits = {total:0, mafia:0, serial:0, jester:0};
-  const turns = Object.values(review) as ReviewTurn[];
+  // JSONB can reorder object keys. Resolve evidence chronologically, including after recruitment.
+  const phases=["night","nomination","vote","verdict","shot"];
+  const turns = (Object.values(review) as ReviewTurn[]).sort((a,b)=>a.round-b.round || phases.indexOf(a.phase)-phases.indexOf(b.phase));
   const roster = [...players, ...turns.flatMap(turn => turn.former ? [turn.former] : [])];
-  const rows = roster.map(p => ({id:p.id, name:p.name, opportunities:0, participated:0,
-    aimed:0, hits:0, aligned:0, assessed:0, highlights:{} as Record<string,number>}));
+  const rows = roster.map(reviewRow);
   const byId = new Map(rows.map(row => [row.id,row]));
+  const evidence = new Map(rows.map(row=>[row.id,{checks:new Map<string,string>(),found:new Set<string>(),suspicions:0,falseVotes:0,exposure:0}]));
   const personal:{round:number;phase:string;choice:string;targetName?:string;accused?:string;accusedName?:string}[] = [];
+  const hostEvents:Record<string,string[]>=Object.create(null);
+  const myDecisions:{round:number;phase:string;event:string;value:number;targetName?:string;changes?:number}[]=[];
+  const publicVoting=room.enabled_roles.public_voting===true;
+  const record=(row:typeof rows[number],turn:ReviewTurn,event:string,value:number,targetName?:string,changes?:number)=>{
+    const item={round:turn.round,phase:turn.phase,event,value};
+    if(host) (hostEvents[row.id] ||= []).push(turn.phase==="night" || turn.phase==="shot" ? event : "");
+    if(row.id===viewer) myDecisions.push({...item,targetName,changes});
+    // Private targets, verdicts and investigation results stay with the original player.
+    const ballot=["vote","nomination","verdict"].includes(turn.phase) && event!=="defend";
+    const visible=ballot ? publicVoting && event!=="misled" : ["protect","defend","missed"].includes(event);
+    row.decisions.push(visible ? item : {...item,event:ballot?"ballot":"ability",value:ballot?0:value});
+  };
+  const effect=(row:typeof rows[number],value:number,ability:boolean,impact:boolean)=>{
+    if (!value) return;
+    if(ability){ row.uses++; if(value>0) row.goodUses++; }
+    if(impact){ if(value>0) row.helped++; else row.harmed++; }
+  };
   for (const turn of turns) {
     if (turn.eliminated) {
       exits.total++;
       if (turn.eliminated === "mafia") exits.mafia++;
       if (turn.eliminated === "serial_killer") exits.serial++;
       if (turn.eliminated === "jester") exits.jester++;
+      const winner=byId.get(turn.eliminatedId || "");
+      if(winner && turn.eliminated==="jester" && room.winner==="jester" && room.winner_player===winner.id) {
+        effect(winner,1,false,true);
+        record(winner,{...turn,phase:"outcome"},"win",1);
+      }
     }
-    for (const ballot of turn.ballots || []) {
-      const row = byId.get(ballot.voter);
-      if (row) {
-        row.opportunities++;
-        if (ballot.submitted) row.participated++;
-      }
+    const ballots=turn.ballots || [];
+    for(const b of ballots) {
+      const info=evidence.get(b.voter);
+      if(info && b.side==="mafia" && turn.phase!=="verdict") info.exposure++;
+    }
+    for (const ballot of ballots) {
+      const row=byId.get(ballot.voter);
+      if(!row) continue;
+      const info=evidence.get(row.id)!;
+      row.opportunities++;
+      if (ballot.submitted) row.participated++;
+      row.changes+=ballot.changes || 0;
+      const verdict=turn.phase==="verdict";
+      const name=verdict?turn.accusedName:ballot.targetName;
       if (ballot.voter === viewer) personal.push({round:turn.round,phase:turn.phase,choice:ballot.submitted ? ballot.choice : "TIMEOUT",targetName:ballot.targetName,accused:turn.accused,accusedName:turn.accusedName});
-      if (turn.phase === "verdict") continue;
-      if (ballot.targetKind && row && (ballot.side === "mafia" || ballot.side === "village")) {
-        row.assessed++;
-        if (ballot.side === "mafia" ? ballot.targetKind !== "mafia" : ["mafia","serial_killer"].includes(ballot.targetKind)) row.aligned++;
+      if(!ballot.submitted || ballot.choice==="SKIP") {
+        if(!verdict && ballot.side==="village") votes.abstained++;
+        record(row,turn,ballot.submitted?"skip":"missed",0,undefined,ballot.changes);
+        continue;
       }
-      if (ballot.side !== "village") continue;
-      if (!ballot.targetKind) { votes.abstained++; continue; }
-      votes.total++;
-      const hit = ["mafia","serial_killer"].includes(ballot.targetKind);
-      if (ballot.targetKind === "mafia") votes.mafia++;
-      if (ballot.targetKind === "serial_killer") votes.serial++;
-      if (row) { row.aimed++; if (hit) row.hits++; }
+      const kind=verdict?turn.accusedKind:ballot.targetKind;
+      const target=verdict?turn.accused:ballot.choice;
+      const threat=kind==="mafia" || kind==="serial_killer";
+      const village=ballot.side==="village";
+      const team=village || ballot.side==="mafia";
+      const guilty=ballot.choice!=="INNOCENT";
+      const misled=village && info.checks.get(target || "")==="misleading" && ((kind==="village" && guilty) || (kind==="mafia" && !guilty));
+      const right=(village?threat:kind!=="mafia")===guilty;
+      if(!verdict && kind) {
+        if(team){ row.assessed++; if(right) row.aligned++; }
+        if(village) {
+          row.aimed++; votes.total++;
+          if (threat) row.hits++;
+          if (kind==="mafia") votes.mafia++;
+          if (kind==="serial_killer") votes.serial++;
+          if (kind==="village") row.innocents++;
+          const recipient=evidence.get(ballot.choice);
+          if(recipient && kind===ballot.side) recipient.falseVotes++;
+          if(recipient && kind==="mafia") recipient.suspicions++;
+        }
+      }
+      const decisive=guilty && Boolean(target && target===turn.eliminatedId);
+      const judge=turn.highlights?.some(h=>h.id===row.id && h.kind==="judge") || false;
+      const value=!kind || !team || misled || ["jester","survivor"].includes(kind) ? 0 : right?1:-1;
+      if(value){ row.judged++; if(value>0) row.correct++; }
+      effect(row,value,judge && decisive,decisive);
+      const event=misled?"misled":decisive?"exit":verdict?(guilty?"guilty":"innocent"):"pick";
+      record(row,turn,event,value,name,ballot.changes);
     }
     for (const action of turn.actions || []) {
-      const row = byId.get(action.id);
-      if (row) { row.opportunities++; if (action.done) row.participated++; }
+      const row=byId.get(action.id);
+      if(!row) continue;
+      const info=evidence.get(row.id)!;
+      row.opportunities++;
+      if(action.done) row.participated++;
+      let value=action.effect || 0, event=action.event || (action.done?"ability":"missed");
+      if(action.checks?.length) {
+        event="clear";
+        for(const check of action.checks) {
+          info.checks.set(check.id,check.finding);
+          if(check.finding==="misleading" && !value) event="misled";
+          if(check.finding==="found" && !value) event="repeat";
+          if(check.finding==="found" && !info.found.has(check.id)) {
+            info.found.add(check.id);
+            event="found"; value=1;
+          }
+        }
+      }
+      effect(row,value,true,!["trace","found"].includes(event));
+      record(row,turn,event,value,action.role==="detective" && players.find(p=>p.id===viewer)?.role!=="detective"?undefined:action.targetName);
     }
     for (const highlight of turn.highlights || []) {
       const row = byId.get(highlight.id);
       if (row) row.highlights[highlight.kind] = (row.highlights[highlight.kind] || 0) + 1;
     }
   }
-  return {votes, exits, moment:matchMoment(turns,room.winner), persuasion:persuasionPoll(room,players,viewer), personal:personal.sort((a,b)=>a.round-b.round || Number(a.phase==="verdict")-Number(b.phase==="verdict")),
-    players:rows.map(row => {
-      const participation = row.opportunities ? row.participated / row.opportunities : null;
-      const score = participation === null ? null : Math.round(10 * (row.assessed ? (participation + row.aligned/row.assessed)/2 : participation));
-      return {...row, score};
-    })};
+  const ratings=rows.map(reviewGrade);
+  const awards:{kind:string;ids:string[];value:number}[]=[];
+  function award(kind:string, measure:(r:typeof ratings[number])=>number, candidates=ratings, lowest=false) {
+    if(!candidates.length) return;
+    const values=candidates.map(measure);
+    const best=lowest?Math.min(...values):Math.max(...values);
+    if(!lowest && !best) return;
+    awards.push({kind,value:best,ids:candidates.filter((_,i)=>values[i]===best).map(r=>r.id)});
+  }
+  award("mvp",r=>r.score || 0,ratings.filter(r=>r.participated>=2 && r.helped>r.harmed && r.judged+r.uses>=2 && (r.score || 0)>=7));
+  award("insight",r=>evidence.get(r.id)!.found.size,host?ratings:[]);
+  award("stealth",r=>evidence.get(r.id)!.suspicions,host?ratings.filter(r=>evidence.get(r.id)!.exposure>=2):[],true);
+  award("guardian",r=>r.decisions.filter(d=>["protect","defend"].includes(d.event) && d.value>0).length);
+  award("impact",r=>Math.max(0,r.helped-r.harmed));
+  award("suspected",r=>evidence.get(r.id)!.falseVotes);
+  award("changes",r=>r.changes);
+  award("missed",r=>r.opportunities-r.participated);
+  award("costly",r=>r.harmed);
+  award("accuracy",r=>r.hits/r.aimed,ratings.filter(r=>r.aimed>=2));
+  const investigations=Object.fromEntries(rows.filter(r=>host || (r.id===viewer && players.find(p=>p.id===viewer)?.role==="detective")).map(r=>[r.id,evidence.get(r.id)!.found.size]));
+  return {votes,exits,investigations,hostEvents:host?hostEvents:undefined,moment:matchMoment(turns,room.winner),persuasion:persuasionPoll(room,players,viewer),
+    personal,myDecisions,awards,players:ratings};
 }

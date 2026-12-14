@@ -141,3 +141,25 @@ test('Disabled mode keeps normal kills; recruitment counts toward Mafia victory 
  const f=setup();f.players.splice(4);await offer(f);await f.call('answerRecruitment',{...auth('a'),target:'ACCEPT'});
  const result=await resolve(f);assert.equal(result.phase,'finished');assert.equal(result.winner,'mafia');assert.equal(result.recruitmentReveal.outcome,'joined');
 });
+
+test('recap evaluates investigations after recruitment and does not publish private checks',async()=>{
+  for(const answer of ['ACCEPT','DECLINE']){
+    const f=setup(),room=f.rooms[0];room.enabled_roles.match_review={};
+    f.players[2].role='detective';f.players[2].action_target='a';
+    await offer(f);
+    assert.equal((await f.call('answerRecruitment',{...auth('a'),target:answer})).status,200);
+    const dawn=await resolve(f);assert.equal(dawn.matchReview,undefined);
+    room.phase='finished';room.winner='village';
+    const host=(await publicState(f)).body.matchReview;
+    const mine=(await publicState(f,'c')).body.matchReview;
+    const other=(await publicState(f,'d')).body.matchReview;
+    const success=answer==='ACCEPT';
+    assert.equal(mine.myDecisions[0].event,success?'found':'clear');
+    assert.equal(host.investigations.c,Number(success));
+    assert.equal(host.players.find(p=>p.id==='b').helped,Number(success));
+    assert.equal(other.investigations.c,undefined);
+    assert.equal(other.hostEvents,undefined);
+    assert.ok(!other.awards.some(a=>a.kind==='insight'));
+    assert.equal(other.players.find(p=>p.id==='c').decisions[0].event,'ability');
+  }
+});

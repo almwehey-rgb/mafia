@@ -394,9 +394,11 @@ async function recordStats(room: any, players: any[]) {
 }
 
 // Keep ballots in server-side match settings, outside the public settings allowlist.
-type ReviewBallot = { voter: string; choice: string; submitted:boolean; side:string; targetName?:string; targetKind?: string };
+type ReviewBallot = { voter: string; choice: string; submitted:boolean; side:string; changes?:number; targetName?:string; targetKind?: string };
+type ReviewAction = {id:string; done:boolean; role?:string; targetName?:string; effect?:number; event?:string;
+  checks?:{id:string; finding:string}[]};
 type ReviewTurn = { phase: string; round: number; ballots?: ReviewBallot[]; accused?: string; accusedName?:string; former?:{id:string;name:string};
-  actions?: { id:string; done:boolean }[]; eliminated?: string; highlights?: {id:string; kind:string}[] };
+  actions?: ReviewAction[]; eliminated?: string; eliminatedId?:string; accusedKind?:string; highlights?: {id:string; kind:string}[] };
 
 function reviewKind(role:string) {
   if (mafiaRole(role)) return "mafia";
@@ -413,10 +415,12 @@ function saveReviewTurn(room:any, turn:ReviewTurn) {
 
 function voteReviewTurn(room:any, players:any[], voters:any[], submitted:Set<string>):ReviewTurn {
   return {phase:room.phase, round:room.round, accused:room.accused_player || undefined,
+    accusedKind:room.accused_player ? reviewKind(players.find(p=>p.id===room.accused_player)?.role) : undefined,
     accusedName:players.find(p => p.id===room.accused_player)?.name,
     ballots:voters.map(p => {
       const target = players.find(x => x.id === p.vote_target);
       return {voter:p.id, choice:p.vote_target, submitted:submitted.has(p.id), side:reviewKind(p.role),
+        changes:p.role_state?.reviewVote?.key===room.round+":"+room.phase ? p.role_state.reviewVote.changes : 0,
         targetName:target?.name, targetKind:target ? reviewKind(target.role) : undefined};
     }), highlights:[]};
 }
@@ -441,9 +445,11 @@ function persuasionPoll(room:any, players:any[], viewer?:string) {
   const candidates = eligible.map(p=>({id:p.id,name:p.name}));
   // Former occupants keep votes they received while they held the seat.
   const former = Object.values(room.enabled_roles.match_review || {}).flatMap((turn:any)=>turn.former ? [turn.former] : []);
-  const counts = [...players.filter(p=>!blocked.includes(p.id)),...former].map(p=>({name:p.name,count:ballots.filter(v=>v.target===p.id).length}));
+  const nominees = [...players.filter(p=>!blocked.includes(p.id)),...former];
+  const received = Object.fromEntries(nominees.map(p=>[p.id,ballots.filter(v=>v.target===p.id).length]));
+  const counts = nominees.map(p=>({name:p.name,count:received[p.id]}));
   const highest = Math.max(0,...counts.map(p=>p.count));
-  return {candidates, canVote:eligible.some(p=>p.id===viewer) && candidates.some(p=>p.id!==viewer),
+  return {candidates, received, canVote:eligible.some(p=>p.id===viewer) && candidates.some(p=>p.id!==viewer),
     mine:ballots.find(v=>v.voter===viewer)?.target || null, total:ballots.length,
     leaders:counts.filter(p=>highest>0 && p.count===highest)};
 }
@@ -462,59 +468,169 @@ async function castPersuasion(room:any, players:any[], me:any, body:any) {
   return out({poll:persuasionPoll(room,players,me.id)});
 }
 
-function finishedReview(room:any, players:any[], viewer?:string) {
+function reviewVillageEffect(role:string, intent:"protect"|"attack") {
+  const kind=reviewKind(role);
+  const threat=kind==="mafia" || kind==="serial_killer";
+  const attack=threat ? 1 : kind==="village" ? -1 : 0;
+  return intent==="attack" ? attack : -attack;
+}
+
+function reviewRow(p:any) {
+  return {id:p.id,name:p.name,opportunities:0,participated:0,aimed:0,hits:0,aligned:0,assessed:0,
+    correct:0,judged:0,goodUses:0,uses:0,helped:0,harmed:0,innocents:0,changes:0,
+    highlights:{} as Record<string,number>, decisions:[] as {round:number;phase:string;event:string;value:number}[]};
+}
+
+function reviewGrade(row:ReturnType<typeof reviewRow>) {
+  const metrics=[
+    [35,row.correct,row.judged], [30,row.goodUses,row.uses],
+    [20,row.participated,row.opportunities], [15,row.helped,row.helped+row.harmed]
+  ];
+  let total=0, weight=0;
+  for(const [w,n,d] of metrics) if(d) { total+=w*n/d; weight+=w; }
+  return {...row,score:weight?Math.round(10*total/weight):null};
+}
+
+function finishedReview(room:any, players:any[], viewer?:string, host=false) {
   const review = room.enabled_roles?.match_review;
   if (room.phase !== "finished" || !review || room.winner === "cancelled") return undefined;
   const votes = {total:0, mafia:0, serial:0, abstained:0};
   const exits = {total:0, mafia:0, serial:0, jester:0};
-  const turns = Object.values(review) as ReviewTurn[];
+  // JSONB can reorder object keys. Resolve evidence chronologically, including after recruitment.
+  const phases=["night","nomination","vote","verdict","shot"];
+  const turns = (Object.values(review) as ReviewTurn[]).sort((a,b)=>a.round-b.round || phases.indexOf(a.phase)-phases.indexOf(b.phase));
   const roster = [...players, ...turns.flatMap(turn => turn.former ? [turn.former] : [])];
-  const rows = roster.map(p => ({id:p.id, name:p.name, opportunities:0, participated:0,
-    aimed:0, hits:0, aligned:0, assessed:0, highlights:{} as Record<string,number>}));
+  const rows = roster.map(reviewRow);
   const byId = new Map(rows.map(row => [row.id,row]));
+  const evidence = new Map(rows.map(row=>[row.id,{checks:new Map<string,string>(),found:new Set<string>(),suspicions:0,falseVotes:0,exposure:0}]));
   const personal:{round:number;phase:string;choice:string;targetName?:string;accused?:string;accusedName?:string}[] = [];
+  const hostEvents:Record<string,string[]>=Object.create(null);
+  const myDecisions:{round:number;phase:string;event:string;value:number;targetName?:string;changes?:number}[]=[];
+  const publicVoting=room.enabled_roles.public_voting===true;
+  const record=(row:typeof rows[number],turn:ReviewTurn,event:string,value:number,targetName?:string,changes?:number)=>{
+    const item={round:turn.round,phase:turn.phase,event,value};
+    if(host) (hostEvents[row.id] ||= []).push(turn.phase==="night" || turn.phase==="shot" ? event : "");
+    if(row.id===viewer) myDecisions.push({...item,targetName,changes});
+    // Private targets, verdicts and investigation results stay with the original player.
+    const ballot=["vote","nomination","verdict"].includes(turn.phase) && event!=="defend";
+    const visible=ballot ? publicVoting && event!=="misled" : ["protect","defend","missed"].includes(event);
+    row.decisions.push(visible ? item : {...item,event:ballot?"ballot":"ability",value:ballot?0:value});
+  };
+  const effect=(row:typeof rows[number],value:number,ability:boolean,impact:boolean)=>{
+    if (!value) return;
+    if(ability){ row.uses++; if(value>0) row.goodUses++; }
+    if(impact){ if(value>0) row.helped++; else row.harmed++; }
+  };
   for (const turn of turns) {
     if (turn.eliminated) {
       exits.total++;
       if (turn.eliminated === "mafia") exits.mafia++;
       if (turn.eliminated === "serial_killer") exits.serial++;
       if (turn.eliminated === "jester") exits.jester++;
+      const winner=byId.get(turn.eliminatedId || "");
+      if(winner && turn.eliminated==="jester" && room.winner==="jester" && room.winner_player===winner.id) {
+        effect(winner,1,false,true);
+        record(winner,{...turn,phase:"outcome"},"win",1);
+      }
     }
-    for (const ballot of turn.ballots || []) {
-      const row = byId.get(ballot.voter);
-      if (row) {
-        row.opportunities++;
-        if (ballot.submitted) row.participated++;
-      }
+    const ballots=turn.ballots || [];
+    for(const b of ballots) {
+      const info=evidence.get(b.voter);
+      if(info && b.side==="mafia" && turn.phase!=="verdict") info.exposure++;
+    }
+    for (const ballot of ballots) {
+      const row=byId.get(ballot.voter);
+      if(!row) continue;
+      const info=evidence.get(row.id)!;
+      row.opportunities++;
+      if (ballot.submitted) row.participated++;
+      row.changes+=ballot.changes || 0;
+      const verdict=turn.phase==="verdict";
+      const name=verdict?turn.accusedName:ballot.targetName;
       if (ballot.voter === viewer) personal.push({round:turn.round,phase:turn.phase,choice:ballot.submitted ? ballot.choice : "TIMEOUT",targetName:ballot.targetName,accused:turn.accused,accusedName:turn.accusedName});
-      if (turn.phase === "verdict") continue;
-      if (ballot.targetKind && row && (ballot.side === "mafia" || ballot.side === "village")) {
-        row.assessed++;
-        if (ballot.side === "mafia" ? ballot.targetKind !== "mafia" : ["mafia","serial_killer"].includes(ballot.targetKind)) row.aligned++;
+      if(!ballot.submitted || ballot.choice==="SKIP") {
+        if(!verdict && ballot.side==="village") votes.abstained++;
+        record(row,turn,ballot.submitted?"skip":"missed",0,undefined,ballot.changes);
+        continue;
       }
-      if (ballot.side !== "village") continue;
-      if (!ballot.targetKind) { votes.abstained++; continue; }
-      votes.total++;
-      const hit = ["mafia","serial_killer"].includes(ballot.targetKind);
-      if (ballot.targetKind === "mafia") votes.mafia++;
-      if (ballot.targetKind === "serial_killer") votes.serial++;
-      if (row) { row.aimed++; if (hit) row.hits++; }
+      const kind=verdict?turn.accusedKind:ballot.targetKind;
+      const target=verdict?turn.accused:ballot.choice;
+      const threat=kind==="mafia" || kind==="serial_killer";
+      const village=ballot.side==="village";
+      const team=village || ballot.side==="mafia";
+      const guilty=ballot.choice!=="INNOCENT";
+      const misled=village && info.checks.get(target || "")==="misleading" && ((kind==="village" && guilty) || (kind==="mafia" && !guilty));
+      const right=(village?threat:kind!=="mafia")===guilty;
+      if(!verdict && kind) {
+        if(team){ row.assessed++; if(right) row.aligned++; }
+        if(village) {
+          row.aimed++; votes.total++;
+          if (threat) row.hits++;
+          if (kind==="mafia") votes.mafia++;
+          if (kind==="serial_killer") votes.serial++;
+          if (kind==="village") row.innocents++;
+          const recipient=evidence.get(ballot.choice);
+          if(recipient && kind===ballot.side) recipient.falseVotes++;
+          if(recipient && kind==="mafia") recipient.suspicions++;
+        }
+      }
+      const decisive=guilty && Boolean(target && target===turn.eliminatedId);
+      const judge=turn.highlights?.some(h=>h.id===row.id && h.kind==="judge") || false;
+      const value=!kind || !team || misled || ["jester","survivor"].includes(kind) ? 0 : right?1:-1;
+      if(value){ row.judged++; if(value>0) row.correct++; }
+      effect(row,value,judge && decisive,decisive);
+      const event=misled?"misled":decisive?"exit":verdict?(guilty?"guilty":"innocent"):"pick";
+      record(row,turn,event,value,name,ballot.changes);
     }
     for (const action of turn.actions || []) {
-      const row = byId.get(action.id);
-      if (row) { row.opportunities++; if (action.done) row.participated++; }
+      const row=byId.get(action.id);
+      if(!row) continue;
+      const info=evidence.get(row.id)!;
+      row.opportunities++;
+      if(action.done) row.participated++;
+      let value=action.effect || 0, event=action.event || (action.done?"ability":"missed");
+      if(action.checks?.length) {
+        event="clear";
+        for(const check of action.checks) {
+          info.checks.set(check.id,check.finding);
+          if(check.finding==="misleading" && !value) event="misled";
+          if(check.finding==="found" && !value) event="repeat";
+          if(check.finding==="found" && !info.found.has(check.id)) {
+            info.found.add(check.id);
+            event="found"; value=1;
+          }
+        }
+      }
+      effect(row,value,true,!["trace","found"].includes(event));
+      record(row,turn,event,value,action.role==="detective" && players.find(p=>p.id===viewer)?.role!=="detective"?undefined:action.targetName);
     }
     for (const highlight of turn.highlights || []) {
       const row = byId.get(highlight.id);
       if (row) row.highlights[highlight.kind] = (row.highlights[highlight.kind] || 0) + 1;
     }
   }
-  return {votes, exits, moment:matchMoment(turns,room.winner), persuasion:persuasionPoll(room,players,viewer), personal:personal.sort((a,b)=>a.round-b.round || Number(a.phase==="verdict")-Number(b.phase==="verdict")),
-    players:rows.map(row => {
-      const participation = row.opportunities ? row.participated / row.opportunities : null;
-      const score = participation === null ? null : Math.round(10 * (row.assessed ? (participation + row.aligned/row.assessed)/2 : participation));
-      return {...row, score};
-    })};
+  const ratings=rows.map(reviewGrade);
+  const awards:{kind:string;ids:string[];value:number}[]=[];
+  function award(kind:string, measure:(r:typeof ratings[number])=>number, candidates=ratings, lowest=false) {
+    if(!candidates.length) return;
+    const values=candidates.map(measure);
+    const best=lowest?Math.min(...values):Math.max(...values);
+    if(!lowest && !best) return;
+    awards.push({kind,value:best,ids:candidates.filter((_,i)=>values[i]===best).map(r=>r.id)});
+  }
+  award("mvp",r=>r.score || 0,ratings.filter(r=>r.participated>=2 && r.helped>r.harmed && r.judged+r.uses>=2 && (r.score || 0)>=7));
+  award("insight",r=>evidence.get(r.id)!.found.size,host?ratings:[]);
+  award("stealth",r=>evidence.get(r.id)!.suspicions,host?ratings.filter(r=>evidence.get(r.id)!.exposure>=2):[],true);
+  award("guardian",r=>r.decisions.filter(d=>["protect","defend"].includes(d.event) && d.value>0).length);
+  award("impact",r=>Math.max(0,r.helped-r.harmed));
+  award("suspected",r=>evidence.get(r.id)!.falseVotes);
+  award("changes",r=>r.changes);
+  award("missed",r=>r.opportunities-r.participated);
+  award("costly",r=>r.harmed);
+  award("accuracy",r=>r.hits/r.aimed,ratings.filter(r=>r.aimed>=2));
+  const investigations=Object.fromEntries(rows.filter(r=>host || (r.id===viewer && players.find(p=>p.id===viewer)?.role==="detective")).map(r=>[r.id,evidence.get(r.id)!.found.size]));
+  return {votes,exits,investigations,hostEvents:host?hostEvents:undefined,moment:matchMoment(turns,room.winner),persuasion:persuasionPoll(room,players,viewer),
+    personal,myDecisions,awards,players:ratings};
 }
 function adminPlayerView(player: any) {
   const state = roleState(player);
@@ -557,7 +673,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
   const nightReady = !recruitmentWaiting(room) && nightRoles.every((x) => x.role === "detective" ? selected(x).length >= limit : x.role === "cupid" ? selected(x).length >= 2 : Boolean(x.action_target));
   return {
     code: room.code, phase: room.phase, round: room.round, lifecycleVersion: room.lifecycle_version || 0, matchId: room.match_id || null,
-    matchReview: finishedReview(room, players, meId),
+    matchReview: finishedReview(room, players, meId, host),
     canControl: host, hostPlayerId: room.host_player_id || null,
     phaseClock: { startedAt: new Date(room.phase_started_at).getTime(), pausedAt: room.enabled_roles?.pending_shot && room.phase !== "finished" ? (room.enabled_roles.pending_shot.startedAt || new Date(room.phase_started_at).getTime()) : room.phase_paused_at ? new Date(room.phase_paused_at).getTime() : null, seconds: phaseSeconds(room) },
     serverTime: now,
@@ -1013,7 +1129,11 @@ async function routeLastShot(context:RoomRouteContext) {
       }
       const spent = await db.from("mafia_players").update({ role_state: { ...roleState(shooter), bullets: 0 } }).eq("room_code", code).eq("id", shooter.id);
       if (spent.error) throw spent.error;
-      const completed = await db.from("mafia_rooms").update({ enabled_roles: { ...lockedSettings, pending_shot: null }, phase: pending.nextPhase, round: pending.nextRound, phase_started_at: new Date(Date.now()).toISOString(), phase_paused_at: null, last_deaths: [...new Set([...(room.last_deaths || []), ...Object.keys(causes)])], last_event: [room.last_event, skip ? "vigilante_skipped" : "vigilante_kill"].filter(Boolean).join(",") }).eq("code", code);
+      const reviewRoom = {enabled_roles:lockedSettings};
+      if (target || me?.id===shooter.id) saveReviewTurn(reviewRoom, {phase:"shot",round:room.round,
+        actions:[{id:shooter.id,role:shooter.role,done:true,targetName:target?.name,
+          event:target?"strike":"skip",effect:target ? reviewVillageEffect(target.role,"attack") : 0}]});
+      const completed = await db.from("mafia_rooms").update({ enabled_roles: { ...reviewRoom.enabled_roles, pending_shot: null }, phase: pending.nextPhase, round: pending.nextRound, phase_started_at: new Date(Date.now()).toISOString(), phase_paused_at: null, last_deaths: [...new Set([...(room.last_deaths || []), ...Object.keys(causes)])], last_event: [room.last_event, skip ? "vigilante_skipped" : "vigilante_kill"].filter(Boolean).join(",") }).eq("code", code);
       if (completed.error) throw completed.error;
       await promoteMafia(code);
       const winner = await checkWin(code);
@@ -1062,7 +1182,15 @@ async function routeClaimSeat(context:RoomRouteContext) {
         const review = room.enabled_roles.match_review;
         const formerId = "former:" + crypto.randomUUID();
         for (const turn of Object.values(review) as ReviewTurn[]) {
-          for (const ballot of turn.ballots || []) if (ballot.voter === target.id) ballot.voter = formerId;
+          for (const ballot of turn.ballots || []) {
+            if (ballot.voter === target.id) ballot.voter = formerId;
+            if (ballot.choice === target.id) ballot.choice = formerId;
+          }
+          if (turn.eliminatedId===target.id) turn.eliminatedId=formerId;
+          if (turn.accused===target.id) turn.accused=formerId;
+          for (const action of turn.actions || []) for (const check of action.checks || []) {
+            if (check.id===target.id) check.id=formerId;
+          }
           for (const entry of [...(turn.actions || []), ...(turn.highlights || [])]) if (entry.id === target.id) entry.id = formerId;
         }
         if (room.phase === "finished") {
@@ -1075,7 +1203,8 @@ async function routeClaimSeat(context:RoomRouteContext) {
         review[formerId] = {phase:"replacement", round:room.round, former:{id:formerId,name:target.name}};
         await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));
       }
-      await persist(db.from("mafia_players").update({ name, session_token: playerToken, profile_token: profileToken, replacement_code: null, replacement_expires_at: null, last_seen: new Date().toISOString() }).eq("room_code", code).eq("id", target.id));
+      const {reviewVote, ...seatState} = roleState(target);
+      await persist(db.from("mafia_players").update({ name, ...(reviewVote ? {role_state:seatState} : {}), session_token: playerToken, profile_token: profileToken, replacement_code: null, replacement_expires_at: null, last_seen: new Date().toISOString() }).eq("room_code", code).eq("id", target.id));
       ({ room, players } = await load(code));
       await audit(code, action, "ok", started);
       return out({ ...publicView(room, players, target.id), playerToken, profileToken, playerId: target.id });
@@ -1761,8 +1890,10 @@ async function routeResolveNight(context:RoomRouteContext) {
       const nightTurn:ReviewTurn = {round:room.round, phase:"night", highlights:[],
         actions:reviewNightActors(room,players,locked)
           .filter(p => p.role !== "detective" || detectiveLimit(room,players)>0)
-          .map(p => ({id:p.id, done:["detective","cupid"].includes(p.role)
+          .map(p => ({id:p.id, role:p.role, event:p.action_target==="SKIP" ? "skip" : undefined,
+            targetName:players.find(x=>x.id===p.action_target)?.name, done:["detective","cupid"].includes(p.role)
             ? selected(p).length >= (p.role === "cupid" ? 2 : 1) : Boolean(p.action_target)}))};
+      const actionFor = (actor:any) => nightTurn.actions!.find(a=>a.id===actor?.id);
       const mafiaKillEnabled = mafiaKillEnabledForRound(room);
       const mafiaKillStartRound = enabledRoles(room.enabled_roles).mafia_kill_start_round;
       const escort = players.find((x) => x.alive && x.role === "escort" && x.id !== room.jailed_player);
@@ -1800,6 +1931,8 @@ async function routeResolveNight(context:RoomRouteContext) {
           (followed.role === "jailer" && followed.action_target === "EXECUTE" &&
             Number(room.jailer_executions) > 0 && players.some(p => p.id === room.jailed_player && p.alive))
         ));
+        const watch=actionFor(tracker);
+        if (watch && attacked) Object.assign(watch,{event:"trace",effect:1});
         const result = { round: room.round, name: followed.name, attacked };
         await persist(db.from("mafia_players").update({ role_state: { ...roleState(tracker), trackerResults: [...(roleState(tracker).trackerResults || []), result] } }).eq("room_code", code).eq("id", tracker.id));
       }
@@ -1841,6 +1974,25 @@ async function routeResolveNight(context:RoomRouteContext) {
         witch.role_state = { ...roleState(witch), [witchKind === "SAVE" ? "life" : "poison"]: false };
         await persist(db.from("mafia_players").update({ role_state: witch.role_state }).eq("room_code", code).eq("id", witch.id));
       }
+      // Score only resolved effects. Untargeted protection and a blocked attack are neutral.
+      for (const [event, actor, id] of [["doctor_saved",doctor,doctorTarget],["witch_saved",witch,witchTarget],["jail_saved",jailer,room.jailed_player]] as const) {
+        const target=players.find(p=>p.id===id);
+        if (!actor || !target || !events.includes(event) || deaths.includes(id)) continue;
+        nightTurn.highlights!.push({id:actor.id,kind:"save"});
+        let entry=actionFor(actor);
+        if(!entry && event==="jail_saved") {
+          entry={id:actor.id,role:actor.role,done:true};
+          nightTurn.actions!.push(entry);
+        }
+        if(entry) Object.assign(entry,{event:"protect",targetName:target.name,effect:reviewVillageEffect(target.role,"protect")});
+      }
+      for(const [id,cause] of Object.entries(causes)) {
+        const actor=cause==="mafia_kill"?mafiaActor:cause==="witch_poison"?witch:cause==="jailer_executed"?jailer:
+          cause==="serial_kill"?players.find(p=>p.role==="serial_killer" && canAct(p) && p.action_target===id):null;
+        const entry=actionFor(actor), target=players.find(p=>p.id===id);
+        if(entry && target) Object.assign(entry,{event:"strike",targetName:target.name,
+          effect:mafiaRole(actor.role)||actor.role==="serial_killer"?1:reviewVillageEffect(target.role,"attack")});
+      }
       const nightDetectives=players.filter((p) => p.alive && p.role === "detective").map(p=>({...p}));
       const nightRevealers=players.filter(p => p.role === "revealer").map(p=>({...p}));
       let roleTransfer:any=null;
@@ -1850,6 +2002,8 @@ async function routeResolveNight(context:RoomRouteContext) {
         const available=canAct(boss)&&!locked&&mafiaKillEnabled;
         const joined=Boolean(eligible&&available&&recruitment.response==='accept'&&!deaths.includes(target.id));
         const outcome=joined?'joined':!available?'blocked':!eligible?'unavailable':deaths.includes(target.id)?'target_eliminated':recruitment.response==='decline'?'declined':'timeout';
+        if(boss && available && eligible) nightTurn.actions!.push({id:boss.id,role:boss.role,done:true,
+          event:joined?"recruit":"attempt",effect:joined?1:0,targetName:target.name});
         if(joined){
           const oldRole=target.role;
           const updatedTarget=(await load(code)).players.find((p:any)=>p.id===target.id);
@@ -1869,7 +2023,15 @@ async function routeResolveNight(context:RoomRouteContext) {
         const history = results(detective).filter((r: any) => r.round !== room.round);
         if (canAct(detective)) for (const id of selected(detective).slice(0, detectiveLimit(room, players))) {
           const target = players.find((p) => p.id === id);
-          if (target) history.push({ round: room.round, name: target.name, result: target.role === "mafia" || target.role === "framed_citizen" || (target.role === "mafia_boss" && !enabledRoles(room.enabled_roles).godfather_innocent) ? "مافيا" : "بريء" });
+          if (target) {
+            const positive = target.role === "mafia" || target.role === "framed_citizen" || (target.role === "mafia_boss" && !enabledRoles(room.enabled_roles).godfather_innocent);
+            history.push({ round: room.round, name: target.name, result: positive ? "مافيا" : "بريء" });
+            const entry=actionFor(detective);
+            if(entry) {
+              (entry.checks ||= []).push({id, finding:positive!==mafiaRole(target.role)?"misleading":positive?"found":"clear"});
+              entry.targetName=entry.checks.map(check=>players.find(p=>p.id===check.id)?.name).join("، ");
+            }
+          }
         }
         const {error} = await db.from("mafia_players").update({ investigation_result: JSON.stringify(history) }).eq("room_code",code).eq("id",detective.id);
         if (error) throw error;
@@ -1894,9 +2056,6 @@ async function routeResolveNight(context:RoomRouteContext) {
           recipient.role=oldRole;recipient.role_state=state;
           await persist(db.from('mafia_players').update({role:oldRole,role_state:state,investigation_result:null,action_target:null}).eq('room_code',code).eq('id',recipientId));
         }
-      }
-      for (const [event, actor] of [["doctor_saved",doctor],["witch_saved",witch],["jail_saved",jailer]] as const) {
-        if (actor && events.includes(event)) nightTurn.highlights!.push({id:actor.id,kind:"save"});
       }
       saveReviewTurn(room,nightTurn);
       await eliminatePlayers(room, players, causes);
@@ -2120,7 +2279,13 @@ async function routeVote(context:RoomRouteContext) {
       const skip = body.target === "SKIP" && enabledRoles(room.enabled_roles).allow_no_vote;
       const verdictChoice = ["GUILTY", "INNOCENT"].includes(body.target);
       if (!me?.alive || (!nomination && !verdict) || (nomination && !skip && (!target?.alive || target.id === me.id)) || (verdict && (!verdictChoice || me.id === room.accused_player))) return out({ error: "INVALID_VOTE" }, 400);
-      await persist(db.from("mafia_players").update({ vote_target: verdict ? body.target : skip ? "SKIP" : target!.id }).eq("room_code", code).eq("id", me.id));
+      const choice = verdict ? body.target : skip ? "SKIP" : target!.id;
+      const change = me.vote_target && me.vote_target !== choice && room.enabled_roles?.match_review;
+      const state = roleState(me);
+      const key = room.round+":"+room.phase;
+      const changes = state.reviewVote?.key === key ? state.reviewVote.changes + 1 : 1;
+      await persist(db.from("mafia_players").update({ vote_target: choice,
+        ...(change ? {role_state:{...state,reviewVote:{key,changes}}} : {}) }).eq("room_code", code).eq("id", me.id));
       ({ room, players } = await load(code));
       return out(publicView(room, players, me.id));
     
@@ -2152,10 +2317,18 @@ async function routeResolveVote(context:RoomRouteContext) {
       const turn = voteReviewTurn(room, players, requiredVoters, submitted);
       const saveSummary = async (eliminated?:string|null, event?:string) => {
         const target = eliminated && players.find(p => p.id === eliminated);
-        if (target) turn.eliminated = reviewKind(target.role);
+        if (target) {
+          turn.eliminated = reviewKind(target.role);
+          turn.eliminatedId = target.id;
+        }
         if (event === "lawyer_saved" || event === "judge_tiebreak_saved") {
           const lawyer = alive.find(p => p.role === "lawyer");
-          if (lawyer) turn.highlights!.push({id:lawyer.id, kind:"lawyer"});
+          const saved = players.find(p=>p.id===lawyer?.action_target);
+          if (lawyer && saved) {
+            turn.highlights!.push({id:lawyer.id, kind:"lawyer"});
+            turn.actions = [{id:lawyer.id, role:"lawyer", done:true, targetName:saved.name,
+              event:"defend", effect:reviewVillageEffect(saved.role,"protect")}];
+          }
         }
         saveReviewTurn(room, turn);
         await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));

@@ -53,5 +53,80 @@ try {
   const guide=page.locator('.rating-guide');
   await guide.locator('summary').press('Enter');
   assert.equal(await guide.locator('p').isVisible(),true);
+  await page.evaluate(()=>{
+    game.players.forEach(p=>delete p.role);
+    const review=game.matchReview;
+    review.players=Array.from({length:20},(_,i)=>({...review.players[0],id:'p'+i,name:'لاعب '+(i+1)}));
+    review.votes={total:0,mafia:0,serial:0,abstained:2};
+    renderPlayerContent();
+  });
+  await page.locator('.recap-expand').click();
+  const display=page.locator('#recapDisplay');
+  assert.equal(await display.locator('.rating-portrait,form,details').count(),0);
+  assert.equal(await display.locator('.recap-percent').first().innerText(),'—');
+  assert.equal(await display.locator('.rating-card:visible').count(),6);
+  await display.getByRole('button',{name:/السابق|Previous/}).click();
+  assert.equal(await display.locator('.rating-card:visible').count(),2);
+  assert.match(await display.innerText(),/لاعب 20/);
+  await page.evaluate(()=>{
+    game.matchReview.persuasion.leaders=[{name:'نورة',count:2}];
+    game.matchReview.persuasion.total=2;
+    syncRecapDisplay();
+  });
+  assert.match(await display.locator('.recap-poll').innerText(),/نورة/);
+  assert.equal(await display.locator('.rating-card:visible').count(),2);
+  await display.getByRole('button',{name:/التالي|Next/}).click();
+  for(const [width,height] of [[320,630],[390,844],[768,1024],[1280,720],[1920,1080]]){
+    await page.setViewportSize({width,height});
+    assert.ok(await display.evaluate(el=>el.scrollWidth<=el.clientWidth));
+    if(width>=1280)assert.ok(await display.evaluate(el=>el.scrollHeight<=el.clientHeight));
+  }
+  await page.keyboard.press('Escape');
+  await display.waitFor({state:'detached'});
+  await page.locator('.recap-expand').click();
+  await page.evaluate(()=>{game.phase='lobby';syncRecapDisplay();});
+  await display.waitFor({state:'detached'});
+  await page.evaluate(()=>{
+    game.phase='finished';game.canControl=false;game.me={id:'p0'};
+    const review=game.matchReview;
+    review.awards=[{kind:'impact',ids:['p0','p1'],value:2}];
+    review.persuasion.received={p0:2};
+    review.myDecisions=[{round:1,phase:'night',value:1,event:'found',targetName:'PRIVATE <sample>'}];
+    review.players.forEach(p=>Object.assign(p,{participated:3,opportunities:4,correct:1,judged:2,goodUses:1,uses:1,helped:2,harmed:1,
+      innocents:1,changes:1,decisions:[{round:1,phase:'night',event:'ability',value:1},{round:1,phase:'vote',event:'ballot',value:0}]}));
+    renderPlayerContent();
+  });
+  const panel=page.locator('#reviewDetail');
+  await page.locator('.rating-open').first().press('Enter');
+  assert.match(await panel.innerText(),/PRIVATE <sample>/);
+  assert.equal(await panel.locator('sample').count(),0);
+  await page.evaluate(()=>{game.matchReview.persuasion.received.p0=3;syncRecapDisplay();});
+  assert.equal(await panel.locator('[data-received]').innerText(),'3');
+  await page.keyboard.press('Escape');
+  await panel.waitFor({state:'detached'});
+  await page.locator('.rating-open').nth(1).click();
+  assert.doesNotMatch(await panel.innerText(),/PRIVATE/);
+  await page.keyboard.press('Escape');
+  await panel.waitFor({state:'detached'});
+  await page.locator('.recap-expand').click();
+  for(const [width,height] of [[320,630],[390,844],[768,1024],[1280,720],[1920,1080]]){
+    await page.setViewportSize({width,height});
+    if(width>=1280)assert.ok(await display.evaluate(el=>el.scrollHeight<=el.clientHeight));
+    for(const button of ['.award-open','.rating-open']){
+      await display.locator(button).first().click();
+      await panel.waitFor({state:'visible'});
+      assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth));
+      assert.doesNotMatch(await panel.innerText(),/PRIVATE/);
+      if(button==='.award-open')assert.match(await panel.innerText(),/لاعب 2/);
+      else assert.equal(await panel.locator('.review-axis').count(),4);
+      await page.keyboard.press('Escape');
+      await panel.waitFor({state:'detached'});
+    }
+  }
+  await display.locator('.rating-open').first().click();
+  await page.evaluate(()=>{game.matchId='replay';syncRecapDisplay();});
+  await panel.waitFor({state:'detached'});
+  await display.waitFor({state:'detached'});
+  console.log('PASS analysis, awards, presentation privacy, replay and live counts');
   console.log('PASS mobile player, spectator and host recap, private history disclosure, and horizontal fit');
 } finally {await browser.close();}
