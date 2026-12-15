@@ -28,6 +28,7 @@
     if(!id() || spectatorMode || data?.key!==id() || data.tab===tab)return;
     if(data.kind==='active'){
       owner=false;
+      document.dispatchEvent(new Event('mafia-secondary'));
       document.documentElement.classList.add('companion-secondary');
       window.deviceTools?.cover();
     }
@@ -125,7 +126,24 @@
   addEventListener('focus',claim);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden){claim();sync();refresh(false);}});
   addEventListener('offline',stop);
-  addEventListener('online',()=>{reconnect(roomKey);refresh(false);});
+  let lastResume=0;
+  function recover(){
+    if(!game||document.hidden||!navigator.onLine||Date.now()-lastResume<900)return;
+    lastResume=Date.now();
+    sync();
+    reconnect(roomKey);
+    refresh(false);
+  }
+  let awakeAt=Date.now();
+  function wake(){
+    if(Date.now()-awakeAt>15000)recover();
+    awakeAt=Date.now();
+  }
+  setInterval(wake,5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)wake();});
+  navigator.connection?.addEventListener?.('change',recover);
+  addEventListener('online',recover);
+  addEventListener('pageshow',e=>{if(e.persisted)recover();});
   addEventListener('pagehide',()=>{stop();roomKey='';});
   addEventListener('pageshow',sync);
 })();

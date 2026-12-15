@@ -1,0 +1,35 @@
+import {PGlite} from '@electric-sql/pglite';
+import {readFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+const db=new PGlite();
+const id=crypto.randomUUID(),a=crypto.randomUUID(),b=crypto.randomUUID(),c=crypto.randomUUID();
+try{
+ await db.exec(`create role anon;create role authenticated;create role service_role bypassrls;
+ create table mafia_players(room_code text,id text,session_token text,role text,alive boolean default true,left_at timestamp,last_seen timestamp default now(),is_bot boolean default false,role_state jsonb);
+ create table mafia_rooms(code text primary key, match_id uuid,round int,phase text, enabled_roles jsonb);
+ insert into mafia_rooms values('0123','${id}',2,'day','{}');
+ insert into mafia_players(room_code,id,session_token,role) values('0123','a','aa','mafia'),('0123','b','bb','mafia_boss'),('0123','c','cc','doctor');`);
+ await db.exec((await readFile('supabase/live-tools.sql','utf8')).split('select cron.schedule')[0]);
+ const tick=async(s,channel='team',packets=[],token=s+s,leave=false)=>(await db.query("select mafia_voice_tick('0123',$1,$2,$3,'day',2,$4,$5,$6,$7) x",[id,s,token,channel,{a,b,c}[s],leave,JSON.stringify(packets)])).rows[0].x;
+ assert.equal(await tick('c'),null);assert.equal(await tick('a','team',[],'bad'),null);
+ assert.deepEqual((await tick('a')).peers,[]);
+ assert.deepEqual((await tick('b')).peers,[a]);
+ assert.deepEqual((await tick('c','table')).peers,[]);
+ await tick('a','team',[{to:b,description:'test'},{to:c,description:'private'}]);
+ assert.deepEqual((await tick('c','table')).messages,{});
+ assert.equal((await tick('b')).messages[a],'test');
+ assert.deepEqual((await tick('b')).messages,{});
+ await db.exec("update mafia_players set alive=false where id='b'");
+ assert.equal(await tick('b'),null);assert.deepEqual((await tick('a')).peers,[]);
+ await db.exec("update mafia_players set role_state='{\"muted\":true}' where id='a'");
+ assert.equal(await tick('a'),null);
+ await db.exec("update mafia_rooms set phase='night'");
+ assert.equal(await tick('c','table'),null);
+ await db.exec("insert into mafia_metrics(rtt,script,network,rejected) values(99,0,1,0)");
+ const report=(await db.query('select mafia_live_summary() s')).rows[0].s;
+ assert.equal(report.network,1);assert.equal(report.rtt,99);
+ await db.exec('set role anon');
+ await assert.rejects(()=>db.query('select mafia_live_summary()'));
+ await assert.rejects(()=>db.query('select * from mafia_voice'));
+ console.log('PASS scoped voice, consent, one-use signalling, mute, death, phase, telemetry, grants');
+}finally{await db.close()}

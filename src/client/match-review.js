@@ -160,6 +160,7 @@ function matchReviewCard(display=false) {
       ${matchMomentCard(review.moment)}
       ${display ? '' : `<button class="recap-expand" onclick="openRecapDisplay()">${window.mafiaIcons?.svg("expand") || ""} ${t('وضع العرض','Presentation view')}</button>`}
     </div>
+    ${display||!window.matchStudio?'':'<button class="btn" type="button" onclick="deviceTools.menu(\'studio\')">'+t('إعادة الجولات وبطاقات النتائج','Replay & result cards')+'</button>'}
     <div class="recap-overview">${voting}${eliminations}${persuasionCard(review.persuasion,display)}</div>
     <div class="rating-heading">
       <h3>${t('تقييم كل لاعب','Player ratings')}</h3>

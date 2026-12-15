@@ -1,0 +1,17 @@
+.studio{text-align:start;overflow-wrap:anywhere}
+.studio-row,.studio-line,#studioFile,#voiceBar{display:flex;align-items:center;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-block:12px}
+.studio-hero{background:linear-gradient(115deg,#36261c,#201418);border:1px solid #856335;border-radius:16px;text-align:center;padding:18px;margin:14px 0}
+.studio-hero b{display:block;font:800 40px system-ui;color:#f6d59a;direction:ltr}
+.studio h3{font-size:17px!important;color:#e4bf83;margin:18px 0 6px}
+.studio-chip{display:inline-block;border:1px solid #997341;border-radius:20px;padding:5px 10px;margin:3px;color:#f9d791}
+.studio-line{border-bottom:1px solid #382f27;padding-block:7px;margin:0}
+.studio details{padding:10px;border:1px solid #605039;border-radius:12px}
+.studio bdi{direction:ltr;font-variant-numeric:tabular-nums}
+#studioPlayer{width:100%;color:#fff1da;background:#201c1a;border:1px solid #957548;border-radius:10px;padding:10px;font:inherit;min-height:46px}
+#studioCard{display:block;margin:auto;max-width:100%;width:min(100%,36dvh);height:auto;border-radius:10px}
+#studioFile a{color:#ffda93;padding:12px}
+#voiceBar{position:sticky;top:0;z-index:500;background:#131214;color:#ffe0a0;padding:max(6px,env(safe-area-inset-top)) 10px 6px;margin:0;font:700 14px Tahoma,Arial;justify-content:center}
+#voiceBar button{min-height:44px;color:#121212;background:#f8d698;border:1px solid #ccad71;border-radius:9px;padding:6px 10px;font:inherit}
+#voiceBar [data-stop]{background:#91252b;color:#fff}
+#voiceBar [hidden]{display:none}
+#mafiaTV header{flex-wrap:wrap}

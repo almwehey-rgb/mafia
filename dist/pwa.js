@@ -101,6 +101,7 @@
     addEventListener('load',async()=>{
       try {
         const registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
+        if(!registration?.update)return;
         // No forced reload or replay of game actions when a release activates.
         let lastCheck=Date.now();
         const check=()=>{

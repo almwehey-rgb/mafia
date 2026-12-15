@@ -25,7 +25,7 @@ const worker=await readFile('src/service-worker.js','utf8');
 const shell=['/',...Array.from(html.matchAll(/(?:src|href)="(\/[^"]+\?v=[0-9a-f]+)"/g),m=>m[1]),
   '/assets/mafia-gold-icon.webp','/assets/cinema-city.webp','/assets/apple-touch-icon-v2.png','/assets/app-icon-192-v2.png'];
 const release=hash(JSON.stringify({versions,html,worker,shell}));
-html=html.replace('</head>',`<script>window.MAFIA_RELEASE=${JSON.stringify(release)};window.MAFIA_ASSETS=${JSON.stringify(Object.fromEntries(['/admin.js','/qrcode.js','/admin-qr.js'].map(p=>[p,p+'?v='+versions[p]])))};</script>\n</head>`);
+html=html.replace('</head>',`<script>window.MAFIA_RELEASE=${JSON.stringify(release)};window.MAFIA_ASSETS=${JSON.stringify(Object.fromEntries(['/admin.js','/qrcode.js','/admin-qr.js','/studio-worker.js'].map(p=>[p,p+'?v='+versions[p]])))};</script>\n</head>`);
 await writeFile('dist/sw.js',worker.replace('__RELEASE__',release).replace('__SHELL__',JSON.stringify(shell)));
 await writeFile('dist/release.json',JSON.stringify({release,versions},null,2));
 await writeFile('dist/game.html',html);await writeFile('dist/index.html',html);

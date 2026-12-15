@@ -103,18 +103,30 @@
   }
   function openTV(){
     if(!game || tv)return;
+    liveTools.hangup();
     panel?.close();
     const dialog=tv=document.createElement('dialog');
     dialog.id='mafiaTV';dialog.setAttribute('data-no-translate','');
-    dialog.innerHTML=`<header><strong>MAFIA · ${esc(game.code)}</strong><span data-tv-round></span>${button('close','إغلاق','Close')}</header>
+    dialog.innerHTML=`<header><strong>MAFIA · ${esc(game.code)}</strong><span data-tv-round></span>${screen.orientation?.lock&&dialog.requestFullscreen?button('landscape','عرض أفقي','Landscape'):''}${button('close','إغلاق','Close')}</header>
       <main><h1 data-tv-phase></h1><div data-tv-clock dir="ltr"></div><img data-tv-qr alt="QR"><h2 data-tv-caption></h2>
       <ul data-tv-people></ul><p data-tv-summary></p></main>`;
-    dialog.querySelector('button').onclick=()=>dialog.close();
-    dialog.onclose=()=>{dialog.remove();if(tv===dialog)tv=null;if(document.hidden)cover();};
+    dialog.querySelector('[data-device="close"]').onclick=()=>dialog.close();
+    let locked=false,entered=false;
+    const landscape=dialog.querySelector('[data-device="landscape"]');
+    if(landscape)landscape.onclick=async()=>{
+      try{
+        if(locked){screen.orientation.unlock();locked=false;landscape.textContent=t('عرض أفقي','Landscape');return;}
+        if(!document.fullscreenElement){await document.documentElement.requestFullscreen();entered=true;}
+        await screen.orientation.lock('landscape');
+        if(!dialog.open){screen.orientation.unlock();return;}
+        locked=true;landscape.textContent=t('فك التثبيت','Unlock');
+      }catch{landscape.textContent=t('دوّر الجهاز يدويًا','Rotate manually');}
+    };
+    dialog.onclose=()=>{if(locked)screen.orientation.unlock();if(entered&&document.fullscreenElement===document.documentElement)document.exitFullscreen().catch(()=>{});dialog.remove();if(tv===dialog)tv=null;if(document.hidden)cover();};
     document.body.append(dialog);dialog.showModal();paintDisplays();
     const draw=()=>{if(tv===dialog && game)dialog.querySelector('[data-tv-qr]').src=roomQrSource(location.origin+'/game?room='+game.code);};
     if(typeof qrcode==='function')draw();else loadFeatureScript('/qrcode.js').then(draw).catch(()=>dialog.querySelector('img').removeAttribute('src'));
-    // Native dialogs already occupy the top layer. Use the existing fullscreen control for browser chrome.
+
   }
   async function mini(){
     if(pip && !pip.closed){pip.close();return;}
@@ -147,24 +159,25 @@
   }
   async function remember(){
     if(!game?.matchId || !game.matchReview || game.phase!=='finished' || spectatorMode || remembered===game.matchId || localStorage.getItem('mafia-archive')==='off')return;
-    const review=game.matchReview, me=review.players.find(p=>p.id===game.me?.id);
-    const row={match:game.matchId,time:Date.now(),winner:game.winner,rounds:game.round,score:me?.score??null,
-      hits:review.votes.mafia+review.votes.serial,total:review.votes.total,
-      players:review.players.map(({name,score})=>({name,score}))};
+    const row=matchStudio.snapshot(game);
     remembered=row.match;
     try{await records('put',row);}catch{remembered='';}
   }
   async function historyView(){
+    const body=$('#deviceBody'),before=body?.firstElementChild;
     const rows=(await records('getAll')).sort((a,b)=>b.time-a.time);
     const scores=rows.filter(r=>r.score!==null);
     const mean=scores.length?(scores.reduce((n,r)=>n+r.score,0)/scores.length).toFixed(1):'—';
-    const body=$('#deviceBody');
-    if(!body)return;
+    if(!body?.isConnected||body.firstElementChild!==before)return;
+    body.recapRows=rows;
     body.innerHTML=`<div class="device-history"><p>${t('المباريات','Matches')} · ${rows.length}  |  ${t('متوسط تقييمي','My average')} · ${mean}</p>
-      <small>${t('على هذا الجهاز فقط. يحفظ الأسماء والدرجات دون الأدوار أو الأصوات الخاصة.','Stored on this device only. Names and scores, no roles or private ballots.')}</small>
-      ${rows.map(r=>`<details><summary>${winner(r.winner)} · ${new Date(r.time).toLocaleDateString(document.documentElement.lang)} · ${r.rounds} ${t('جولات','rounds')}</summary>
+      <small>${t('السجل على جهازك. يحفظ النتائج العامة، ودورك النهائي فقط إذا فعّلت حفظه. لا يحفظ الأصوات الخاصة.','Local public results, plus your own final role if enabled. No private ballots.')}</small>
+      ${rows.map((r,i)=>`<details><summary>${winner(r.winner)} · ${new Date(r.time).toLocaleDateString(document.documentElement.lang)} · ${r.rounds} ${t('جولات','rounds')}</summary>
         <p>${t('دقّة الشعب','Village accuracy')} · ${r.total?Math.round(r.hits/r.total*100)+'%':'—'}</p>
-        ${r.players.map(p=>'<div><bdi>'+esc(p.name)+'</bdi><bdi dir="ltr">'+(p.score??'—')+'/10</bdi></div>').join('')}</details>`).join('')}
+        ${r.players.map(p=>'<div><bdi>'+esc(p.name)+'</bdi><bdi dir="ltr">'+(p.score??'—')+'/10</bdi></div>').join('')}
+        ${button('recap'+i,'إعادة وبطاقات','Replay & cards')}
+        ${r.eligible?button('verify'+i,r.verified?'✓ بشرية سليمة · إلغاء':'تأكيد مباراة بشرية سليمة',r.verified?'Verified · undo':'Mark healthy human game'):''}</details>`).join('')}
+      ${button('career','مسيرتي والتوازن','Career & balance')}
       ${button('archive',localStorage.getItem('mafia-archive')==='off'?'تفعيل الحفظ':'إيقاف الحفظ',localStorage.getItem('mafia-archive')==='off'?'Enable history':'Disable history')}
       ${rows.length?button('clear','مسح السجل','Clear history'):''}${button('back','رجوع','Back')}</div>`;
   }
@@ -245,6 +258,7 @@
     const network=networkRows();
     const supportsPush='serviceWorker' in navigator && 'Notification' in window && 'PushManager' in window;
     container.innerHTML=`<div class="device-grid">
+      ${game?.phase==='finished'&&game.matchReview?button('studio','إعادة وبطاقات','Replay & cards'):''}
       ${game?button('tv','وضع التلفزيون','TV view',t('معلومات عامة فقط','Public information only')):button('tvJoin','ربط شاشة تلفزيون','Connect a TV',t('بكود الغرفة كمتفرج','Join with a room code as a spectator'))}
       ${game?button('mini','المؤقت المصغّر','Mini timer',window.documentPictureInPicture?t('المرحلة والوقت فقط','Phase and time only'):t('غير مدعوم هنا','Not supported here')):''}
       ${navigator.wakeLock?switcher('wake','إبقاء الشاشة مضيئة','Keep screen awake',keepOn()&&!saving()):''}
@@ -254,6 +268,9 @@
       ${game && !spectatorMode && game.phase!=='finished'?button('push',pushEnabled()?'إيقاف التنبيهات':'تنبيهات المرحلة',pushEnabled()?'Disable alerts':'Phase notifications',supportsPush?t('لهذه المباراة فقط · بدون أسماء أو أدوار','This match only · no roles or names'):t('ثبّت اللعبة على جهاز يدعم الإشعارات','Install on a supported device')):''}
       ${!game && !hostAccessToken?button('login','الدخول بمفتاح المرور','Sign in with a passkey'):''}
       ${!game && hostAccessToken?button('register','إضافة مفتاح مرور','Add a passkey',t('تأكيد الجهاز أو البصمة','Device verification'))+button('removeKeys','إلغاء مفاتيح الاستضافة','Revoke host passkeys'):''}
+      ${button('career','مسيرتي والتوازن','Career & balance',t('الأوسمة وحصاد المواسم','Medals & seasons'))}
+      ${navigator.storage?.persist?button('persist','حماية حفظ السجل','Request persistent storage'):''}
+      ${liveTools.buttons(button,switcher)}
       ${update && !active()?button('reload','تحديث اللعبة','Update game'):''}</div>
       <p>${t('توفير البطارية يخفف المؤثرات ويسمح بإطفاء الشاشة.','Battery saver reduces effects and allows screen sleep.')}</p>
       ${game?`<section class="device-network"><b data-speed>${conn()}</b><section data-connections>${network}</section></section>`:''}
@@ -261,7 +278,23 @@
   }
   async function handle(action){
     const flip=(key,value,yes='yes',no='off')=>localStorage.setItem(key,value?no:yes);
+    if(/^(recap|verify)\d+$/.test(action)){
+      const row=$('#deviceBody').recapRows?.[Number(action.replace(/\D/g,''))];
+      if(!row)return;
+      if(action.startsWith('recap'))return matchStudio.studio(row);
+      if(row.eligible){
+        if(!row.verified&&!confirm(t('هل لعبها بشر بالكامل، وانتهت دون عطل أثّر في النتيجة؟','Only humans and no outcome-changing faults?')))return;
+        await records('put',{...row,verified:!row.verified});return historyView();
+      }
+      return;
+    }
     switch(action){
+      case 'studio':if(game?.phase==='finished'&&game.matchReview)return matchStudio.studio(matchStudio.snapshot(game));return;
+      case 'career':return matchStudio.career(records);
+      case 'roleSave':flip('mafia-save-role',matchStudio.opt());return matchStudio.career(records);
+      case 'persist':return status(await navigator.storage.persist()?t('فعّل المتصفح التخزين الدائم لهذا الموقع.','Persistent storage enabled.'):t('المتصفح لم يمنح التخزين الدائم.','Storage persistence was not granted.'));
+      case 'dashboard':case 'table':case 'team':return liveTools.handle(action);
+      case 'score':case 'vitals':case 'hangup':await liveTools.handle(action);break;
       case 'wake':flip('mafia-awake',keepOn());break;
       case 'battery':flip('mafia-save-power',saving());break;
       case 'privacy':flip('mafia-cover',privacy());break;
@@ -302,7 +335,7 @@
     dialog.onclose=()=>{if(panel===dialog)panel=null;dialog.remove();};
     dialog.onclick=async e=>{
       const control=e.target.closest('[data-device]');
-      if(!control || control.disabled)return;
+      if(!control || control.disabled || control.onclick)return;
       control.disabled=true;status('');
       try{await handle(control.dataset.device);}
       catch(error){status(error?.name==='NotAllowedError'?t('أُلغيت العملية أو لم يُسمح بها.','Cancelled or not allowed.'):t('تعذّر إتمام العملية. تحقق من الاتصال ودعم جهازك.','Unable to finish. Check your connection and device support.'));}
@@ -323,6 +356,8 @@
   }
   function sync(){
     link.sync();
+    liveTools.sync();
+    matchStudio.observe(game);
     installControls();
     document.body.classList.toggle('device-saving',saving());
     if(!game && curtain)curtain.close();
@@ -356,7 +391,22 @@
     banner.onclick=()=>handle('reload');app.before(banner);
     new MutationObserver(sync).observe(app,{childList:true});
     sync();
-    const quick=new URLSearchParams(location.search).get('quick');
+    const query=new URLSearchParams(location.search);
+    if(query.has('sharedUrl')||query.has('sharedText')){
+      const parts=[query.get('sharedUrl'),query.get('sharedText')].filter(Boolean).join(' ').split(/\s+/);
+      history.replaceState(null,'',location.pathname);
+      for(const part of parts){
+        let url;
+        try{url=new URL(part);}catch{continue;}
+        const code=url.searchParams.get('room');
+        if(url.origin!==location.origin||!['/','/game','/game.html'].includes(url.pathname)||!/^\d{4}$/.test(code||''))continue;
+        history.replaceState(null,'','/game?room='+code);
+        if(!game)home();
+        break;
+      }
+      return;
+    }
+    const quick=query.get('quick');
     if(quick){
       history.replaceState(null,'',location.pathname);
       if(quick==='join')joinForm();

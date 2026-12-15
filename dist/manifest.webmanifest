@@ -12,6 +12,7 @@
   "orientation": "any",
   "background_color": "#0b0d0e",
   "theme_color": "#08090d",
+  "share_target": {"action":"/game","method":"GET","params":{"text":"sharedText","url":"sharedUrl"}},
   "shortcuts": [
     {"name":"دخول غرفة","url":"/?quick=join"},
     {"name":"مواصلة المباراة","url":"/?quick=resume"},

@@ -1,5 +1,5 @@
-const CACHE = 'mafia-3f9bd42939b81b7f';
-const SHELL = ["/","/manifest.webmanifest?v=29f81964b778e890","/ui-icons.js?v=a81a2f4a1f1f2852","/pwa.js?v=3040c6ff7c962edc","/controls.js?v=92405d75fd4572cf","/discussion.js?v=c058c437c03d7496","/feature-loader.js?v=99a0332c0b60b905","/game.js?v=1ea13697009cebee","/device-link.js?v=1187a0cab234d45c","/device-tools.js?v=0d91d97e9765f340","/screen-fit.js?v=5b0867b8833c5513","/app-v64.css?v=af8fcd2670a75d96","/assets/mafia-gold-icon.webp","/assets/cinema-city.webp","/assets/apple-touch-icon-v2.png","/assets/app-icon-192-v2.png"];
+const CACHE = 'mafia-2f89a6b00365537f';
+const SHELL = ["/","/manifest.webmanifest?v=efc3a6eb157b6df4","/ui-icons.js?v=a81a2f4a1f1f2852","/pwa.js?v=1d2261fba131d1ae","/controls.js?v=92405d75fd4572cf","/discussion.js?v=c058c437c03d7496","/feature-loader.js?v=99a0332c0b60b905","/game.js?v=7d80776d93284b19","/device-link.js?v=65a2e4a373439b87","/web-vitals.js?v=8890ec954757ea8e","/live-tools.js?v=8ba49b6ca229466a","/studio-worker.js?v=c1720f4296b4c89b","/studio.js?v=afc3b3f7a11dd079","/device-tools.js?v=4017fdedafd5a3aa","/screen-fit.js?v=5b0867b8833c5513","/app-v64.css?v=8bfea91de3554372","/assets/mafia-gold-icon.webp","/assets/cinema-city.webp","/assets/apple-touch-icon-v2.png","/assets/app-icon-192-v2.png"];
 self.addEventListener('push',event=>{
   event.waitUntil((async()=>{
     const views=await self.clients.matchAll({type:'window',includeUncontrolled:true});
