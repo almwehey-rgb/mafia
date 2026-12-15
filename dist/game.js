@@ -483,12 +483,23 @@ function renderHostHome() {
  renderHostAccessTools();
 }
 async function loadHostPreferences() {
+  const token=hostAccessToken;
+  const screen=document.querySelector('.cinema-home');
+  const current=()=>token===hostAccessToken && screen?.isConnected && !game;
   try {
-    const result = await api({ action: 'hostPreferences', hostAccessToken });
+    const result = await api({ action: 'hostPreferences', hostAccessToken:token });
+    if(!current())return;
     hostAccessInfo=result.hostAccess;
     if(!restorePendingPreferences())applyHostPreferences(result.preferences || {});else schedulePreferenceSave();
     renderHostHome();
-  } catch {
+  } catch (error) {
+    if(!current())return;
+    if(error.code!=='UNAUTHORIZED') {
+      if(navigator.onLine===false) window.addEventListener('online',()=>{
+        if(current())loadHostPreferences();
+      },{once:true});
+      return;
+    }
     hostAccessToken = '';
     localStorage.removeItem('mafia-host-access-token');
     renderHostLogin();

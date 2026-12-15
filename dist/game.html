@@ -9,9 +9,10 @@
   <link rel="icon" type="image/webp" href="/assets/mafia-gold-icon.webp">
   <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon-v2.png">
   <meta name="apple-mobile-web-app-title" content="مافيا">
+  <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="manifest" href="/manifest.webmanifest?v=2">
+  <link rel="manifest" href="/manifest.webmanifest?v=50f86b09ce89f21c">
   <title>مافيا</title>
 
 
@@ -19,10 +20,11 @@
 
 
   <script src="/ui-icons.js?v=a81a2f4a1f1f2852" defer></script>
-  <script src="/controls.js?v=bd5dec416320295d" defer></script>
+  <script src="/pwa.js?v=bfe37fb2d5fab815" defer></script>
+  <script src="/controls.js?v=92405d75fd4572cf" defer></script>
   <script src="/discussion.js?v=c058c437c03d7496" defer></script>
   <script src="/feature-loader.js?v=99a0332c0b60b905" defer></script>
-  <script src="/game.js?v=80a3fcc54140ed01" defer></script>
+  <script src="/game.js?v=8fa846fd5467277e" defer></script>
 
 
 
@@ -35,8 +37,8 @@
 
 
 
-<link rel="stylesheet" href="/app-v64.css?v=3b4dee5cadcbaceb">
-<script>window.MAFIA_RELEASE="b8aa27bcc51da69a";window.MAFIA_ASSETS={"/admin.js":"/admin.js?v=06106f01722106e8","/qrcode.js":"/qrcode.js?v=18ae399f81182bc9","/admin-qr.js":"/admin-qr.js?v=9bd94d9c74e96f3a"};</script>
+<link rel="stylesheet" href="/app-v64.css?v=d82a7aa55a134244">
+<script>window.MAFIA_RELEASE="dcbc16599cb41cb1";window.MAFIA_ASSETS={"/admin.js":"/admin.js?v=06106f01722106e8","/qrcode.js":"/qrcode.js?v=18ae399f81182bc9","/admin-qr.js":"/admin-qr.js?v=9bd94d9c74e96f3a"};</script>
 </head>
 <body>
   <main class="shell">
@@ -44,6 +46,7 @@
       <div class="brand"><img src="/assets/mafia-gold-icon.webp" alt="Mafia"><div class="logo">مافيا<small>MAFIA</small></div></div>
       <div class="room-tag" id="roomTag">جاهز / Ready</div>
     </header>
+    <div id="pwaOffline" role="status" data-no-translate hidden></div>
     <div id="app" data-login-shell><section class="public-entry"><header><div class="admin-entry-bar"><a class="admin-entry-link" href="/game?admin=1">🔐 دخول الأدمن</a></div><p class="resume-eyebrow">MAFIA NIGHT</p><h1>ليلتك تبدأ هنا</h1><p class="muted">ادخل برمز الاستضافة أو انضم إلى غرفة أصحابك</p></header><div class="card"><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button disabled class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button><div class="entry-divider">أو</div><button disabled class="btn wide" onclick="joinForm()">دخول برقم الغرفة</button><p class="muted">عند مسح باركود الغرفة بكاميرا جوالك، تفتح صفحة الدخول مباشرة.</p><button disabled class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></div></section></div>
   </main>
   <div class="reconnect" id="reconnect">جاري استرجاع الاتصال… انتظر قبل إرسال اختيارك / Reconnecting… Please wait</div>

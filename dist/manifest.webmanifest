@@ -4,12 +4,14 @@
   "description": "لعبة مافيا جماعية بالعربي والإنجليزي",
   "lang": "ar",
   "dir": "rtl",
+  "id": "/",
   "start_url": "/",
+  "categories": ["games", "entertainment"],
   "scope": "/",
   "display": "standalone",
   "orientation": "any",
   "background_color": "#0b0d0e",
-  "theme_color": "#0b0d0e",
+  "theme_color": "#08090d",
   "icons": [
     {
       "src": "/assets/app-icon-192-v2.png",
