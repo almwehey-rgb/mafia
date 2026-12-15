@@ -12,6 +12,11 @@
   "orientation": "any",
   "background_color": "#0b0d0e",
   "theme_color": "#08090d",
+  "shortcuts": [
+    {"name":"دخول غرفة","url":"/?quick=join"},
+    {"name":"مواصلة المباراة","url":"/?quick=resume"},
+    {"name":"سجل المباريات","url":"/?quick=history"}
+  ],
   "icons": [
     {
       "src": "/assets/app-icon-192-v2.png",

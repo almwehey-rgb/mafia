@@ -13,6 +13,7 @@ function closeVictoryEffect(){
  victoryReturnFocus=null;
 }
 function showVictoryEffect(){
+ if(globalThis.deviceTools?.saving() || globalThis.deviceLink?.muted()){closeVictoryEffect();return false;}
  if(game?.phase!=='finished'||!['mafia','village'].includes(game.winner)){closeVictoryEffect();return false;}
  const key=`victory:${game.code}:${game.matchId||game.lifecycleVersion}:${game.winner}`;
  if(hasSeenEliminationEffect(key))return true;
@@ -64,6 +65,7 @@ function rememberEliminationEffect(key) {
   } catch {}
 }
 function showEliminationEffect() {
+  if(globalThis.deviceTools?.saving() || globalThis.deviceLink?.muted())return;
   if(game?.me?.alive!==false)return;
   const eliminations=visibleEliminations();
   const eliminated=eliminations.find(p=>p.id===game?.me?.id);

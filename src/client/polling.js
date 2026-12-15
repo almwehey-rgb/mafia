@@ -10,7 +10,11 @@ function renderStateKey(state) {
 function startPolling(host) {
   clearTimeout(pollTimer);
   const epoch=++pollingEpoch;
+  let reading=false,again=false;
   const tick = async () => {
+    if(epoch!==pollingEpoch || !game)return;
+    if(reading){again=true;return;}
+    reading=true;
     const request = { action:'state', code:game.code, id:playerId, playerToken, hostToken };
     const current = () => epoch===pollingEpoch && game?.code===request.code &&
       playerId===request.id && playerToken===request.playerToken && hostToken===request.hostToken;
@@ -41,9 +45,14 @@ function startPolling(host) {
       }
       $('#reconnect').classList.add('show');
     } finally {
-      if(epoch===pollingEpoch)pollTimer = setTimeout(tick, game?.phase === 'lobby' ? 1500 : 2000);
+      reading=false;
+      if(epoch===pollingEpoch){
+        pollTimer=setTimeout(tick,again?120:(globalThis.deviceLink?.interval() || (game?.phase==='lobby'?1500:2000)));
+        again=false;
+      }
     }
   };
+  globalThis.refreshRoomNow=()=>{if(epoch===pollingEpoch){clearTimeout(pollTimer);tick();}};
   pollTimer = setTimeout(tick, game?.phase === 'lobby' ? 250 : 500);
 }
 

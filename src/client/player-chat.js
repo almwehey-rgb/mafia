@@ -37,10 +37,13 @@ function updateChatMessages(result,older=false){
 }
 function startChatPolling(){
  const epoch=chatEpoch;
+ let reading=false;
  const tick=async()=>{
+  if(reading)return;
   if(epoch!==chatEpoch||!document.querySelector('.chat-list'))return;
   if(!chatAllowed()){closeSheet();return;}
   const revision=chatRevision;
+  reading=true;
   try{
    if(!chatSending){
     const result=await api({action:'messages',code:game.code,id:playerId,playerToken});
@@ -52,8 +55,9 @@ function startChatPolling(){
    if(epoch!==chatEpoch)return;
    if(['UNAUTHORIZED','INVALID_ACTION'].includes(error.code)){closeSheet();return;}
    const status=document.querySelector('.chat-status');if(status)status.textContent=discussionText('انقطع الاتصال، نحاول نرجع…','Reconnecting…');
-  }finally{if(epoch===chatEpoch&&document.querySelector('.chat-list'))chatTimer=setTimeout(tick,1000);}
+  }finally{reading=false;if(epoch===chatEpoch&&document.querySelector('.chat-list'))chatTimer=setTimeout(tick,globalThis.deviceLink?.chatReady()?4000:1000);}
  };
+ globalThis.refreshOpenChat=()=>{if(epoch===chatEpoch&&!reading){clearTimeout(chatTimer);tick();}};
  chatTimer=setTimeout(tick,1000);
 }
 async function openChat(){

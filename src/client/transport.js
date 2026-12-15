@@ -2,6 +2,8 @@ const pendingReads=new Map();
 function requestError(code,status=0) {const error=new Error(code);error.code=code;error.status=status;return error;}
 async function api(payload) {
   const reading=['state','spectatorState','adminState','messages','moderationLog','listSnapshots','systemStatus'];
+  if(payload.code && game?.code===payload.code && !reading.includes(payload.action) && globalThis.deviceLink?.muted())
+    throw requestError('RECONNECTING');
   const reconnecting=document.getElementById('reconnect')?.classList.contains('show');
   if(payload.code && game?.code===payload.code && !reading.includes(payload.action) && (navigator.onLine===false || reconnecting)) {
     const error=new Error('انتظر استعادة الاتصال قبل إرسال اختيارك / Wait for reconnection');error.code='RECONNECTING';throw error;
@@ -12,6 +14,7 @@ async function api(payload) {
   const key=reading.includes(payload.action)?JSON.stringify(payload):null;
   if(key&&pendingReads.has(key))return structuredClone(await pendingReads.get(key));
   const task=(async()=>{
+  const started=Date.now();
   let response;
   try {response = await fetch(API, {
     method: 'POST',
@@ -28,6 +31,9 @@ async function api(payload) {
   if (!response.ok) {
     throw requestError(data.error || 'REQUEST_FAILED',response.status);
   }
+  if(!reading.includes(payload.action))globalThis.deviceLink?.changed();
+  if(['state','spectatorState'].includes(payload.action) && game?.code===payload.code)
+    globalThis.deviceTools?.latency(Date.now()-started);
   return data;
   })();
   if(key)pendingReads.set(key,task);

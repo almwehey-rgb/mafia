@@ -102,6 +102,14 @@
       try {
         const registration=await navigator.serviceWorker.register('/sw.js',{updateViaCache:'none'});
         // No forced reload or replay of game actions when a release activates.
+        let lastCheck=Date.now();
+        const check=()=>{
+          if(document.hidden || !navigator.onLine || Date.now()-lastCheck<15*60000)return;
+          lastCheck=Date.now();
+          registration.update().catch(()=>{});
+        };
+        document.addEventListener('visibilitychange',check);
+        setInterval(check,15*60000);
         addEventListener('online',()=>registration.update().catch(()=>{}));
       } catch {
         if(navigator.onLine) console.warn('Mafia offline start is unavailable.');

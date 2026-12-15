@@ -38,6 +38,7 @@ function closePhaseAudio(){
 window.addEventListener('pagehide',closePhaseAudio);
 async function signalPhase() {
   phaseStartedAt = Date.now();
+  if(window.deviceLink?.muted() || window.deviceTools?.saving())return;
   if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
   if (!soundEnabled) return;
   try {
@@ -60,7 +61,7 @@ async function signalPhase() {
 function phaseIcon(phase = game?.phase) { return ({ lobby: '🎴', reveal: '👁️', night: '🌙', day: '☀️', nomination: '☝️', trial: '⚖️', verdict: '🔨', vote: '🗳️', paused: '⏸️', finished: '🏆' })[phase] || '🎭'; }
 function phaseName(phase = game?.phase) { return ({ lobby: 'الانتظار', reveal: 'كشف الأدوار', night: 'الليل', day: 'الصباح', nomination: 'الترشيح', trial: 'المحاكمة', verdict: 'الحكم', vote: 'التصويت', paused: 'متوقفة مؤقتًا', finished: 'النهاية' })[phase] || ''; }
 function lobbyIcon(name){const paths={wait:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',admin:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m8 12 3 3 5-6"/>',leave:'<path d="M9 4H4v16h5M10 12h11m-4-4 4 4-4 4"/>',back:'<path d="M5 12h14m-6-6 6 6-6 6"/>'};return '<svg class="lobby-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>'}
-function backFromLobby(){pollingEpoch++;clearTimeout(pollTimer);closeSheet();document.querySelector('.player-tools')?.remove();game=null;if(hostAccessToken)loadHostPreferences();else renderHostLogin()}
+function backFromLobby(){pollingEpoch++;clearTimeout(pollTimer);closeSheet();document.querySelector('.player-tools')?.remove();game=null;if(hostAccessToken){renderHostHome();loadHostPreferences();}else renderHostLogin()}
 function phaseBar() { const controller=(hostToken||game?.me?.isHost)&&game;const live=controller&&!['lobby','finished'].includes(game.phase);const pause=live?`<button class="phase-pause" aria-label="${discussionText(game.phase==='paused'?'استكمال المباراة':'إيقاف مؤقت',game.phase==='paused'?'Resume game':'Pause game')}" onclick="hostAction('togglePause')">${game.phase==='paused'?'▶️':'⏸️'}</button>`:'';const restart=live?`<button class="phase-pause phase-restart" aria-label="${discussionText('إعادة القيم وتوزيع أدوار جديدة','Restart game and deal new roles')}" title="${discussionText('إعادة القيم','Restart game')}" onclick="restartGame()">↻<span>${discussionText('إعادة القيم','Restart')}</span></button>`:'';const admin=live?`<button class="phase-pause" aria-label="${discussionText('إدارة المباراة','Game management')}" onclick="showMatchTools()">🛡️</button>`:'';const back=delegatedHostMode?'<button class="phase-pause" onclick="toggleDelegatedHost()">👤</button>':'';return `<div class="phase-bar"><span class="phase-symbol">${game?.phase==='lobby'?lobbyIcon('wait'):phaseIcon()}</span><b class="phase-label">${phaseName()}</b>${game?.round ? `<small>الجولة ${game.round}</small>` : ''}${game&&!["lobby","finished"].includes(game.phase)?`<span class="phase-timer" id="phaseTimer" role="timer" aria-label="الوقت المتبقي / Time remaining">${phaseDuration}</span>`:''}${game?.phase==='lobby'?`<button class="phase-pause lobby-action lobby-back" onclick="backFromLobby()">${lobbyIcon('back')}<span>${discussionText('الرئيسية','Home')}</span></button>`:''}${restart}${pause}${admin}${hostToken?`<button class="phase-pause lobby-action" onclick="showAdminQR()" aria-label="وضع الأدمن الخاص">${lobbyIcon('admin')}<span>${discussionText('أدمن','Admin')}</span></button>`:''}${back}${!spectatorMode ? `<button class="phase-pause lobby-action lobby-exit" onclick="leaveRoom()" aria-label="مغادرة الغرفة">${lobbyIcon('leave')}<span>${discussionText('مغادرة','Leave')}</span></button>` : ""}</div>`; }
 function clientPhaseRemaining() {
   if(game?.enabledRoles?.automatic_game&&game.enabledRoles.action_deadline===false)return Infinity;
@@ -258,6 +259,8 @@ const pendingReads=new Map();
 function requestError(code,status=0) {const error=new Error(code);error.code=code;error.status=status;return error;}
 async function api(payload) {
   const reading=['state','spectatorState','adminState','messages','moderationLog','listSnapshots','systemStatus'];
+  if(payload.code && game?.code===payload.code && !reading.includes(payload.action) && globalThis.deviceLink?.muted())
+    throw requestError('RECONNECTING');
   const reconnecting=document.getElementById('reconnect')?.classList.contains('show');
   if(payload.code && game?.code===payload.code && !reading.includes(payload.action) && (navigator.onLine===false || reconnecting)) {
     const error=new Error('انتظر استعادة الاتصال قبل إرسال اختيارك / Wait for reconnection');error.code='RECONNECTING';throw error;
@@ -268,6 +271,7 @@ async function api(payload) {
   const key=reading.includes(payload.action)?JSON.stringify(payload):null;
   if(key&&pendingReads.has(key))return structuredClone(await pendingReads.get(key));
   const task=(async()=>{
+  const started=Date.now();
   let response;
   try {response = await fetch(API, {
     method: 'POST',
@@ -284,6 +288,9 @@ async function api(payload) {
   if (!response.ok) {
     throw requestError(data.error || 'REQUEST_FAILED',response.status);
   }
+  if(!reading.includes(payload.action))globalThis.deviceLink?.changed();
+  if(['state','spectatorState'].includes(payload.action) && game?.code===payload.code)
+    globalThis.deviceTools?.latency(Date.now()-started);
   return data;
   })();
   if(key)pendingReads.set(key,task);
@@ -524,7 +531,7 @@ async function showHostCodes() {
  try {
   const result=await withBusy('جاري تحميل الرموز…',()=>api({action:'hostCodes',hostAccessToken}));
   setRoomTag('🔑');
-  $('#app').innerHTML=`<section class="card host-code-manager"><div class="toolbar"><h1>رموز الاستضافة</h1><button class="btn" onclick="loadHostPreferences()">رجوع</button></div><p>كل رمز يرتبط بأول حساب يستخدمه. اللاعبون يدخلون الغرف مجانًا. يُخصم استخدام عند بدء المباراة أو إعادة توزيع الأدوار.</p><form onsubmit="event.preventDefault();createHostCode()"><label for="codeLabel">اسم الشخص / ملاحظة</label><input id="codeLabel" class="input" maxlength="80" required placeholder="مثال: أحمد"><label for="codeGames">عدد المباريات</label><input id="codeGames" class="input" type="number" min="1" max="10000" value="5" required><button class="btn red" type="submit">إنشاء رمز</button></form><h2>الرموز — أحدث 200 رمز</h2><div class="host-code-list">${result.codes.map(c=>`<article class="host-code-item"><div class="toolbar"><b>${escapeHtml(c.label||'بدون اسم')}</b><span>${c.active?(c.remaining?'نشط':'نفد الرصيد'):'موقوف'}</span></div><code dir="ltr">${escapeHtml(c.code.match(/.{1,4}/g).join('-'))}</code><p>المتبقي: <b>${c.remaining}</b> · المستخدم: ${c.used} · ${c.claimed_at?'مرتبط بحساب':'لم يُستخدم بعد'}</p><div class="actions"><button class="btn" onclick="copyHostCode(${jsArg(c.code)})">نسخ</button><button class="btn" onclick="addHostCodeGames(${jsArg(c.id)})">زيادة الرصيد</button><button class="btn" onclick="changeHostCode(${jsArg(c.id)},0,${!c.active})">${c.active?'إيقاف':'تفعيل'}</button></div></article>`).join('')||'<p class="muted">ما عندك رموز حتى الآن.</p>'}</div></section>`;
+  $('#app').innerHTML=`<section class="card host-code-manager"><div class="toolbar"><h1>رموز الاستضافة</h1><button class="btn" onclick="renderHostHome();loadHostPreferences()">رجوع</button></div><p>كل رمز يرتبط بأول حساب يستخدمه. اللاعبون يدخلون الغرف مجانًا. يُخصم استخدام عند بدء المباراة أو إعادة توزيع الأدوار.</p><form onsubmit="event.preventDefault();createHostCode()"><label for="codeLabel">اسم الشخص / ملاحظة</label><input id="codeLabel" class="input" maxlength="80" required placeholder="مثال: أحمد"><label for="codeGames">عدد المباريات</label><input id="codeGames" class="input" type="number" min="1" max="10000" value="5" required><button class="btn red" type="submit">إنشاء رمز</button></form><h2>الرموز — أحدث 200 رمز</h2><div class="host-code-list">${result.codes.map(c=>`<article class="host-code-item"><div class="toolbar"><b>${escapeHtml(c.label||'بدون اسم')}</b><span>${c.active?(c.remaining?'نشط':'نفد الرصيد'):'موقوف'}</span></div><code dir="ltr">${escapeHtml(c.code.match(/.{1,4}/g).join('-'))}</code><p>المتبقي: <b>${c.remaining}</b> · المستخدم: ${c.used} · ${c.claimed_at?'مرتبط بحساب':'لم يُستخدم بعد'}</p><div class="actions"><button class="btn" onclick="copyHostCode(${jsArg(c.code)})">نسخ</button><button class="btn" onclick="addHostCodeGames(${jsArg(c.id)})">زيادة الرصيد</button><button class="btn" onclick="changeHostCode(${jsArg(c.id)},0,${!c.active})">${c.active?'إيقاف':'تفعيل'}</button></div></article>`).join('')||'<p class="muted">ما عندك رموز حتى الآن.</p>'}</div></section>`;
  }catch(error){alert(error.code==='UNAUTHORIZED'?'إدارة الرموز متاحة لصاحب الرمز الرئيسي فقط.':'تعذر تحميل الرموز. حاول مجددًا.');}
 }
 async function createHostCode() {
@@ -735,7 +742,7 @@ function renderSpectatorContent() {
   }
   $('#app').innerHTML = `${phaseBar()}<div class="grid"><div class="card hero"><div class="role-title">${phaseIcon()}</div><h1>${phaseName()}</h1><p class="muted" data-no-translate>${discussionText(game.me?.alive===false?'خرجت من المباراة. تتابع فقط، بدون كلام أو تصويت أو قدرات.':'متابعة الأحداث العامة فقط، بدون كشف الأدوار السرية.','Watch public events only. No talking, voting or role actions.')}</p>${game.phase==='finished'?`<h2>${winnerTitle()}</h2>`:''}${eventCards()}${game.phase==='day'?discussionPanel(false):''}</div><div class="card"><h2>اللاعبون (${game.players.length})</h2><div class="players">${playerList()}</div></div></div>`;
 }
-function startSpectatorPolling(){clearTimeout(pollTimer);const epoch=++pollingEpoch;const tick=async()=>{try{const next=await api({action:'spectatorState',code:game.code,id:spectatorId,spectatorToken});if(epoch!==pollingEpoch)return;const changed=renderStateKey(next)!==renderStateKey(game);game=next;$('#reconnect').classList.remove('show');if(changed)renderSpectator()}catch{if(epoch===pollingEpoch)$('#reconnect').classList.add('show')}finally{if(epoch===pollingEpoch)pollTimer=setTimeout(tick,2000)}};pollTimer=setTimeout(tick,700)}
+function startSpectatorPolling(){clearTimeout(pollTimer);const epoch=++pollingEpoch;let reading=false;const tick=async()=>{if(reading||epoch!==pollingEpoch||!game)return;reading=true;try{const next=await api({action:'spectatorState',code:game.code,id:spectatorId,spectatorToken});if(epoch!==pollingEpoch)return;const changed=renderStateKey(next)!==renderStateKey(game);game=next;$('#reconnect').classList.remove('show');if(changed)renderSpectator()}catch{if(epoch===pollingEpoch)$('#reconnect').classList.add('show')}finally{reading=false;if(epoch===pollingEpoch)pollTimer=setTimeout(tick,globalThis.deviceLink?.interval()||2000)}};globalThis.refreshRoomNow=()=>{if(epoch===pollingEpoch){clearTimeout(pollTimer);tick();}};pollTimer=setTimeout(tick,700)}
 function replacementForm() {
   setRoomTag('🔄');
   $('#app').innerHTML = `<div class="card hero join-card"><h1>🔄 استبدال لاعب</h1><p>خذ رمز الاستبدال من المضيف.</p><input class="input" id="roomCode" inputmode="numeric" maxlength="4" placeholder="كود الغرفة"><input class="input" id="replacementCode" maxlength="8" placeholder="رمز الاستبدال"><input class="input" id="playerName" maxlength="20" placeholder="اسم اللاعب الجديد"><button class="btn red wide" onclick="claimSeat()">استلام مكان اللاعب</button><button class="btn" onclick="home()">رجوع</button></div>`;
@@ -996,7 +1003,11 @@ function renderStateKey(state) {
 function startPolling(host) {
   clearTimeout(pollTimer);
   const epoch=++pollingEpoch;
+  let reading=false,again=false;
   const tick = async () => {
+    if(epoch!==pollingEpoch || !game)return;
+    if(reading){again=true;return;}
+    reading=true;
     const request = { action:'state', code:game.code, id:playerId, playerToken, hostToken };
     const current = () => epoch===pollingEpoch && game?.code===request.code &&
       playerId===request.id && playerToken===request.playerToken && hostToken===request.hostToken;
@@ -1027,9 +1038,14 @@ function startPolling(host) {
       }
       $('#reconnect').classList.add('show');
     } finally {
-      if(epoch===pollingEpoch)pollTimer = setTimeout(tick, game?.phase === 'lobby' ? 1500 : 2000);
+      reading=false;
+      if(epoch===pollingEpoch){
+        pollTimer=setTimeout(tick,again?120:(globalThis.deviceLink?.interval() || (game?.phase==='lobby'?1500:2000)));
+        again=false;
+      }
     }
   };
+  globalThis.refreshRoomNow=()=>{if(epoch===pollingEpoch){clearTimeout(pollTimer);tick();}};
   pollTimer = setTimeout(tick, game?.phase === 'lobby' ? 250 : 500);
 }
 
@@ -1849,10 +1865,13 @@ function updateChatMessages(result,older=false){
 }
 function startChatPolling(){
  const epoch=chatEpoch;
+ let reading=false;
  const tick=async()=>{
+  if(reading)return;
   if(epoch!==chatEpoch||!document.querySelector('.chat-list'))return;
   if(!chatAllowed()){closeSheet();return;}
   const revision=chatRevision;
+  reading=true;
   try{
    if(!chatSending){
     const result=await api({action:'messages',code:game.code,id:playerId,playerToken});
@@ -1864,8 +1883,9 @@ function startChatPolling(){
    if(epoch!==chatEpoch)return;
    if(['UNAUTHORIZED','INVALID_ACTION'].includes(error.code)){closeSheet();return;}
    const status=document.querySelector('.chat-status');if(status)status.textContent=discussionText('انقطع الاتصال، نحاول نرجع…','Reconnecting…');
-  }finally{if(epoch===chatEpoch&&document.querySelector('.chat-list'))chatTimer=setTimeout(tick,1000);}
+  }finally{reading=false;if(epoch===chatEpoch&&document.querySelector('.chat-list'))chatTimer=setTimeout(tick,globalThis.deviceLink?.chatReady()?4000:1000);}
  };
+ globalThis.refreshOpenChat=()=>{if(epoch===chatEpoch&&!reading){clearTimeout(chatTimer);tick();}};
  chatTimer=setTimeout(tick,1000);
 }
 async function openChat(){
@@ -2181,6 +2201,7 @@ function closeVictoryEffect(){
  victoryReturnFocus=null;
 }
 function showVictoryEffect(){
+ if(globalThis.deviceTools?.saving() || globalThis.deviceLink?.muted()){closeVictoryEffect();return false;}
  if(game?.phase!=='finished'||!['mafia','village'].includes(game.winner)){closeVictoryEffect();return false;}
  const key=`victory:${game.code}:${game.matchId||game.lifecycleVersion}:${game.winner}`;
  if(hasSeenEliminationEffect(key))return true;
@@ -2232,6 +2253,7 @@ function rememberEliminationEffect(key) {
   } catch {}
 }
 function showEliminationEffect() {
+  if(globalThis.deviceTools?.saving() || globalThis.deviceLink?.muted())return;
   if(game?.me?.alive!==false)return;
   const eliminations=visibleEliminations();
   const eliminated=eliminations.find(p=>p.id===game?.me?.id);

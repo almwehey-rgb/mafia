@@ -1,5 +1,25 @@
 const CACHE = 'mafia-__RELEASE__';
 const SHELL = __SHELL__;
+self.addEventListener('push',event=>{
+  event.waitUntil((async()=>{
+    const views=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const onScreen=views.some(v=>v.visibilityState==='visible');
+    await self.registration.showNotification('مافيا · Mafia',{
+      body:'تغيّرت المرحلة. افتح اللعبة للمتابعة. / New phase. Open the game.',
+      tag:'mafia-phase',icon:'/assets/app-icon-192-v2.png',silent:onScreen,
+    });
+    if(!onScreen)await self.navigator.setAppBadge?.(1).catch(()=>{});
+  })());
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const views=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const open=views.find(v=>['/','/game','/game.html'].includes(new URL(v.url).pathname));
+    if(open)return open.focus();
+    return self.clients.openWindow('/?quick=resume');
+  })());
+});
 const pages = new Set(['/', '/index.html', '/game', '/game/', '/game.html']);
 
 self.addEventListener('install', event => {
