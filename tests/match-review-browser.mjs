@@ -38,6 +38,7 @@ try {
   assert.match(await page.locator('details[open]').innerText(),/مافيا/);
   for(const render of ['renderPlayerContent','renderSpectatorContent','renderHostContent']){
     await page.evaluate(name=>window[name](),render);
+    assert.equal(await page.locator('.recap-host-tools').count(),Number(render==='renderHostContent'));
     await page.locator('[data-section="scores"]').click();
     assert.match(await page.locator('#app').innerText(),/10\/10/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
@@ -130,6 +131,47 @@ try {
   await page.evaluate(()=>{game.matchId='replay';syncRecapDisplay();});
   await panel.waitFor({state:'detached'});
   await display.waitFor({state:'detached'});
+  await page.setViewportSize({width:1256,height:640});
+  await page.evaluate(()=>{
+    hostToken='local';game.canControl=true;game.me=null;game.matchId='host-test';
+    game.matchReview.personal=[];game.matchReview.persuasion.canVote=false;
+    game.eliminations=[{id:'m',name:'يوسف',reason:'vote_eliminated',round:2}];
+    syncHistoryMatch();
+    localHistory=Array.from({length:12},(_,i)=>({phase:'day',round:i+1,event:'mafia_kill'}));
+    showVictoryEffect=()=>true;renderHost();
+  });
+  const fit=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth);
+  assert.ok(await fit());
+  assert.equal(await page.locator('#eliminationNotice:visible,.timeline-item:visible').count(),0);
+  await page.locator('[onclick="recapControls()"]').click();
+  await page.locator('.recap-menu [onclick*="openRecapDisplay"]').click();
+  await display.waitFor({state:'visible'});
+  await page.keyboard.press('Escape');
+  await display.waitFor({state:'detached'});
+  await page.locator('[data-section="events"]').click();
+  assert.equal(await page.locator('#eliminationNotice:visible').count(),1);
+  const items=page.locator('.recap-log .timeline-item');
+  assert.equal(await items.count(),3);
+  assert.match(await items.first().innerText(),/12/);
+  await page.locator('[onclick="turnRecapLog(1)"]').click();
+  await page.evaluate(()=>renderHost());
+  assert.match(await items.first().innerText(),/9/);
+  assert.ok(await fit());
+  await page.locator('[data-section="scores"]').click();
+  await page.locator('[onclick="turnScores(1)"]').click();
+  await page.evaluate(()=>renderHost());
+  assert.equal(await page.locator('.rating-card:visible').count(),3);
+  assert.match(await page.locator('.rating-card:visible').first().innerText(),/لاعب 4/);
+  await page.locator('[data-section="result"]').click();
+  for(const [width,height] of [[320,640],[390,844],[1256,640]]){
+    await page.setViewportSize({width,height});
+    assert.ok(await fit(),'Host summary fits '+width);
+  }
+  await page.locator('[onclick="recapControls()"]').click();
+  await page.evaluate(()=>{game.matchId='next';renderHost();});
+  assert.equal(await page.locator('.recap-menu').count(),0);
+  assert.equal(await page.locator('.recap-log').count(),0);
+  console.log('PASS host controls, compact summary, paged history and ratings');
   console.log('PASS analysis, awards, presentation privacy, replay and live counts');
   console.log('PASS mobile player, spectator and host recap, private history disclosure, and horizontal fit');
 } finally {await browser.close();}

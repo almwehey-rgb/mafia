@@ -252,6 +252,13 @@ function renderWithNotices(content,controller=false) {
     if(!document.getElementById('publicVotesNotice'))$('#app').insertAdjacentHTML('beforeend',publicVotesCard());
     for(const element of app.querySelectorAll('.vote-count-details[data-disclosure-key]'))if(disclosures.has(element.dataset.disclosureKey))element.open=disclosures.get(element.dataset.disclosureKey);
     if(!document.getElementById('eliminationNotice'))$('#app').insertAdjacentHTML('afterbegin',eliminationNotice(app.querySelector('.watch-seat')?game.me?.id:null));
+    const menu=document.querySelector('.recap-menu');
+    if(menu&&(!controller||game?.phase!=='finished'||!game.matchReview||menu.dataset.match!==recapKey()))closeSheet();
+    const events=game?.phase==='finished'&&game.matchReview&&app.querySelector('.recap [data-pane-review="events"]');
+    if(events){
+      const notices=app.querySelectorAll(':scope > #eliminationNotice,:scope > #voteSummaryNotice,:scope > #publicVotesNotice');
+      events.prepend(...notices);
+    }
     if(document.getElementById('recapDisplay') || document.getElementById('reviewDetail'))syncRecapDisplay();
     if(!showVictoryEffect())showEliminationEffect();
     if(game?.enabledRoles?.automatic_game&&game.me?.alive&&['day','trial'].includes(game.phase)){
@@ -387,9 +394,9 @@ function enhanceJourney(controller){
     $('#app').prepend(phaseBarElement);
   }
   const elimination=document.getElementById('eliminationNotice');
-  if(elimination&&phaseBarElement&&!elimination.closest('.morning-results'))phaseBarElement.insertAdjacentElement('afterend',elimination);
+  if(elimination&&phaseBarElement&&!elimination.closest('.morning-results,.recap'))phaseBarElement.insertAdjacentElement('afterend',elimination);
   const voteSummary=document.getElementById('voteSummaryNotice');
-  if(voteSummary)($('#app .morning-aside')||$('#app')).append(voteSummary);
+  if(voteSummary&&!voteSummary.closest('.recap'))($('#app .morning-aside')||$('#app')).append(voteSummary);
   if(!controller&&!document.getElementById('playerStepStatus')){
     const statusHtml=playerStepStatus();
     if(statusHtml){const holder=document.createElement('div');holder.innerHTML=statusHtml;const status=holder.firstElementChild;status.id='playerStepStatus';document.querySelector('#app .phase-bar').insertAdjacentElement('afterend',status);}

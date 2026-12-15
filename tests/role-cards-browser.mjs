@@ -55,7 +55,7 @@ try{
   await page.screenshot({path:new URL('../artifacts/role-card-night.png',import.meta.url).pathname.replace(/^\/(\w:)/,'$1'),fullPage:true});
   await page.evaluate(()=>{game.me.role='mafia_boss';renderPlayer();});
   await page.locator('.role-reference:not([open]) > summary').click();
-  assert.equal(await page.locator('.personal-role-card img').getAttribute('src'),'/assets/role-cards-v3/mafia_boss.webp');
+  assert.equal(await page.locator('.personal-role-card img').getAttribute('src'),'/assets/role-cards-v3/mafia_boss-thumb.webp');
   await page.locator('.personal-role-card img').evaluate(img=>img.decode());
   assert.equal(await page.locator('.personal-role-card').getAttribute('aria-pressed'),'false');
   await page.evaluate(()=>{game.phase='lobby';renderPlayer();});
@@ -81,13 +81,35 @@ try{
   await page.evaluate(()=>renderHostHome());
   const carousel=page.locator('.home-carousel');
   const active=carousel.locator('.carousel-card[aria-hidden="false"] img');
+  assert.equal(await carousel.locator('img[src]').count(),3);
   const first=await active.getAttribute('alt');
   await carousel.press('ArrowLeft');
+  assert.equal(await carousel.locator('img[src]').count(),4);
+  await active.evaluate(img=>img.decode());
   assert.notEqual(await active.getAttribute('alt'),first);
   await page.waitForTimeout(750);
   await page.screenshot({path:'artifacts/flipped-home-mobile.png',fullPage:true});
   await page.evaluate(()=>document.body.classList.add('light'));
   await page.screenshot({path:'artifacts/flipped-home-light.png',fullPage:true});
+  await page.goto('https://mafia.test/game.html?room=4789');
+  const attempts=[];
+  await page.route('**/assets/role-cards-v3/*',route=>{
+    attempts.push(route.request().url().split('/').pop());
+    return route.abort();
+  });
+  await page.evaluate(()=>{
+    playerId='me';
+    game={code:'4789',matchId:'offline',phase:'reveal',round:1,players:[],enabledRoles:{},me:{id:'me',role:'detective',alive:true,acknowledged:false}};
+    renderPlayer();
+  });
+  assert.equal(await page.locator('.personal-role-card,.role-art-label').count(),0);
+  assert.deepEqual(attempts,[]);
+  await page.getByRole('button',{name:'اكشف دوري'}).click();
+  await page.waitForFunction(()=>document.querySelector('.personal-role-card img[src$="/detective.webp"]')?.complete);
+  assert.deepEqual(attempts,['detective-thumb.webp','detective.webp']);
+  assert.match(await page.locator('.role-art-label:visible').innerText(),/المحقق/);
+  await page.locator('.personal-role-card').click();
+  assert.ok(await page.locator('.personal-card-properties').isVisible());
   assert.deepEqual(errors,[]);
   console.log('PASS: all configured cards, 3 viewport sizes, image loading, details, polling, keyboard, night actions, role changes and lobby privacy.');
 }finally{await browser.close();}

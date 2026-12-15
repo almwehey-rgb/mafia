@@ -22,12 +22,40 @@ function syncRoleScrollHint(card){
 function cardsUseKidsMode(){
  return game?.phase==='lobby' ? enabledRoles.kids_mode===true : game?.enabledRoles?.kids_mode===true;
 }
+function roleArtReady(img){
+ const reader=img.closest('.role-reader');
+ if(!reader||!img.isConnected)return;
+ reader.style.setProperty('--role-art','url("'+img.currentSrc+'")');
+ reader.classList.add('art-ready');
+ // Keep the thumbnail in place until the larger copy has decoded.
+ const scale=Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight);
+ if(img.dataset.full&&scale>1.2&&!navigator.connection?.saveData){
+   const large=new Image();
+   large.fetchPriority='low';
+   large.src=img.dataset.full;
+   large.decode().then(()=>{
+     if(img.isConnected&&img.dataset.full===large.getAttribute('src')){
+       delete img.dataset.full;
+       img.src=large.src;
+     }
+   }).catch(()=>{});
+ }
+}
+function retryRoleArt(img){
+ if(!img.dataset.full)return;
+ const fallback=img.dataset.full;
+ delete img.dataset.full;
+ img.src=fallback;
+}
 function interactiveRoleCard(role, {personal=false, compact=false, image='', open=false, review=false, count=0}={}) {
  if(review)open=reviewCardViews.get(role)===true;
  const label=escapeHtml(roleLabel(role));
  const kids=(personal?game?.enabledRoles?.kids_mode===true:cardsUseKidsMode())&&kidsCardRoles.has(role);
  const art=roleCardAsset(role,false,kids);
  image = kids?art:(!image||image.includes('/role-cards-kids/')?art:image);
+ // Kids artwork is already under 81 KB. Avoid a second download.
+ const preview=!kids&&image===art?roleCardAsset(role,true):image;
+ const reveal=personal&&!compact;
  const title=kids?({mafia_boss:'قائد الفريق الغامض',mafia:'الفريق الغامض',doctor:'الطبيب',detective:'المحقق',citizen:'المواطن'}[role]):role==='mafia_boss'?'زعيم المافيا':roleLabel(role).split(' / ')[0];
  const teammates=personal&&mafiaRoleClient(role)?(game.me.mafiaTeam||[]).filter(p=>p.id!==game.me.id):[];
  const teamKey=escapeHtml(`mafia-team-${game?.code}-${game?.matchId}-${game?.me?.id}`);
@@ -35,7 +63,7 @@ function interactiveRoleCard(role, {personal=false, compact=false, image='', ope
  const teamName=role==='serial_killer'||role==='jester'?'الفريق المستقل':detailedRoleRules[role]?.[0]||'';
  const teamCapsule=personal?`<span class="personal-team-capsule">${escapeHtml(teamName)}</span>`:'';
  const identity=`<header class="role-identity"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(detailedRoleRules[role]?.[0]||'')}</span>${review?`<span class="review-role-count" data-no-translate aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span>`:''}</header>`;
- const article=`<article class="role-reader turning-role ${kids?'kids-role-card':''} ${personal?'personal-role-card':''} ${compact?'compact':''}" ${review?`data-review-role="${role}"`:''} data-view="${open?'details':'image'}" style="--role-art:url('${image}')" role="button" tabindex="0" aria-label="${label}، اضغط لقلب الكرت" aria-pressed="${open}" onclick="selectRoleView(this,this.dataset.view!=='details')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectRoleView(this,this.dataset.view!=='details')}"><div class="role-turn-inner"><div class="role-image-view" aria-hidden="${open}"><img src="${image}" alt="${label}" width="1024" height="1536" loading="lazy" decoding="async">${teamCapsule}${personal?'':'<span class="role-turn-hint">اضغط الكرت لقراءة الدور ↻</span>'}</div><div class="role-details-view" aria-hidden="${!open}">${teamCapsule}<div class="personal-card-properties">${detailedRoleProperties(role,personal)}</div>${personal?'':'<span class="role-turn-hint">مرّر لقراءة المزيد · اضغط للعودة ↻</span>'}</div></div></article>`;
+ const article=`<article class="role-reader turning-role ${kids?'kids-role-card':''} ${personal?'personal-role-card':''} ${compact?'compact':''}" ${review?`data-review-role="${role}"`:''} data-view="${open?'details':'image'}" style="--role-art:none" role="button" tabindex="0" aria-label="${label}، اضغط لقلب الكرت" aria-pressed="${open}" onclick="selectRoleView(this,this.dataset.view!=='details')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectRoleView(this,this.dataset.view!=='details')}"><div class="role-turn-inner"><div class="role-image-view" aria-hidden="${open}"><img src="${preview}" ${preview===image?'':`data-full="${image}"`} alt="${label}" width="512" height="768" loading="${reveal?'eager':'lazy'}" fetchpriority="${reveal?'high':'auto'}" decoding="async" onload="roleArtReady(this)" onerror="retryRoleArt(this)"><span class="role-art-label" aria-hidden="true">${escapeHtml(title)}</span>${teamCapsule}${personal?'':'<span class="role-turn-hint">اضغط الكرت لقراءة الدور ↻</span>'}</div><div class="role-details-view" aria-hidden="${!open}">${teamCapsule}<div class="personal-card-properties">${detailedRoleProperties(role,personal)}</div>${personal?'':'<span class="role-turn-hint">مرّر لقراءة المزيد · اضغط للعودة ↻</span>'}</div></div></article>`;
  return `<section class="role-presentation ${review?'review-role-presentation':''}">${personal?article+team:identity+team+article}</section>`;
 }
 let homeGalleryObserver;
@@ -50,15 +78,22 @@ function mountHomeCharacters() {
 }
 let homeCardIndex=0, homeCardPointer=null, homeCardWheelAt=0;
 const homeCardRoles=['mafia_boss','detective','mafia','citizen','framed_citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
+function homeCardOffset(index,position){
+ const count=homeCardRoles.length;
+ return ((index-position+count*1.5)%count+count)%count-count/2;
+}
 function homeCharacters() {
- return `<section class="home-carousel" aria-label="شخصيات اللعبة — اسحب للتنقل أو استخدم الأسهم" tabindex="0" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();moveHomeCard(1)}if(event.key==='ArrowRight'){event.preventDefault();moveHomeCard(-1)}"><div class="home-carousel-stage" onpointerdown="startHomeCardDrag(event)" onpointermove="dragHomeCard(event)" onpointerup="endHomeCardDrag(event)" onpointercancel="endHomeCardDrag(event,true)" onlostpointercapture="if(homeCardPointer)endHomeCardDrag(event,true)" onwheel="wheelHomeCard(event)">${homeCardRoles.map((role,i)=>`<figure class="carousel-card" style="${homeCardStyle(i,homeCardIndex)}" aria-hidden="${i!==homeCardIndex}"><img src="${roleCardAsset(role,true)}" alt="${escapeHtml(roleLabel(role))}" width="512" height="768" draggable="false"></figure>`).join('')}</div><span class="home-carousel-announcement" aria-live="polite">${escapeHtml(roleLabel(homeCardRoles[homeCardIndex]))}</span></section>`;
+ return `<section class="home-carousel" aria-label="شخصيات اللعبة — اسحب للتنقل أو استخدم الأسهم" tabindex="0" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();moveHomeCard(1)}if(event.key==='ArrowRight'){event.preventDefault();moveHomeCard(-1)}"><div class="home-carousel-stage" onpointerdown="startHomeCardDrag(event)" onpointermove="dragHomeCard(event)" onpointerup="endHomeCardDrag(event)" onpointercancel="endHomeCardDrag(event,true)" onlostpointercapture="if(homeCardPointer)endHomeCardDrag(event,true)" onwheel="wheelHomeCard(event)">${homeCardRoles.map((role,i)=>`<figure class="carousel-card" style="${homeCardStyle(i,homeCardIndex)}" aria-hidden="${i!==homeCardIndex}"><img ${Math.abs(homeCardOffset(i,homeCardIndex))<2?'src':'data-src'}="${roleCardAsset(role,true)}" alt="${escapeHtml(roleLabel(role))}" width="512" height="768" draggable="false"></figure>`).join('')}</div><span class="home-carousel-announcement" aria-live="polite">${escapeHtml(roleLabel(homeCardRoles[homeCardIndex]))}</span></section>`;
 }
 function homeCardStyle(index,position){
- const count=homeCardRoles.length, offset=((index-position+count*1.5)%count+count)%count-count/2, distance=Math.abs(offset);
+ const offset=homeCardOffset(index,position), distance=Math.abs(offset);
  return `transform:translateX(${ -50+offset*73 }%) translateY(${Math.min(distance,2)*8}%) rotate(${offset*10}deg) scale(${Math.max(.7,1-distance*.12)});opacity:${Math.max(0,Math.min(1,2-distance))};z-index:${Math.round(100-distance*10)}`;
 }
 function paintHomeCards(position){
- document.querySelectorAll('.home-carousel .carousel-card').forEach((card,i)=>{card.style.cssText=homeCardStyle(i,position);card.setAttribute('aria-hidden',String(i!==homeCardIndex));});
+ document.querySelectorAll('.home-carousel .carousel-card').forEach((card,i)=>{
+   const img=card.querySelector('img[data-src]');
+   if(img&&Math.abs(homeCardOffset(i,position))<2){img.src=img.dataset.src;delete img.dataset.src;}
+   card.style.cssText=homeCardStyle(i,position);card.setAttribute('aria-hidden',String(i!==homeCardIndex));});
 }
 function moveHomeCard(step) {
  homeCardIndex=((homeCardIndex+step)%homeCardRoles.length+homeCardRoles.length)%homeCardRoles.length;

@@ -676,12 +676,40 @@ function syncRoleScrollHint(card){
 function cardsUseKidsMode(){
  return game?.phase==='lobby' ? enabledRoles.kids_mode===true : game?.enabledRoles?.kids_mode===true;
 }
+function roleArtReady(img){
+ const reader=img.closest('.role-reader');
+ if(!reader||!img.isConnected)return;
+ reader.style.setProperty('--role-art','url("'+img.currentSrc+'")');
+ reader.classList.add('art-ready');
+ // Keep the thumbnail in place until the larger copy has decoded.
+ const scale=Math.min(img.clientWidth/img.naturalWidth,img.clientHeight/img.naturalHeight);
+ if(img.dataset.full&&scale>1.2&&!navigator.connection?.saveData){
+   const large=new Image();
+   large.fetchPriority='low';
+   large.src=img.dataset.full;
+   large.decode().then(()=>{
+     if(img.isConnected&&img.dataset.full===large.getAttribute('src')){
+       delete img.dataset.full;
+       img.src=large.src;
+     }
+   }).catch(()=>{});
+ }
+}
+function retryRoleArt(img){
+ if(!img.dataset.full)return;
+ const fallback=img.dataset.full;
+ delete img.dataset.full;
+ img.src=fallback;
+}
 function interactiveRoleCard(role, {personal=false, compact=false, image='', open=false, review=false, count=0}={}) {
  if(review)open=reviewCardViews.get(role)===true;
  const label=escapeHtml(roleLabel(role));
  const kids=(personal?game?.enabledRoles?.kids_mode===true:cardsUseKidsMode())&&kidsCardRoles.has(role);
  const art=roleCardAsset(role,false,kids);
  image = kids?art:(!image||image.includes('/role-cards-kids/')?art:image);
+ // Kids artwork is already under 81 KB. Avoid a second download.
+ const preview=!kids&&image===art?roleCardAsset(role,true):image;
+ const reveal=personal&&!compact;
  const title=kids?({mafia_boss:'قائد الفريق الغامض',mafia:'الفريق الغامض',doctor:'الطبيب',detective:'المحقق',citizen:'المواطن'}[role]):role==='mafia_boss'?'زعيم المافيا':roleLabel(role).split(' / ')[0];
  const teammates=personal&&mafiaRoleClient(role)?(game.me.mafiaTeam||[]).filter(p=>p.id!==game.me.id):[];
  const teamKey=escapeHtml(`mafia-team-${game?.code}-${game?.matchId}-${game?.me?.id}`);
@@ -689,7 +717,7 @@ function interactiveRoleCard(role, {personal=false, compact=false, image='', ope
  const teamName=role==='serial_killer'||role==='jester'?'الفريق المستقل':detailedRoleRules[role]?.[0]||'';
  const teamCapsule=personal?`<span class="personal-team-capsule">${escapeHtml(teamName)}</span>`:'';
  const identity=`<header class="role-identity"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(detailedRoleRules[role]?.[0]||'')}</span>${review?`<span class="review-role-count" data-no-translate aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span>`:''}</header>`;
- const article=`<article class="role-reader turning-role ${kids?'kids-role-card':''} ${personal?'personal-role-card':''} ${compact?'compact':''}" ${review?`data-review-role="${role}"`:''} data-view="${open?'details':'image'}" style="--role-art:url('${image}')" role="button" tabindex="0" aria-label="${label}، اضغط لقلب الكرت" aria-pressed="${open}" onclick="selectRoleView(this,this.dataset.view!=='details')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectRoleView(this,this.dataset.view!=='details')}"><div class="role-turn-inner"><div class="role-image-view" aria-hidden="${open}"><img src="${image}" alt="${label}" width="1024" height="1536" loading="lazy" decoding="async">${teamCapsule}${personal?'':'<span class="role-turn-hint">اضغط الكرت لقراءة الدور ↻</span>'}</div><div class="role-details-view" aria-hidden="${!open}">${teamCapsule}<div class="personal-card-properties">${detailedRoleProperties(role,personal)}</div>${personal?'':'<span class="role-turn-hint">مرّر لقراءة المزيد · اضغط للعودة ↻</span>'}</div></div></article>`;
+ const article=`<article class="role-reader turning-role ${kids?'kids-role-card':''} ${personal?'personal-role-card':''} ${compact?'compact':''}" ${review?`data-review-role="${role}"`:''} data-view="${open?'details':'image'}" style="--role-art:none" role="button" tabindex="0" aria-label="${label}، اضغط لقلب الكرت" aria-pressed="${open}" onclick="selectRoleView(this,this.dataset.view!=='details')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectRoleView(this,this.dataset.view!=='details')}"><div class="role-turn-inner"><div class="role-image-view" aria-hidden="${open}"><img src="${preview}" ${preview===image?'':`data-full="${image}"`} alt="${label}" width="512" height="768" loading="${reveal?'eager':'lazy'}" fetchpriority="${reveal?'high':'auto'}" decoding="async" onload="roleArtReady(this)" onerror="retryRoleArt(this)"><span class="role-art-label" aria-hidden="true">${escapeHtml(title)}</span>${teamCapsule}${personal?'':'<span class="role-turn-hint">اضغط الكرت لقراءة الدور ↻</span>'}</div><div class="role-details-view" aria-hidden="${!open}">${teamCapsule}<div class="personal-card-properties">${detailedRoleProperties(role,personal)}</div>${personal?'':'<span class="role-turn-hint">مرّر لقراءة المزيد · اضغط للعودة ↻</span>'}</div></div></article>`;
  return `<section class="role-presentation ${review?'review-role-presentation':''}">${personal?article+team:identity+team+article}</section>`;
 }
 let homeGalleryObserver;
@@ -704,15 +732,22 @@ function mountHomeCharacters() {
 }
 let homeCardIndex=0, homeCardPointer=null, homeCardWheelAt=0;
 const homeCardRoles=['mafia_boss','detective','mafia','citizen','framed_citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
+function homeCardOffset(index,position){
+ const count=homeCardRoles.length;
+ return ((index-position+count*1.5)%count+count)%count-count/2;
+}
 function homeCharacters() {
- return `<section class="home-carousel" aria-label="شخصيات اللعبة — اسحب للتنقل أو استخدم الأسهم" tabindex="0" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();moveHomeCard(1)}if(event.key==='ArrowRight'){event.preventDefault();moveHomeCard(-1)}"><div class="home-carousel-stage" onpointerdown="startHomeCardDrag(event)" onpointermove="dragHomeCard(event)" onpointerup="endHomeCardDrag(event)" onpointercancel="endHomeCardDrag(event,true)" onlostpointercapture="if(homeCardPointer)endHomeCardDrag(event,true)" onwheel="wheelHomeCard(event)">${homeCardRoles.map((role,i)=>`<figure class="carousel-card" style="${homeCardStyle(i,homeCardIndex)}" aria-hidden="${i!==homeCardIndex}"><img src="${roleCardAsset(role,true)}" alt="${escapeHtml(roleLabel(role))}" width="512" height="768" draggable="false"></figure>`).join('')}</div><span class="home-carousel-announcement" aria-live="polite">${escapeHtml(roleLabel(homeCardRoles[homeCardIndex]))}</span></section>`;
+ return `<section class="home-carousel" aria-label="شخصيات اللعبة — اسحب للتنقل أو استخدم الأسهم" tabindex="0" onkeydown="if(event.key==='ArrowLeft'){event.preventDefault();moveHomeCard(1)}if(event.key==='ArrowRight'){event.preventDefault();moveHomeCard(-1)}"><div class="home-carousel-stage" onpointerdown="startHomeCardDrag(event)" onpointermove="dragHomeCard(event)" onpointerup="endHomeCardDrag(event)" onpointercancel="endHomeCardDrag(event,true)" onlostpointercapture="if(homeCardPointer)endHomeCardDrag(event,true)" onwheel="wheelHomeCard(event)">${homeCardRoles.map((role,i)=>`<figure class="carousel-card" style="${homeCardStyle(i,homeCardIndex)}" aria-hidden="${i!==homeCardIndex}"><img ${Math.abs(homeCardOffset(i,homeCardIndex))<2?'src':'data-src'}="${roleCardAsset(role,true)}" alt="${escapeHtml(roleLabel(role))}" width="512" height="768" draggable="false"></figure>`).join('')}</div><span class="home-carousel-announcement" aria-live="polite">${escapeHtml(roleLabel(homeCardRoles[homeCardIndex]))}</span></section>`;
 }
 function homeCardStyle(index,position){
- const count=homeCardRoles.length, offset=((index-position+count*1.5)%count+count)%count-count/2, distance=Math.abs(offset);
+ const offset=homeCardOffset(index,position), distance=Math.abs(offset);
  return `transform:translateX(${ -50+offset*73 }%) translateY(${Math.min(distance,2)*8}%) rotate(${offset*10}deg) scale(${Math.max(.7,1-distance*.12)});opacity:${Math.max(0,Math.min(1,2-distance))};z-index:${Math.round(100-distance*10)}`;
 }
 function paintHomeCards(position){
- document.querySelectorAll('.home-carousel .carousel-card').forEach((card,i)=>{card.style.cssText=homeCardStyle(i,position);card.setAttribute('aria-hidden',String(i!==homeCardIndex));});
+ document.querySelectorAll('.home-carousel .carousel-card').forEach((card,i)=>{
+   const img=card.querySelector('img[data-src]');
+   if(img&&Math.abs(homeCardOffset(i,position))<2){img.src=img.dataset.src;delete img.dataset.src;}
+   card.style.cssText=homeCardStyle(i,position);card.setAttribute('aria-hidden',String(i!==homeCardIndex));});
 }
 function moveHomeCard(step) {
  homeCardIndex=((homeCardIndex+step)%homeCardRoles.length+homeCardRoles.length)%homeCardRoles.length;
@@ -1147,7 +1182,7 @@ function startPolling(host) {
 }
 
 let persuasionSending = false;
-function matchMomentCard(moment) {
+function matchMomentCard(moment,display=false) {
   if (!moment) return '';
   const t=discussionText;
   const descriptions={
@@ -1159,7 +1194,7 @@ function matchMomentCard(moment) {
     hostile_exit:t('التصويت أخرج واحدًا من خصوم الشعب.','The vote eliminated a village opponent.'),
     vote_exit:t('الطاولة صوّتت وأخرجت لاعبًا.','The table voted a player out.')
   };
-  return `<div class="recap-moment"><h3>${t('لحظة المباراة','Match moment')} · ${t('الجولة','Round')} ${moment.round}</h3><strong>${descriptions[moment.kind]}</strong></div>`;
+  return `<div class="recap-moment"><h3>${t('لحظة المباراة','Match moment')}${display||moment.round!==game.round?` · ${t('الجولة','Round')} ${moment.round}`:''}</h3><strong>${descriptions[moment.kind]}</strong></div>`;
 }
 
 function persuasionCard(poll, display) {
@@ -1240,7 +1275,7 @@ function ratingIdentity(player) {
     <div>${name}<span class="rating-role">${escapeHtml(label)}</span></div>`;
 }
 
-function ratingCards(players,source=players) {
+function ratingCards(players,source=players,page=null) {
   const t=discussionText;
   const metric=(label,value)=>`<div><dt>${label}</dt><dd><bdi dir="ltr">${value}</bdi></dd></div>`;
   const highlights = {
@@ -1259,7 +1294,7 @@ function ratingCards(players,source=players) {
     const participationOnly = p.score!==null && !(p.judged ?? p.assessed) && !p.uses && !p.helped && !p.harmed;
     const open=p.decisions ? `<button class="rating-open" type="button" aria-haspopup="dialog" onclick="openReviewDetail(${source.indexOf(p)})" aria-label="${t('تفاصيل','Details for')} ${escapeHtml(p.name)}">${t('التفاصيل','Details')} <span aria-hidden="true">↗</span></button>` : '';
     const accuracy = p.aimed ? Math.round(100*p.hits/p.aimed)+'% ('+p.hits+'/'+p.aimed+')' : '';
-    return `<li class="rating-card">
+    return `<li class="rating-card"${page!==null&&Math.floor(index/3)!==page?' hidden':''}>
       <div class="rating-title">${ratingIdentity(p)}${score}</div>
       ${p.score!==null ? `<div class="rating-track" aria-hidden="true"><div style="width:${10*p.score}%"></div></div>` : ''}
       <dl class="rating-metrics">
@@ -1318,7 +1353,64 @@ function recapRounds(review){
   const phases={night:t('الليل','Night'),vote:t('التصويت','Voting'),nomination:t('الترشيح','Nomination'),verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Final shot'),outcome:t('النهاية','Result')};
   return [...rounds].sort(([a],[b])=>a-b).map(([round,seen])=>`<li><b>${t('الجولة','Round')} ${round}</b>${Object.keys(phases).filter(key=>seen.has(key)).map(key=>phases[key]).join(' · ')}</li>`).join('');
 }
-function matchReviewCard(display=false) {
+function recapControls(){
+  if(game?.phase!=='finished'||!document.querySelector('#app .recap-host-tools'))return;
+  const t=discussionText;
+  openSheet(t('تحكّم بالمباراة','Match controls'),`<div class="recap-menu" data-no-translate>
+    <button class="btn wide" onclick="closeSheet();returnToLobby()">${t('العودة للردهة وتغيير اللاعبين','Lobby and players')}</button>
+    <button class="btn wide" onclick="closeSheet();openRecapDisplay()">${t('وضع العرض','Presentation view')}</button>
+    <button class="btn wide" onclick="closeSheet();shareResult()">${t('مشاركة النتيجة','Share result')}</button>
+    ${delegatedHostMode?'<button class="btn wide" onclick="closeSheet();toggleDelegatedHost()">'+t('العودة لمقعدي','Back to my seat')+'</button>':''}
+    <button class="btn wide" onclick="closeSheet();home()">${t('الرئيسية','Home')}</button>
+  </div>`);
+  document.querySelector('.recap-menu').dataset.match=recapKey();
+}
+
+let recapLogPage={};
+function recapLog(step=0){
+  const t=discussionText,key=recapKey(),limit=3;
+  const page=key===recapLogPage.key?Math.max(0,recapLogPage.page+step):0;
+  const rows=historyCards(page*limit,limit);
+  if(!rows&&page){recapLogPage={};return recapLog();}
+  recapLogPage={key,page};
+  if(!rows)return '';
+  const pages=Math.ceil(localHistory.length/limit);
+  return `<div class="recap-log-title"><h3>${t('سجل المباراة','Match log')}</h3>
+    ${pages>1?`<button type="button" onclick="turnRecapLog(-1)" ${page?'':'disabled'}>${t('أحدث','Newer')}</button>
+      <bdi dir="ltr" role="status">${page+1} / ${pages}</bdi>
+      <button type="button" onclick="turnRecapLog(1)" ${page+1<pages?'':'disabled'}>${t('أقدم','Older')}</button>`:''}</div>
+    <div class="timeline">${rows}</div>`;
+}
+function turnRecapLog(step){
+  const log=document.querySelector('#app .recap-log');
+  if(!log||game?.phase!=='finished'||recapLogPage.key!==recapKey())return;
+  log.innerHTML=recapLog(step);
+  const buttons=log.querySelectorAll('button');
+  const next=buttons[step>0?1:0];
+  (next?.disabled?buttons[step>0?0:1]:next)?.focus({preventScroll:true});
+}
+let scorePage={};
+function scoreControls(count){
+  const key=recapKey(),pages=Math.ceil(count/3),t=discussionText;
+  if(scorePage.key!==key||scorePage.page>=pages)scorePage={key,page:0};
+  if(pages<=1)return '';
+  return `<div class="recap-pages" data-score-pages>
+    <button type="button" onclick="turnScores(-1)">${t('السابق','Previous')}</button>
+    <bdi dir="ltr" role="status">${scorePage.page+1} / ${pages}</bdi>
+    <button type="button" onclick="turnScores(1)">${t('التالي','Next')}</button>
+  </div>`;
+}
+function turnScores(step){
+  const pane=document.querySelector('#app [data-pane-review="scores"]');
+  if(!pane||game?.phase!=='finished'||scorePage.key!==recapKey())return;
+  const cards=pane.querySelectorAll('.rating-card');
+  const pages=Math.ceil(cards.length/3);
+  if(pages<2)return;
+  scorePage.page=(scorePage.page+step+pages)%pages;
+  cards.forEach((card,i)=>card.hidden=Math.floor(i/3)!==scorePage.page);
+  pane.querySelector('[data-score-pages] [role=status]').textContent=(scorePage.page+1)+' / '+pages;
+}
+function matchReviewCard(display=false,controller=false) {
   const review=game.matchReview;
   if (game.phase!=='finished' || !review) return '';
   const {votes,exits,players}=review;
@@ -1335,6 +1427,7 @@ function matchReviewCard(display=false) {
   const current=resultPage.key===recapKey()?resultPage.page:'result';
   const pane=id=>'data-pane-review="'+id+'"'+(current===id?'':' hidden');
   const tabs=[['result',t('النتيجة','Result')],['scores',t('التقييم','Ratings')],['stats',t('الإحصائيات','Stats')],['events',t('الأحداث','Events')]];
+  const log=controller&&!display?recapLog():'';
   const events=display?'':(typeof watchTimeline==='function'?watchTimeline():'');
   const phases=display?'':recapRounds(review);
   const mine=game.me&&!game.canControl?players.find(p=>p.id===game.me.id):null;
@@ -1344,27 +1437,31 @@ function matchReviewCard(display=false) {
         <div class="recap-kicker">${t('ملخص المباراة','Match recap')} · ${t('الجولة','Round')} ${game.round}</div>
         <h2>${recapWinner()}</h2>
       </div>
-      ${matchMomentCard(review.moment)}
-      ${display ? '' : `<button class="recap-expand" onclick="openRecapDisplay()">${window.mafiaIcons?.svg("expand") || ""} ${t('وضع العرض','Presentation view')}</button>`}
+      ${matchMomentCard(review.moment,display)}
+      ${controller?`<div class="recap-host-tools">
+        <button class="btn red" type="button" onclick="startGame()">↻ ${t('إعادة مباراة','Play again')}</button>
+        <button class="btn" type="button" aria-haspopup="dialog" onclick="recapControls()">${t('تحكّم','Controls')} <span aria-hidden="true">⌄</span></button>
+      </div>`:display ? '' : `<button class="recap-expand" onclick="openRecapDisplay()">${window.mafiaIcons?.svg("expand") || ""} ${t('وضع العرض','Presentation view')}</button>`}
     </div>
     ${display?`<div class="recap-overview">${voting}${eliminations}${persuasionCard(review.persuasion,true)}</div>`:`
       <nav class="recap-tabs" aria-label="${t('ملخص المباراة','Match recap')}">${tabs.map(([key,label])=>`<button type="button" data-section="${key}" onclick="selectRecapTab(this)" aria-pressed="${current===key}">${label}</button>`).join('')}</nav>
       <section ${pane('result')}>
         ${scoringPodium(ranked)}
-        ${mine?.decisions?`<button type="button" class="btn my-review" onclick="openReviewDetail(${players.indexOf(mine)})">${t('شوف تحليل أدائك','Review your decisions')} ↗</button>`:''}
         ${persuasionCard(review.persuasion,false)}
+        ${mine?.decisions?`<button type="button" class="btn my-review" onclick="openReviewDetail(${players.indexOf(mine)})">${t('شوف تحليل أدائك','Review your decisions')} ↗</button>`:''}
       </section>
       <section ${pane('stats')}><div class="recap-overview">${voting}${eliminations}</div></section>
       <section ${pane('events')}>
-        ${!window.matchStudio?'':`<button class="btn" type="button" onclick="deviceTools.menu('studio')">${t('إعادة الجولات وبطاقات النتائج','Replay & result cards')}</button>`}
+        ${!window.matchStudio?'':`<button class="btn recap-replay" type="button" onclick="deviceTools.menu('studio')">${t('إعادة الجولات وبطاقات النتائج','Replay & result cards')}</button>`}
         ${recapHistory(review)}
-        ${events||(phases?'<ol class="watch-timeline">'+phases+'</ol>':'<p>'+t('ما في أحداث مسجلة','No events recorded')+'</p>')}
+        ${log?`<section class="recap-log">${log}</section>`:events||(phases?'<ol class="watch-timeline">'+phases+'</ol>':'<p>'+t('ما في أحداث مسجلة','No events recorded')+'</p>')}
       </section>
       <section ${pane('scores')}>`}
 
     <div class="rating-heading">
       <h3>${t('تقييم كل لاعب','Player ratings')}</h3>
       ${review.awards?.length ? `<button class="award-open" type="button" onclick="openReviewDetail(-1)" aria-haspopup="dialog">${window.mafiaIcons?.svg("trophy") || ""} ${t('جوائز المباراة','Match awards')}</button>` : ''}
+      ${display?'':scoreControls(players.length)}
       ${display && players.length>6 ? `<div class="recap-pages">
         <button type="button" onclick="changeRecapPage(-1)">${t('السابق','Previous')}</button>
         <bdi dir="ltr" role="status"></bdi>
@@ -1372,7 +1469,7 @@ function matchReviewCard(display=false) {
       </div>` : ''}
       ${display ? '' : `<details class="rating-guide" data-disclosure-key="recap-guide"><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p class="muted">${review.awards ? ratingRules() : t('الدرجة من ١٠. نحسب المشاركة في التصويت والقرارات الليلية المسجّلة. عند اختيار أهداف مع الشعب أو المافيا، نصف الدرجة للمشاركة ونصفها لاختيار خصم. هدف الشعب المافيا أو القاتل، وهدف المافيا لاعب خارج فريقها. يُحسب الفريق وقت التصويت. الامتناع المتعمّد يُحسب مشاركة.','Out of 10. Participation counts votes and recorded night decisions. When voting as village or Mafia, participation and targeting opponents each count half. Village targets Mafia or serial killers. Mafia targets non-Mafia players. An explicit abstention counts as participation.')}</p></details>`}
     </div>
-    ${ratingCards(display?players:ranked,players)}
+    ${ratingCards(display?players:ranked,players,display?null:scorePage.page)}
     ${display ? '' : '</section>'}
   </section>`;
 }
@@ -1541,10 +1638,10 @@ function rememberEvent() {
   localHistory = localHistory.slice(-30);
   localStorage.setItem(`mafia-history-${game.code}`, JSON.stringify(localHistory));
 }
-function historyCards() {
+function historyCards(offset=0,limit=Infinity) {
   syncHistoryMatch();
   if (!localHistory.length) localHistory = JSON.parse(localStorage.getItem(`mafia-history-${game.code}`) || '[]');
-  return localHistory.slice().reverse().map((item) => `<div class="timeline-item"><b>${phaseIcon(item.phase)} الجولة ${item.round || 1}</b><span>${String(item.event || '').split(',').map((e) => eventText[e] || e).join(' • ')}</span></div>`).join('');
+  return localHistory.slice().reverse().slice(offset,offset+limit).map((item) => `<div class="timeline-item"><b>${phaseIcon(item.phase)} الجولة ${item.round || 1}</b><span>${String(item.event || '').split(',').map((e) => eventText[e] || e).join(' • ')}</span></div>`).join('');
 }
 
 function roleDistribution() {
@@ -1838,6 +1935,10 @@ function renderHostContent() {
   if (game.phase === 'vote') {
     const alive = alivePlayers().length;
     $('#app').innerHTML = `${phaseBar()}<div class="grid"><div class="card hero"><div class="role-title">${game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div><div class="counter">${game.voteCount} / ${alive}</div><p>بعد انتهاء المهلة يستطيع المضيف كشف النتيجة؛ غير المصوّت يُحسب ممتنعًا.</p><button class="btn red wide" ${game.voteCount < alive && !phaseTimeExpired() ? 'disabled' : ''} data-timeout-action="resolveVote" onclick="hostAction('resolveVote')">كشف النتيجة</button></div><div class="card"><h2>اللاعبون</h2><div class="players">${playerList(false)}</div></div></div>`;
+    return;
+  }
+  if(game.phase==='finished'&&game.matchReview){
+    $('#app').innerHTML=phaseBar()+matchReviewCard(false,true);
     return;
   }
   const fallback = game.matchReview ? '' : `<div class="card hero"><div class="role-title">${winnerTitle()}</div>
@@ -2704,6 +2805,13 @@ function renderWithNotices(content,controller=false) {
     if(!document.getElementById('publicVotesNotice'))$('#app').insertAdjacentHTML('beforeend',publicVotesCard());
     for(const element of app.querySelectorAll('.vote-count-details[data-disclosure-key]'))if(disclosures.has(element.dataset.disclosureKey))element.open=disclosures.get(element.dataset.disclosureKey);
     if(!document.getElementById('eliminationNotice'))$('#app').insertAdjacentHTML('afterbegin',eliminationNotice(app.querySelector('.watch-seat')?game.me?.id:null));
+    const menu=document.querySelector('.recap-menu');
+    if(menu&&(!controller||game?.phase!=='finished'||!game.matchReview||menu.dataset.match!==recapKey()))closeSheet();
+    const events=game?.phase==='finished'&&game.matchReview&&app.querySelector('.recap [data-pane-review="events"]');
+    if(events){
+      const notices=app.querySelectorAll(':scope > #eliminationNotice,:scope > #voteSummaryNotice,:scope > #publicVotesNotice');
+      events.prepend(...notices);
+    }
     if(document.getElementById('recapDisplay') || document.getElementById('reviewDetail'))syncRecapDisplay();
     if(!showVictoryEffect())showEliminationEffect();
     if(game?.enabledRoles?.automatic_game&&game.me?.alive&&['day','trial'].includes(game.phase)){
@@ -2839,9 +2947,9 @@ function enhanceJourney(controller){
     $('#app').prepend(phaseBarElement);
   }
   const elimination=document.getElementById('eliminationNotice');
-  if(elimination&&phaseBarElement&&!elimination.closest('.morning-results'))phaseBarElement.insertAdjacentElement('afterend',elimination);
+  if(elimination&&phaseBarElement&&!elimination.closest('.morning-results,.recap'))phaseBarElement.insertAdjacentElement('afterend',elimination);
   const voteSummary=document.getElementById('voteSummaryNotice');
-  if(voteSummary)($('#app .morning-aside')||$('#app')).append(voteSummary);
+  if(voteSummary&&!voteSummary.closest('.recap'))($('#app .morning-aside')||$('#app')).append(voteSummary);
   if(!controller&&!document.getElementById('playerStepStatus')){
     const statusHtml=playerStepStatus();
     if(statusHtml){const holder=document.createElement('div');holder.innerHTML=statusHtml;const status=holder.firstElementChild;status.id='playerStepStatus';document.querySelector('#app .phase-bar').insertAdjacentElement('afterend',status);}

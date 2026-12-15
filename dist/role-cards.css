@@ -152,3 +152,10 @@ body:has(.personal-role-reveal) .role-acknowledge .btn{min-height:44px;padding-b
 .personal-role-card .role-rule-item p{margin:0 0 12px}
 @media(max-width:600px){body:has(.personal-role-reveal) .personal-role-reveal .role-reader.turning-role{max-height:calc(150vw - 48px)}}
 @media(max-height:680px){body:has(.personal-role-reveal) .header{min-height:32px;margin-bottom:4px;padding-bottom:2px}body:has(.personal-role-reveal) .header .brand img{width:28px;height:28px}body:has(.personal-role-reveal) .header .logo{font-size:18px}body:has(.personal-role-reveal) .room-tag{font-size:11px;padding:3px 8px}body:has(.personal-role-reveal) .phase-bar{padding-block:4px!important}}
+/* Keep the revealed card readable even offline. */
+body main #app .turning-role .role-art-label,.turning-role .role-art-label{
+ position:absolute;inset:0;z-index:1;display:grid;place-items:center;padding:18px;text-align:center;
+ color:#f3ce8b!important;background:radial-gradient(ellipse at center,#34291d,#101013 72%);
+ font:650 clamp(21px,6vw,30px)/1.65 Alexandria,system-ui,sans-serif;pointer-events:none
+}
+body main #app .turning-role.art-ready .role-art-label,.turning-role.art-ready .role-art-label{display:none!important}

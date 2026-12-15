@@ -13,10 +13,10 @@ function rememberEvent() {
   localHistory = localHistory.slice(-30);
   localStorage.setItem(`mafia-history-${game.code}`, JSON.stringify(localHistory));
 }
-function historyCards() {
+function historyCards(offset=0,limit=Infinity) {
   syncHistoryMatch();
   if (!localHistory.length) localHistory = JSON.parse(localStorage.getItem(`mafia-history-${game.code}`) || '[]');
-  return localHistory.slice().reverse().map((item) => `<div class="timeline-item"><b>${phaseIcon(item.phase)} الجولة ${item.round || 1}</b><span>${String(item.event || '').split(',').map((e) => eventText[e] || e).join(' • ')}</span></div>`).join('');
+  return localHistory.slice().reverse().slice(offset,offset+limit).map((item) => `<div class="timeline-item"><b>${phaseIcon(item.phase)} الجولة ${item.round || 1}</b><span>${String(item.event || '').split(',').map((e) => eventText[e] || e).join(' • ')}</span></div>`).join('');
 }
 
 function roleDistribution() {
@@ -310,6 +310,10 @@ function renderHostContent() {
   if (game.phase === 'vote') {
     const alive = alivePlayers().length;
     $('#app').innerHTML = `${phaseBar()}<div class="grid"><div class="card hero"><div class="role-title">${game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div><div class="counter">${game.voteCount} / ${alive}</div><p>بعد انتهاء المهلة يستطيع المضيف كشف النتيجة؛ غير المصوّت يُحسب ممتنعًا.</p><button class="btn red wide" ${game.voteCount < alive && !phaseTimeExpired() ? 'disabled' : ''} data-timeout-action="resolveVote" onclick="hostAction('resolveVote')">كشف النتيجة</button></div><div class="card"><h2>اللاعبون</h2><div class="players">${playerList(false)}</div></div></div>`;
+    return;
+  }
+  if(game.phase==='finished'&&game.matchReview){
+    $('#app').innerHTML=phaseBar()+matchReviewCard(false,true);
     return;
   }
   const fallback = game.matchReview ? '' : `<div class="card hero"><div class="role-title">${winnerTitle()}</div>

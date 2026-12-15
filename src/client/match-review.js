@@ -1,5 +1,5 @@
 let persuasionSending = false;
-function matchMomentCard(moment) {
+function matchMomentCard(moment,display=false) {
   if (!moment) return '';
   const t=discussionText;
   const descriptions={
@@ -11,7 +11,7 @@ function matchMomentCard(moment) {
     hostile_exit:t('التصويت أخرج واحدًا من خصوم الشعب.','The vote eliminated a village opponent.'),
     vote_exit:t('الطاولة صوّتت وأخرجت لاعبًا.','The table voted a player out.')
   };
-  return `<div class="recap-moment"><h3>${t('لحظة المباراة','Match moment')} · ${t('الجولة','Round')} ${moment.round}</h3><strong>${descriptions[moment.kind]}</strong></div>`;
+  return `<div class="recap-moment"><h3>${t('لحظة المباراة','Match moment')}${display||moment.round!==game.round?` · ${t('الجولة','Round')} ${moment.round}`:''}</h3><strong>${descriptions[moment.kind]}</strong></div>`;
 }
 
 function persuasionCard(poll, display) {
@@ -92,7 +92,7 @@ function ratingIdentity(player) {
     <div>${name}<span class="rating-role">${escapeHtml(label)}</span></div>`;
 }
 
-function ratingCards(players,source=players) {
+function ratingCards(players,source=players,page=null) {
   const t=discussionText;
   const metric=(label,value)=>`<div><dt>${label}</dt><dd><bdi dir="ltr">${value}</bdi></dd></div>`;
   const highlights = {
@@ -111,7 +111,7 @@ function ratingCards(players,source=players) {
     const participationOnly = p.score!==null && !(p.judged ?? p.assessed) && !p.uses && !p.helped && !p.harmed;
     const open=p.decisions ? `<button class="rating-open" type="button" aria-haspopup="dialog" onclick="openReviewDetail(${source.indexOf(p)})" aria-label="${t('تفاصيل','Details for')} ${escapeHtml(p.name)}">${t('التفاصيل','Details')} <span aria-hidden="true">↗</span></button>` : '';
     const accuracy = p.aimed ? Math.round(100*p.hits/p.aimed)+'% ('+p.hits+'/'+p.aimed+')' : '';
-    return `<li class="rating-card">
+    return `<li class="rating-card"${page!==null&&Math.floor(index/3)!==page?' hidden':''}>
       <div class="rating-title">${ratingIdentity(p)}${score}</div>
       ${p.score!==null ? `<div class="rating-track" aria-hidden="true"><div style="width:${10*p.score}%"></div></div>` : ''}
       <dl class="rating-metrics">
@@ -170,7 +170,64 @@ function recapRounds(review){
   const phases={night:t('الليل','Night'),vote:t('التصويت','Voting'),nomination:t('الترشيح','Nomination'),verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Final shot'),outcome:t('النهاية','Result')};
   return [...rounds].sort(([a],[b])=>a-b).map(([round,seen])=>`<li><b>${t('الجولة','Round')} ${round}</b>${Object.keys(phases).filter(key=>seen.has(key)).map(key=>phases[key]).join(' · ')}</li>`).join('');
 }
-function matchReviewCard(display=false) {
+function recapControls(){
+  if(game?.phase!=='finished'||!document.querySelector('#app .recap-host-tools'))return;
+  const t=discussionText;
+  openSheet(t('تحكّم بالمباراة','Match controls'),`<div class="recap-menu" data-no-translate>
+    <button class="btn wide" onclick="closeSheet();returnToLobby()">${t('العودة للردهة وتغيير اللاعبين','Lobby and players')}</button>
+    <button class="btn wide" onclick="closeSheet();openRecapDisplay()">${t('وضع العرض','Presentation view')}</button>
+    <button class="btn wide" onclick="closeSheet();shareResult()">${t('مشاركة النتيجة','Share result')}</button>
+    ${delegatedHostMode?'<button class="btn wide" onclick="closeSheet();toggleDelegatedHost()">'+t('العودة لمقعدي','Back to my seat')+'</button>':''}
+    <button class="btn wide" onclick="closeSheet();home()">${t('الرئيسية','Home')}</button>
+  </div>`);
+  document.querySelector('.recap-menu').dataset.match=recapKey();
+}
+
+let recapLogPage={};
+function recapLog(step=0){
+  const t=discussionText,key=recapKey(),limit=3;
+  const page=key===recapLogPage.key?Math.max(0,recapLogPage.page+step):0;
+  const rows=historyCards(page*limit,limit);
+  if(!rows&&page){recapLogPage={};return recapLog();}
+  recapLogPage={key,page};
+  if(!rows)return '';
+  const pages=Math.ceil(localHistory.length/limit);
+  return `<div class="recap-log-title"><h3>${t('سجل المباراة','Match log')}</h3>
+    ${pages>1?`<button type="button" onclick="turnRecapLog(-1)" ${page?'':'disabled'}>${t('أحدث','Newer')}</button>
+      <bdi dir="ltr" role="status">${page+1} / ${pages}</bdi>
+      <button type="button" onclick="turnRecapLog(1)" ${page+1<pages?'':'disabled'}>${t('أقدم','Older')}</button>`:''}</div>
+    <div class="timeline">${rows}</div>`;
+}
+function turnRecapLog(step){
+  const log=document.querySelector('#app .recap-log');
+  if(!log||game?.phase!=='finished'||recapLogPage.key!==recapKey())return;
+  log.innerHTML=recapLog(step);
+  const buttons=log.querySelectorAll('button');
+  const next=buttons[step>0?1:0];
+  (next?.disabled?buttons[step>0?0:1]:next)?.focus({preventScroll:true});
+}
+let scorePage={};
+function scoreControls(count){
+  const key=recapKey(),pages=Math.ceil(count/3),t=discussionText;
+  if(scorePage.key!==key||scorePage.page>=pages)scorePage={key,page:0};
+  if(pages<=1)return '';
+  return `<div class="recap-pages" data-score-pages>
+    <button type="button" onclick="turnScores(-1)">${t('السابق','Previous')}</button>
+    <bdi dir="ltr" role="status">${scorePage.page+1} / ${pages}</bdi>
+    <button type="button" onclick="turnScores(1)">${t('التالي','Next')}</button>
+  </div>`;
+}
+function turnScores(step){
+  const pane=document.querySelector('#app [data-pane-review="scores"]');
+  if(!pane||game?.phase!=='finished'||scorePage.key!==recapKey())return;
+  const cards=pane.querySelectorAll('.rating-card');
+  const pages=Math.ceil(cards.length/3);
+  if(pages<2)return;
+  scorePage.page=(scorePage.page+step+pages)%pages;
+  cards.forEach((card,i)=>card.hidden=Math.floor(i/3)!==scorePage.page);
+  pane.querySelector('[data-score-pages] [role=status]').textContent=(scorePage.page+1)+' / '+pages;
+}
+function matchReviewCard(display=false,controller=false) {
   const review=game.matchReview;
   if (game.phase!=='finished' || !review) return '';
   const {votes,exits,players}=review;
@@ -187,6 +244,7 @@ function matchReviewCard(display=false) {
   const current=resultPage.key===recapKey()?resultPage.page:'result';
   const pane=id=>'data-pane-review="'+id+'"'+(current===id?'':' hidden');
   const tabs=[['result',t('النتيجة','Result')],['scores',t('التقييم','Ratings')],['stats',t('الإحصائيات','Stats')],['events',t('الأحداث','Events')]];
+  const log=controller&&!display?recapLog():'';
   const events=display?'':(typeof watchTimeline==='function'?watchTimeline():'');
   const phases=display?'':recapRounds(review);
   const mine=game.me&&!game.canControl?players.find(p=>p.id===game.me.id):null;
@@ -196,27 +254,31 @@ function matchReviewCard(display=false) {
         <div class="recap-kicker">${t('ملخص المباراة','Match recap')} · ${t('الجولة','Round')} ${game.round}</div>
         <h2>${recapWinner()}</h2>
       </div>
-      ${matchMomentCard(review.moment)}
-      ${display ? '' : `<button class="recap-expand" onclick="openRecapDisplay()">${window.mafiaIcons?.svg("expand") || ""} ${t('وضع العرض','Presentation view')}</button>`}
+      ${matchMomentCard(review.moment,display)}
+      ${controller?`<div class="recap-host-tools">
+        <button class="btn red" type="button" onclick="startGame()">↻ ${t('إعادة مباراة','Play again')}</button>
+        <button class="btn" type="button" aria-haspopup="dialog" onclick="recapControls()">${t('تحكّم','Controls')} <span aria-hidden="true">⌄</span></button>
+      </div>`:display ? '' : `<button class="recap-expand" onclick="openRecapDisplay()">${window.mafiaIcons?.svg("expand") || ""} ${t('وضع العرض','Presentation view')}</button>`}
     </div>
     ${display?`<div class="recap-overview">${voting}${eliminations}${persuasionCard(review.persuasion,true)}</div>`:`
       <nav class="recap-tabs" aria-label="${t('ملخص المباراة','Match recap')}">${tabs.map(([key,label])=>`<button type="button" data-section="${key}" onclick="selectRecapTab(this)" aria-pressed="${current===key}">${label}</button>`).join('')}</nav>
       <section ${pane('result')}>
         ${scoringPodium(ranked)}
-        ${mine?.decisions?`<button type="button" class="btn my-review" onclick="openReviewDetail(${players.indexOf(mine)})">${t('شوف تحليل أدائك','Review your decisions')} ↗</button>`:''}
         ${persuasionCard(review.persuasion,false)}
+        ${mine?.decisions?`<button type="button" class="btn my-review" onclick="openReviewDetail(${players.indexOf(mine)})">${t('شوف تحليل أدائك','Review your decisions')} ↗</button>`:''}
       </section>
       <section ${pane('stats')}><div class="recap-overview">${voting}${eliminations}</div></section>
       <section ${pane('events')}>
-        ${!window.matchStudio?'':`<button class="btn" type="button" onclick="deviceTools.menu('studio')">${t('إعادة الجولات وبطاقات النتائج','Replay & result cards')}</button>`}
+        ${!window.matchStudio?'':`<button class="btn recap-replay" type="button" onclick="deviceTools.menu('studio')">${t('إعادة الجولات وبطاقات النتائج','Replay & result cards')}</button>`}
         ${recapHistory(review)}
-        ${events||(phases?'<ol class="watch-timeline">'+phases+'</ol>':'<p>'+t('ما في أحداث مسجلة','No events recorded')+'</p>')}
+        ${log?`<section class="recap-log">${log}</section>`:events||(phases?'<ol class="watch-timeline">'+phases+'</ol>':'<p>'+t('ما في أحداث مسجلة','No events recorded')+'</p>')}
       </section>
       <section ${pane('scores')}>`}
 
     <div class="rating-heading">
       <h3>${t('تقييم كل لاعب','Player ratings')}</h3>
       ${review.awards?.length ? `<button class="award-open" type="button" onclick="openReviewDetail(-1)" aria-haspopup="dialog">${window.mafiaIcons?.svg("trophy") || ""} ${t('جوائز المباراة','Match awards')}</button>` : ''}
+      ${display?'':scoreControls(players.length)}
       ${display && players.length>6 ? `<div class="recap-pages">
         <button type="button" onclick="changeRecapPage(-1)">${t('السابق','Previous')}</button>
         <bdi dir="ltr" role="status"></bdi>
@@ -224,7 +286,7 @@ function matchReviewCard(display=false) {
       </div>` : ''}
       ${display ? '' : `<details class="rating-guide" data-disclosure-key="recap-guide"><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p class="muted">${review.awards ? ratingRules() : t('الدرجة من ١٠. نحسب المشاركة في التصويت والقرارات الليلية المسجّلة. عند اختيار أهداف مع الشعب أو المافيا، نصف الدرجة للمشاركة ونصفها لاختيار خصم. هدف الشعب المافيا أو القاتل، وهدف المافيا لاعب خارج فريقها. يُحسب الفريق وقت التصويت. الامتناع المتعمّد يُحسب مشاركة.','Out of 10. Participation counts votes and recorded night decisions. When voting as village or Mafia, participation and targeting opponents each count half. Village targets Mafia or serial killers. Mafia targets non-Mafia players. An explicit abstention counts as participation.')}</p></details>`}
     </div>
-    ${ratingCards(display?players:ranked,players)}
+    ${ratingCards(display?players:ranked,players,display?null:scorePage.page)}
     ${display ? '' : '</section>'}
   </section>`;
 }
