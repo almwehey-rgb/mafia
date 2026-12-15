@@ -62,7 +62,7 @@ function phaseIcon(phase = game?.phase) { return ({ lobby: '🎴', reveal: '👁
 function phaseName(phase = game?.phase) { return ({ lobby: 'الانتظار', reveal: 'كشف الأدوار', night: 'الليل', day: 'الصباح', nomination: 'الترشيح', trial: 'المحاكمة', verdict: 'الحكم', vote: 'التصويت', paused: 'متوقفة مؤقتًا', finished: 'النهاية' })[phase] || ''; }
 function lobbyIcon(name){const paths={wait:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',admin:'<path d="M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6z"/><path d="m8 12 3 3 5-6"/>',leave:'<path d="M9 4H4v16h5M10 12h11m-4-4 4 4-4 4"/>',back:'<path d="M5 12h14m-6-6 6 6-6 6"/>'};return '<svg class="lobby-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[name]+'</svg>'}
 function backFromLobby(){pollingEpoch++;clearTimeout(pollTimer);closeSheet();document.querySelector('.player-tools')?.remove();game=null;if(hostAccessToken){renderHostHome();loadHostPreferences();}else renderHostLogin()}
-function phaseBar() { const controller=(hostToken||game?.me?.isHost)&&game;const live=controller&&!['lobby','finished'].includes(game.phase);const pause=live?`<button class="phase-pause" aria-label="${discussionText(game.phase==='paused'?'استكمال المباراة':'إيقاف مؤقت',game.phase==='paused'?'Resume game':'Pause game')}" onclick="hostAction('togglePause')">${game.phase==='paused'?'▶️':'⏸️'}</button>`:'';const restart=live?`<button class="phase-pause phase-restart" aria-label="${discussionText('إعادة القيم وتوزيع أدوار جديدة','Restart game and deal new roles')}" title="${discussionText('إعادة القيم','Restart game')}" onclick="restartGame()">↻<span>${discussionText('إعادة القيم','Restart')}</span></button>`:'';const admin=live?`<button class="phase-pause" aria-label="${discussionText('إدارة المباراة','Game management')}" onclick="showMatchTools()">🛡️</button>`:'';const back=delegatedHostMode?'<button class="phase-pause" onclick="toggleDelegatedHost()">👤</button>':'';return `<div class="phase-bar"><span class="phase-symbol">${game?.phase==='lobby'?lobbyIcon('wait'):phaseIcon()}</span><b class="phase-label">${phaseName()}</b>${game?.round ? `<small>الجولة ${game.round}</small>` : ''}${game&&!["lobby","finished"].includes(game.phase)?`<span class="phase-timer" id="phaseTimer" role="timer" aria-label="الوقت المتبقي / Time remaining">${phaseDuration}</span>`:''}${game?.phase==='lobby'?`<button class="phase-pause lobby-action lobby-back" onclick="backFromLobby()">${lobbyIcon('back')}<span>${discussionText('الرئيسية','Home')}</span></button>`:''}${restart}${pause}${admin}${hostToken?`<button class="phase-pause lobby-action" onclick="showAdminQR()" aria-label="وضع الأدمن الخاص">${lobbyIcon('admin')}<span>${discussionText('أدمن','Admin')}</span></button>`:''}${back}${!spectatorMode ? `<button class="phase-pause lobby-action lobby-exit" onclick="leaveRoom()" aria-label="مغادرة الغرفة">${lobbyIcon('leave')}<span>${discussionText('مغادرة','Leave')}</span></button>` : ""}</div>`; }
+function phaseBar() { const controller=(hostToken||game?.me?.isHost)&&game;const live=controller&&!['lobby','finished'].includes(game.phase);const pause=live?`<button class="phase-pause" aria-label="${discussionText(game.phase==='paused'?'استكمال المباراة':'إيقاف مؤقت',game.phase==='paused'?'Resume game':'Pause game')}" onclick="hostAction('togglePause')">${game.phase==='paused'?'▶️':'⏸️'}</button>`:'';const restart=live?`<button class="phase-pause phase-restart" aria-label="${discussionText('إعادة القيم وتوزيع أدوار جديدة','Restart game and deal new roles')}" title="${discussionText('إعادة القيم','Restart game')}" onclick="restartGame()">↻<span>${discussionText('إعادة القيم','Restart')}</span></button>`:'';const admin=live?`<button class="phase-pause" aria-label="${discussionText('إدارة المباراة','Game management')}" onclick="showMatchTools()">🛡️</button>`:'';const back=delegatedHostMode?'<button class="phase-pause" onclick="toggleDelegatedHost()">👤</button>':'';return `<div class="phase-bar"><span class="phase-symbol">${game?.phase==='lobby'?lobbyIcon('wait'):phaseIcon()}</span><b class="phase-label">${phaseName()}</b>${game?.round ? `<small>الجولة ${game.round}</small>` : ''}${game&&!["lobby","finished"].includes(game.phase)?`<span class="phase-timer" id="phaseTimer" role="timer" aria-label="الوقت المتبقي / Time remaining">${phaseDuration}</span>`:''}${game?.phase==='lobby'?`<button class="phase-pause lobby-action lobby-back" onclick="backFromLobby()">${lobbyIcon('back')}<span>${discussionText('الرئيسية','Home')}</span></button>`:''}${restart}${pause}${admin}${hostToken?`<button class="phase-pause lobby-action" onclick="showAdminQR()" aria-label="${discussionText('وضع الأدمن الخاص','Private admin mode')}">${lobbyIcon('admin')}<span>${discussionText('أدمن','Admin')}</span></button>`:''}${back}${!spectatorMode ? `<button class="phase-pause lobby-action lobby-exit" onclick="leaveRoom()" aria-label="مغادرة الغرفة">${lobbyIcon('leave')}<span>${discussionText('مغادرة','Leave')}</span></button>` : ""}</div>`; }
 function clientPhaseRemaining() {
   if(game?.enabledRoles?.automatic_game&&game.enabledRoles.action_deadline===false)return Infinity;
   const clock=game?.phaseClock;
@@ -347,8 +347,14 @@ function discardSavedSession(session){
 function nameOf(id) { return game?.players.find((player) => player.id === id)?.name || 'لاعب'; }
 function alivePlayers() { return game.players.filter((player) => player.alive); }
 function choiceButtons(players, action, options = {}) {
-  const picks=players.map((player) => `<button class="pick" aria-label="${escapeHtml(player.name)}${player.id===playerId?discussionText(' (أنت)',' (You)'):''}" data-initial="${escapeHtml(Array.from(String(player.name||'').trim())[0]||'')}" data-target="${escapeHtml(player.id)}" aria-pressed="${options.selected===player.id}" onclick="${action}(${jsArg(player.id)})">${options.icon || '👤'} ${escapeHtml(player.name)}${player.id === playerId ? ' (أنت / You)' : ''}</button>`).join('');
+  const picks=players.map((player) => `<button class="pick" aria-label="${seatNumber(player.id)} ${escapeHtml(player.name)}${player.id===playerId?discussionText(' (أنت)',' (You)'):''}" data-seat="${seatNumber(player.id)}" data-target="${escapeHtml(player.id)}" aria-pressed="${options.selected===player.id}" onclick="${action}(${jsArg(player.id)})">${options.icon || '👤'} ${escapeHtml(player.name)}${player.id === playerId ? ' (أنت / You)' : ''}</button>`).join('');
   return action==='castVote'||!picks?picks:`<div class="seat-grid">${picks}</div>`;
+}
+// The server returns the full room in join order, including eliminated seats.
+function seatNumber(id) {
+  const roster=typeof game==='undefined'?null:game?.players;
+  const index=roster?.findIndex(p=>p.id===id)??-1;
+  return index<0?'':String(index+1);
 }
 function jsArg(value) { return escapeHtml(JSON.stringify(String(value))); }
 function escapeHtml(value) {
@@ -448,9 +454,16 @@ function schedulePreferenceSave() {
 let hostAccessInfo=null;
 function renderPublicEntry() {
  setRoomTag();$('#app').removeAttribute('data-login-shell');
- $('#app').innerHTML = `<section class="public-entry"><header><div class="admin-entry-bar"><a class="admin-entry-link" href="/game?admin=1">🔐 دخول الأدمن</a></div><p class="resume-eyebrow">MAFIA NIGHT</p><h1>ليلتك تبدأ هنا</h1><p class="muted">ادخل برمز الاستضافة أو انضم إلى غرفة أصحابك</p></header><div class="card"><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button><div class="entry-divider">أو</div><button class="btn wide" onclick="joinForm()">دخول برقم الغرفة</button><p class="muted">عند مسح باركود الغرفة بكاميرا جوالك، تفتح صفحة الدخول مباشرة.</p><button class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></div>${homeCharacters()}</section>`;
+ $('#app').innerHTML = `<section class="public-entry night-entry">
+  <header><div class="admin-entry-bar"><a class="admin-entry-link" href="/game?admin=1">🔐 دخول الأدمن</a></div></header>
+  <div class="night-welcome"><p class="resume-eyebrow">M A F I A　◆　N I G H T</p><h1>ليلتك تبدأ هنا</h1>${homeCharacters()}</div>
+  <div class="card">
+    <button class="btn gold wide" onclick="joinForm()">دخول برقم الغرفة</button>
+    <details class="entry-host"><summary>إنشاء غرفة</summary><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button></details>
+    <details class="entry-account"><summary>خيارات الحساب</summary><button class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></details>
+  </div></section>`;
  $('#hostPassCode').addEventListener('keydown',event=>{if(event.key==='Enter')loginHostPass();});
- const joinButton=document.querySelector('.public-entry button[onclick="joinForm()"]');joinButton.outerHTML=`<div class="room-entry-actions">${joinButton.outerHTML}${cameraJoinButton()}</div>`;
+ const joinButton=document.querySelector('.public-entry button[onclick="joinForm()"]');joinButton.outerHTML=`<div class="room-entry-actions">${joinButton.outerHTML}${cameraJoinButton().replace('</button>','<span>مسح الباركود</span></button>')}</div>`;
 }
 function hostCodeError(error) {
  return ({ACCESS_CODE_EXHAUSTED:'انتهى رصيد المباريات. تواصل مع صاحب اللعبة لزيادته.',ACCESS_CODE_DISABLED:'تم إيقاف رمز الاستضافة. تواصل مع صاحب اللعبة.',ACCESS_CODE_BOUND:'هذا الرمز مرتبط بحساب آخر. استخدم نفس الجهاز أو استرجع حسابك أولًا.',INVALID_ACCESS_CODE:'رمز الاستضافة غير صحيح أو موقوف.',LOGIN_RATE_LIMITED:'محاولات كثيرة. انتظر 15 دقيقة.'})[error?.code];
@@ -752,9 +765,73 @@ async function joinSpectator() {
     renderSpectator(); startSpectatorPolling();
   } catch { alert('تأكد من كود الغرفة والاسم'); }
 }
+// Keep only public events received by this tab, scoped to the current seat and match.
+let watchState={};
+function trackPublicRounds(){
+  if(!game||game.phase==='lobby'){watchState={};return;}
+  const key=JSON.stringify([game.code,game.matchId,game.me?.id]);
+  if(watchState.key!==key){
+    watchState={key,events:[]};
+    try{
+      const cached=JSON.parse(sessionStorage.getItem('mafia-watch'));
+      if(game.matchId&&cached?.key===key&&Array.isArray(cached.events))watchState=cached;
+    }catch{}
+  }
+  if(game.phase==='finished')return;
+  const exit=game.eliminations?.find(p=>p.id===game.me?.id);
+  if(exit&&game.me?.alive===false)watchState.exit={round:exit.round,reason:exit.reason};
+  const events=String(game.lastEvent||'').split(',').filter(e=>Object.hasOwn(eventText,e)&&e!=='detective_only_night');
+  const item={round:game.round,events};
+  if(events.length&&JSON.stringify(watchState.events.at(-1))!==JSON.stringify(item)){
+    watchState.events.push(item);watchState.events=watchState.events.slice(-30);
+  }
+  savePublicRounds();
+}
+function savePublicRounds(){
+  if(game.matchId)try{sessionStorage.setItem('mafia-watch',JSON.stringify(watchState));}catch{}
+}
+function predictWinner(button){
+  if(!button.isConnected||game?.me?.alive!==false||game.phase==='finished')return;
+  watchState.pick=button.dataset.pick;
+  savePublicRounds();
+  for(const option of button.parentNode.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===button));
+}
+function watchTimeline(){
+  const t=discussionText;
+  const rows=(watchState.events||[]).slice().reverse().map(item=>{
+    if(!Array.isArray(item?.events))return '';
+    const lines=item.events.filter(e=>Object.hasOwn(eventText,e)).map(e=>escapeHtml(eventText[e].split(' / ')[0]));
+    return `<li><b>${t('الجولة','Round')} ${Number(item.round)||1}</b><span>${lines.join(' · ')}</span></li>`;
+  }).join('');
+  return rows?`<ol class="watch-timeline">${rows}</ol>`:'';
+}
+function watchSeat(){
+  const t=discussionText,me=game.me,exit=watchState.exit,alive=alivePlayers().length;
+  const options=[['village',t('القرية','Village')],['mafia',t('المافيا','Mafia')],['solo',t('مستقل','Independent')]];
+  return `<section class="watch-seat" data-no-translate>
+    <div class="watch-pass elimination-${exitTheme(exit?.reason)}">
+      <div class="watch-seal">${exitSymbol(exitTheme(exit?.reason))}</div>
+      <div><small>${t('خارج اللعبة','Eliminated')}${exit?.round?' · '+t('الجولة ','Round ')+Number(exit.round):''}</small>
+      <h2><b class="seat-id">${seatNumber(me.id)}</b> <bdi>${escapeHtml(me.name)}</bdi></h2>
+      ${exit?'<strong>'+t(...publicExitLabel(exit.reason))+'</strong>':''}</div>
+    </div>
+    <p>${t('تابع بصمت من دون تصويت أو استخدام قدرات.','Watch quietly without voting or using abilities.')}</p>
+    <div class="watch-count"><b>${alive} ${t('أحياء','alive')}</b><b>${game.players.length-alive} ${t('مستبعدين','eliminated')}</b></div>
+    ${game.phase==='day'?discussionPanel(false):''}
+    <div class="watch-poll"><h3>${t('من تتوقّع يفوز؟','Who will win?')}</h3>
+    <div>${options.map(([key,label])=>`<button type="button" data-pick="${key}" aria-pressed="${watchState.pick===key}" onclick="predictWinner(this)">${label}</button>`).join('')}</div>
+    <small>${t('توقّع خاص على جهازك، ما يأثر على النتيجة.','Private prediction on this device only.')}</small></div>
+    <details open data-disclosure-key="watch-events"><summary>${t('الأحداث المعلنة','Public events')}</summary>${watchTimeline()||eventCards()||t('بانتظار الحدث التالي','Waiting for the next event')}</details>
+    <details data-disclosure-key="watch-players"><summary>${t('اللاعبون','Players')} (${game.players.length})</summary><div class="players">${playerList()}</div></details>
+  </section>`;
+}
 function renderSpectatorContent() {
   document.querySelector('.player-tools')?.remove();
   setRoomTag(`👁️ ${game.code}`);
+  if(game.me?.alive===false&&game.phase!=='finished'&&game.phase!=='lobby'){
+    $('#app').innerHTML=phaseBar()+watchSeat();
+    return;
+  }
   if(game.phase==='finished' && game.matchReview){
     $('#app').innerHTML = `${phaseBar()}${matchReviewCard()}
       <div class="card">${eventCards()}<h2>اللاعبون (${game.players.length})</h2><div class="players">${playerList()}</div></div>`;
@@ -1154,7 +1231,7 @@ function ratingIdentity(player) {
   const role = game.players.find(p=>p.id===player.id)?.role;
   const name = '<strong><bdi>'+escapeHtml(player.name)+'</bdi></strong>';
   if (!Object.hasOwn(roleNames,role)) {
-    const initial=Array.from(player.name.trim())[0] || '';
+    const initial=typeof seatNumber==='function'?seatNumber(player.id):'◆';
     return `<span class="rating-initial" aria-hidden="true">${escapeHtml(initial)}</span>${name}`;
   }
   const [ar,en] = roleLabel(role).split(' / ');
@@ -1163,7 +1240,7 @@ function ratingIdentity(player) {
     <div>${name}<span class="rating-role">${escapeHtml(label)}</span></div>`;
 }
 
-function ratingCards(players) {
+function ratingCards(players,source=players) {
   const t=discussionText;
   const metric=(label,value)=>`<div><dt>${label}</dt><dd><bdi dir="ltr">${value}</bdi></dd></div>`;
   const highlights = {
@@ -1180,7 +1257,7 @@ function ratingCards(players) {
       ? '<span class="rating-empty">'+t('ما توفرت فرصة للتقييم','No opportunity to rate')+'</span>'
       : `<bdi class="rating-score" dir="ltr">${p.score}<span>/10</span></bdi>`;
     const participationOnly = p.score!==null && !(p.judged ?? p.assessed) && !p.uses && !p.helped && !p.harmed;
-    const open=p.decisions ? `<button class="rating-open" type="button" aria-haspopup="dialog" onclick="openReviewDetail(${index})" aria-label="${t('تفاصيل','Details for')} ${escapeHtml(p.name)}">${t('التفاصيل','Details')} <span aria-hidden="true">↗</span></button>` : '';
+    const open=p.decisions ? `<button class="rating-open" type="button" aria-haspopup="dialog" onclick="openReviewDetail(${source.indexOf(p)})" aria-label="${t('تفاصيل','Details for')} ${escapeHtml(p.name)}">${t('التفاصيل','Details')} <span aria-hidden="true">↗</span></button>` : '';
     const accuracy = p.aimed ? Math.round(100*p.hits/p.aimed)+'% ('+p.hits+'/'+p.aimed+')' : '';
     return `<li class="rating-card">
       <div class="rating-title">${ratingIdentity(p)}${score}</div>
@@ -1209,6 +1286,38 @@ function recapHistory(review) {
   return personal ? '<details data-disclosure-key="recap-history"><summary>'+t('تفاصيل أصواتي','My ballot history')+'</summary><ol>'+personal+'</ol></details>' : '';
 }
 
+let resultPage={};
+function recapKey(){
+  return JSON.stringify([game.code,game.matchId,game.me?.id,!!game.canControl]);
+}
+function selectRecapTab(button){
+  const recap=button.closest('.recap');
+  if(!recap||game?.phase!=='finished')return;
+  const page=button.dataset.section;
+  resultPage={key:recapKey(),page};
+  for(const b of recap.querySelectorAll('[data-section]'))b.setAttribute('aria-pressed',String(b===button));
+  for(const section of recap.querySelectorAll('[data-pane-review]'))section.hidden=section.dataset.paneReview!==page;
+}
+function scoringPodium(ranked){
+  const t=discussionText;
+  const top=ranked.filter(p=>Number.isFinite(p.score)).slice(0,3);
+  if(!top.length)return '';
+  return `<section class="score-podium" aria-label="${t('أعلى التقييمات','Top scores')}">${top.map((p,i)=>{
+    const place=1+top.findIndex(x=>x.score===p.score);
+    return `<div data-place="${place}"><span>${t('المركز','Rank')} ${place}</span><bdi>${escapeHtml(p.name)}</bdi><strong dir="ltr">${p.score}<small>/10</small></strong></div>`;
+  }).join('')}</section>`;
+}
+function recapRounds(review){
+  const t=discussionText;
+  const rounds=new Map();
+  for(const p of review.players)for(const d of p.decisions||[]){
+    if(!Number.isInteger(d.round)||d.round<1)continue;
+    const phases=rounds.get(d.round)||new Set();
+    phases.add(d.phase);rounds.set(d.round,phases);
+  }
+  const phases={night:t('الليل','Night'),vote:t('التصويت','Voting'),nomination:t('الترشيح','Nomination'),verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Final shot'),outcome:t('النهاية','Result')};
+  return [...rounds].sort(([a],[b])=>a-b).map(([round,seen])=>`<li><b>${t('الجولة','Round')} ${round}</b>${Object.keys(phases).filter(key=>seen.has(key)).map(key=>phases[key]).join(' · ')}</li>`).join('');
+}
 function matchReviewCard(display=false) {
   const review=game.matchReview;
   if (game.phase!=='finished' || !review) return '';
@@ -1222,6 +1331,13 @@ function matchReviewCard(display=false) {
     `<span>${t('مافيا','Mafia')} <b>${exits.mafia}</b></span>
      <span>${t('قاتل متسلسل','Serial killer')} <b>${exits.serial}</b></span>
      <span>${t('مهرّج','Jester')} <b>${exits.jester}</b></span>`);
+  const ranked=[...players].sort((a,b)=>(b.score??-1)-(a.score??-1));
+  const current=resultPage.key===recapKey()?resultPage.page:'result';
+  const pane=id=>'data-pane-review="'+id+'"'+(current===id?'':' hidden');
+  const tabs=[['result',t('النتيجة','Result')],['scores',t('التقييم','Ratings')],['stats',t('الإحصائيات','Stats')],['events',t('الأحداث','Events')]];
+  const events=display?'':(typeof watchTimeline==='function'?watchTimeline():'');
+  const phases=display?'':recapRounds(review);
+  const mine=game.me&&!game.canControl?players.find(p=>p.id===game.me.id):null;
   return `<section class="recap" data-no-translate>
     <div class="recap-banner">
       <div class="recap-outcome">
@@ -1231,8 +1347,21 @@ function matchReviewCard(display=false) {
       ${matchMomentCard(review.moment)}
       ${display ? '' : `<button class="recap-expand" onclick="openRecapDisplay()">${window.mafiaIcons?.svg("expand") || ""} ${t('وضع العرض','Presentation view')}</button>`}
     </div>
-    ${display||!window.matchStudio?'':'<button class="btn" type="button" onclick="deviceTools.menu(\'studio\')">'+t('إعادة الجولات وبطاقات النتائج','Replay & result cards')+'</button>'}
-    <div class="recap-overview">${voting}${eliminations}${persuasionCard(review.persuasion,display)}</div>
+    ${display?`<div class="recap-overview">${voting}${eliminations}${persuasionCard(review.persuasion,true)}</div>`:`
+      <nav class="recap-tabs" aria-label="${t('ملخص المباراة','Match recap')}">${tabs.map(([key,label])=>`<button type="button" data-section="${key}" onclick="selectRecapTab(this)" aria-pressed="${current===key}">${label}</button>`).join('')}</nav>
+      <section ${pane('result')}>
+        ${scoringPodium(ranked)}
+        ${mine?.decisions?`<button type="button" class="btn my-review" onclick="openReviewDetail(${players.indexOf(mine)})">${t('شوف تحليل أدائك','Review your decisions')} ↗</button>`:''}
+        ${persuasionCard(review.persuasion,false)}
+      </section>
+      <section ${pane('stats')}><div class="recap-overview">${voting}${eliminations}</div></section>
+      <section ${pane('events')}>
+        ${!window.matchStudio?'':`<button class="btn" type="button" onclick="deviceTools.menu('studio')">${t('إعادة الجولات وبطاقات النتائج','Replay & result cards')}</button>`}
+        ${recapHistory(review)}
+        ${events||(phases?'<ol class="watch-timeline">'+phases+'</ol>':'<p>'+t('ما في أحداث مسجلة','No events recorded')+'</p>')}
+      </section>
+      <section ${pane('scores')}>`}
+
     <div class="rating-heading">
       <h3>${t('تقييم كل لاعب','Player ratings')}</h3>
       ${review.awards?.length ? `<button class="award-open" type="button" onclick="openReviewDetail(-1)" aria-haspopup="dialog">${window.mafiaIcons?.svg("trophy") || ""} ${t('جوائز المباراة','Match awards')}</button>` : ''}
@@ -1243,8 +1372,8 @@ function matchReviewCard(display=false) {
       </div>` : ''}
       ${display ? '' : `<details class="rating-guide" data-disclosure-key="recap-guide"><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p class="muted">${review.awards ? ratingRules() : t('الدرجة من ١٠. نحسب المشاركة في التصويت والقرارات الليلية المسجّلة. عند اختيار أهداف مع الشعب أو المافيا، نصف الدرجة للمشاركة ونصفها لاختيار خصم. هدف الشعب المافيا أو القاتل، وهدف المافيا لاعب خارج فريقها. يُحسب الفريق وقت التصويت. الامتناع المتعمّد يُحسب مشاركة.','Out of 10. Participation counts votes and recorded night decisions. When voting as village or Mafia, participation and targeting opponents each count half. Village targets Mafia or serial killers. Mafia targets non-Mafia players. An explicit abstention counts as participation.')}</p></details>`}
     </div>
-    ${ratingCards(players)}
-    ${display ? '' : recapHistory(review)}
+    ${ratingCards(display?players:ranked,players)}
+    ${display ? '' : '</section>'}
   </section>`;
 }
 
@@ -1367,13 +1496,13 @@ function reviewPlayer(review,p,personal) {
   const notable=[1,-1].map(sign=>{
     const rated=log.filter(d=>d.value===sign);
     const d=rated.find(x=>['protect','exit','strike','recruit','defend','win'].includes(x.event)) || rated[0];
-    return d?`<div class="decision-focus" data-value="${sign}"><b>${sign>0?t('قرار موفّق','Good call'):t('قرار للمراجعة','Worth reviewing')} · ${round(d)}</b><span>${describe(d)}</span>${d.event==='exit'?'<small>'+ (sign<0?t('خرج لاعب من فريقك','A teammate was voted out'):t('خرج لاعب من الفريق الخصم','An opponent was voted out'))+'</small>':''}</div>`:'';
+    return d?`<div class="decision-focus" data-value="${sign}"><b>${sign>0?t('أبرز قرار موفّق','Top positive decision'):t('أبرز قرار مكلف','Costly decision')} · ${round(d)}</b><span>${describe(d)}</span>${d.event==='exit'?'<small>'+ (sign<0?t('خرج لاعب من فريقك','A teammate was voted out'):t('خرج لاعب من الفريق الخصم','An opponent was voted out'))+'</small>':''}</div>`:'';
   }).join('');
   const list=log.map(d=>`<li data-value="${d.value}"><small>${round(d)} · ${phases[d.phase]}${d.changes?' · '+t('تغييرات ','Changes ')+d.changes:''}</small><strong>${describe(d)}</strong>
     <span>${d.value>0?t('موفّق','Helpful'):d.value<0?t('ضد الفريق','Costly'):d.event==='ballot'?t('خاص','Private'):d.event==='missed'?t('لم يشارك','Missed'):t('محايد','Neutral')}</span></li>`).join('');
   return `<div class="rating-title">${ratingIdentity(p)}${p.score===null?'':`<bdi class="rating-score" dir="ltr">${p.score}<span>/10</span></bdi>`}</div>
-    <div class="review-axes">${bars}</div><dl class="review-facts">${facts}</dl>
     ${notable?'<div class="decision-pair">'+notable+'</div>':''}
+    <div class="review-axes">${bars}</div><dl class="review-facts">${facts}</dl>
     <h3>${t('سجل الجولات','Round history')}</h3>
     ${list?'<ol class="review-log">'+list+'</ol>':'<p>'+t('ما توفرت فرصة للتقييم','No opportunity to rate')+'</p>'}
     <details><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p>${ratingRules()}</p></details>`;
@@ -1449,20 +1578,21 @@ function roleCard(role, icon, label, count, locked = false) {
   const state = locked ? discussionText('أساسي','Required') : active ? discussionText('مفعّل','Enabled') : discussionText('غير مفعّل','Disabled');
   const art = role;
   const note = role==='framed_citizen' && active && !count ? discussionText('يتطلب ٧ لاعبين ومحققًا ضمن التوزيع','Requires 7 players and a dealt detective') : state;
-  return `<button type="button" data-role="${role}" data-kids="${enabledRoles.kids_mode===true&&kidsCardRoles.has(art)}" class="role-toggle illustrated-role ${active ? 'active' : 'off'} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="toggleRole('${role}')"`} aria-label="${escapeHtml(label + ' — ' + note)}" aria-pressed="${active}"><img src="${roleCardAsset(art,false,enabledRoles.kids_mode===true)}" alt="${escapeHtml(label)}" width="512" height="768" loading="lazy" decoding="async"><span class="selection-mark" aria-hidden="true">${locked ? '◆' : active ? '✓' : '+'}</span><span class="selection-count" aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span><span class="selection-caption"><strong>${escapeHtml(label)}</strong><small>${note}</small></span></button>`;
+  return `<button type="button" data-role="${role}" data-kids="${enabledRoles.kids_mode===true&&kidsCardRoles.has(art)}" class="role-toggle illustrated-role ${active ? 'active' : 'off'} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="toggleRole('${role}')"`} aria-label="${escapeHtml(label + ' — ' + note)}" aria-pressed="${active}"><img src="${roleCardAsset(art,true,enabledRoles.kids_mode===true)}" alt="${escapeHtml(label)}" width="512" height="768" loading="lazy" decoding="async"><span class="selection-mark" aria-hidden="true">${locked ? '◆' : active ? '✓' : '+'}</span><span class="selection-count" aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span><span class="selection-caption"><strong>${escapeHtml(label)}</strong><small>${note}</small></span></button>`;
 }
 function godfatherRevealCard() {
   const disguised = enabledRoles.godfather_innocent;
   return `<button type="button" class="role-toggle ${disguised ? 'active' : 'off'}" onclick="toggleGodfatherReveal()" aria-pressed="${disguised}"><span>🕵️ تمويه العرّاب / Godfather disguise</span><b>${disguised ? 'بريء' : 'مافيا'}</b><small>${disguised ? 'يظهر بريء / Appears innocent' : 'ينكشف مافيا / Revealed as Mafia'}</small></button>`;
 }
 function playerList(showConnection = true, allowKick = false, players = game.players) {
-  return players.map((player) => `<div class="player ${player.alive ? '' : 'dead'}">${showConnection ? `<span class="dot ${player.connected ? 'on' : ''}"></span>` : ''}<span>${player.isBot?'🤖':player.alive?'👤':'☠️'} ${escapeHtml(player.name)}${player.role?`<small>${roleLabel(player.role)}</small>`:''}${player.will?`<small>📜 ${escapeHtml(player.will)}</small>`:''}</span>${(hostToken||game.me?.isHost)&&player.alive&&!['lobby','finished'].includes(game.phase)?disciplineButtons(player):''}${allowKick?`<details class="player-management"><summary data-no-translate>${discussionText('إدارة','Manage')}</summary><button class="kick" aria-label="${discussionText('طرد','Remove')} ${escapeHtml(player.name)}" onclick="kickPlayer(${jsArg(player.id)})">${discussionText('طرد','Remove')}</button></details>`:''}${(hostToken||game.me?.isHost)&&game.phase!=='lobby'&&!player.isBot?`<button aria-label="${discussionText(player.muted?'إلغاء كتم':'كتم',player.muted?'Unmute':'Mute')} ${escapeHtml(player.name)}" aria-pressed="${!!player.muted}" class="mute-btn ${player.muted?'on':''}" onclick="mutePlayer(${jsArg(player.id)},${!player.muted})">${player.muted?'🔇':'🔊'}</button>`:''}</div>`).join('');
+  return players.map((player) => `<div class="player ${player.alive ? '' : 'dead'}">${showConnection ? `<span title="${player.connected||player.isBot?discussionText('متصل','Online'):discussionText('غير متصل','Offline')}" class="dot ${player.connected||player.isBot ? 'on' : ''}"></span>` : ''}<span><b class="seat-id">${seatNumber(player.id)}</b> ${player.isBot?'🤖':player.alive?'👤':'☠️'} ${escapeHtml(player.name)}${showConnection&&player.connected===false&&!player.isBot&&player.alive?'<small>'+discussionText('غير متصل','Offline')+'</small>':''}${player.role?`<small>${roleLabel(player.role)}</small>`:''}${player.will?`<small>📜 ${escapeHtml(player.will)}</small>`:''}</span>${(hostToken||game.me?.isHost)&&player.alive&&!['lobby','finished'].includes(game.phase)?disciplineButtons(player):''}${allowKick?`<details class="player-management"><summary data-no-translate>${discussionText('إدارة','Manage')}</summary><button class="kick" aria-label="${discussionText('طرد','Remove')} ${escapeHtml(player.name)}" onclick="kickPlayer(${jsArg(player.id)})">${discussionText('طرد','Remove')}</button></details>`:''}${(hostToken||game.me?.isHost)&&game.phase!=='lobby'&&!player.isBot?`<button aria-label="${discussionText(player.muted?'إلغاء كتم':'كتم',player.muted?'Unmute':'Mute')} ${escapeHtml(player.name)}" aria-pressed="${!!player.muted}" class="mute-btn ${player.muted?'on':''}" onclick="mutePlayer(${jsArg(player.id)},${!player.muted})">${player.muted?'🔇':'🔊'}</button>`:''}</div>`).join('');
 }
 
 function setLobbyPane(pane) {
   if (!['room', 'setup', 'players'].includes(pane)) return;
   lobbyPane = pane;
   renderHost();
+  focusLobbyStep();
 }
 function changeLobbyPlayerPage(amount) {
   lobbyPlayerPage = Math.max(0, lobbyPlayerPage + amount);
@@ -1500,9 +1630,14 @@ function applyPreset(kind) {
   const preset = presets[kind]; if (!preset) return;
   mafiaCount = preset.mafia; detectiveCount = preset.detective;
   enabledRoles = normalizeEnabledRoles({ ...enabledRoles, ...preset.roles, kids_mode: kind === 'kids' });
-  schedulePreferenceSave(); setupStep = 3; renderHost();
+  schedulePreferenceSave(); setSetupStep(3);
 }
-function setSetupStep(step){setupStep=Math.min(3,Math.max(1,step));lobbyPane='setup';renderHost()}
+function setSetupStep(step){setupStep=Math.min(3,Math.max(1,step));lobbyPane='setup';renderHost();focusLobbyStep()}
+function focusLobbyStep(){
+  const current=document.querySelector('.setup-tabs [aria-current="step"]');
+  if(lobbyPane==='setup'&&current?.offsetWidth){current.focus({preventScroll:true});current.closest('.setup-card').scrollIntoView({block:'start',behavior:'instant'});}
+  else window.scrollTo({top:0,behavior:'instant'});
+}
 function toggleOption(key){if(key==='kids_mode'&&!enabledRoles.kids_mode){applyPreset('kids');setupStep=3;return}enabledRoles[key]=!enabledRoles[key];schedulePreferenceSave();renderHost()}
 function changeMafiaKillStart(amount){const rounds=[0,2,3,4,5,6,7,8,9,10];const current=normalizeEnabledRoles(enabledRoles).mafia_kill_start_round;enabledRoles.mafia_kill_start_round=rounds[Math.max(0,Math.min(rounds.length-1,rounds.indexOf(current)+amount))];enabledRoles=normalizeEnabledRoles(enabledRoles);schedulePreferenceSave();renderHost()}
 function presetChoice([id,icon,ar,en,detail,detailEn]){return '<button class="preset-choice" onclick="applyPreset(\''+id+'\')" data-no-translate><span class="preset-icon" aria-hidden="true">'+icon+'</span><span><strong>'+discussionText(ar,en)+'</strong><small>'+discussionText(detail,detailEn)+'</small></span><span class="preset-arrow" aria-hidden="true">‹</span></button>'}
@@ -1531,14 +1666,22 @@ function setupRoleCards(roles, review = false) {
     ['citizen','🏘️','المواطن',roles.citizens,true]];
   const visible = review ? cards.filter(card => card[3] > 0).sort((a,b) => b[3] - a[3]) : cards;
   if(review)return '<div class="compact-role-review">' + visible.map(([role,,label,count]) => `<button type="button" class="review-role-tile" onclick="previewHomeRole('${role}')" aria-label="${escapeHtml(label)}، العدد ${count}، عرض التفاصيل"><img src="${roleCardAsset(role,true,enabledRoles.kids_mode)}" alt="" width="64" height="96"><span>${escapeHtml(label)}</span><b>× ${count}</b></button>`).join('') + '</div>';
-  return '<div class="role-preview">' + visible.map(card => roleCard(...card)).join('') + '</div>';
+  const groups=[
+    [discussionText(enabledRoles.kids_mode?'الفريق الغامض':'المافيا','Mafia'),['mafia_boss','mafia']],
+    [discussionText('القرية','Village'),null],
+    [discussionText('المستقلون','Independents'),['jester','serial_killer','survivor']]
+  ];
+  return '<div class="role-preview team-catalog">'+groups.map(([title,keys])=>{
+    const members=visible.filter(([key])=>keys?keys.includes(key):!groups.some(([,ids])=>ids?.includes(key)));
+    return `<section class="team-picks"><h3>${title}</h3>${members.map(card=>`<div class="team-pick">${roleCard(...card)}<button class="inspect-role" type="button" aria-label="${discussionText('تكبير بطاقة','View card')} ${escapeHtml(card[2])}" onclick="previewHomeRole('${card[0]}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg></button></div>`).join('')}</section>`;
+  }).join('')+'</div>';
 }
 function setupPanel(roles){
   if(setupStep===1)return `${setupTabs()}${automaticGameSettings()}<h2>${discussionText('اختر طريقة اللعب','Choose how to play')}</h2><p class="muted" data-no-translate>${discussionText('اختر تشكيلة جاهزة لتصل مباشرة إلى المراجعة، أو خصّص الأدوار يدويًا.','Choose a ready preset to review it immediately, or customize roles manually.')}</p>${presetButtons()}${discussionSettings()}<details class="advanced-settings" data-disclosure-key="setup-counts"><summary data-no-translate>${discussionText('خيارات متقدمة: الأعداد والتحقيق','Advanced: counts and investigations')}</summary><div class="settings">${settingRow('عدد المافيا / Mafia', 'mafiaCount', mafiaCount, 1, 8)}${settingRow('عدد المحققين / Detectives', 'detectiveCount', detectiveCount, 0, 8)}${settingRow('إجمالي أسئلة كل محقق / Total questions per detective', 'detectiveQuestions', detectiveQuestions, 1, 5)}<p data-no-translate>${discussionText('سؤال واحد في كل جولة حتى انتهاء العدد المحدد.','One question per round until the selected total is reached.')}</p></div></details><div class="actions setup-choice-actions"><button class="btn" onclick="setSetupStep(2)" data-no-translate>${discussionText('تخصيص الأدوار','Customize roles')}</button><button class="btn red" onclick="setSetupStep(3)" data-no-translate>${discussionText('مراجعة وبدء','Review and start')} ←</button></div>`;
-  if(setupStep===2)return `${setupTabs()}${automaticGameSettings()}<div class="voting-setting" data-no-translate><h3>خصوصية التصويت</h3><div class="voting-mode-options"><button class="btn" aria-pressed="${!enabledRoles.public_voting}" onclick="setVotingVisibility(false)">🔒 سري</button><button class="btn" aria-pressed="${!!enabledRoles.public_voting}" onclick="setVotingVisibility(true)">👁 علني</button></div><p class="muted">${enabledRoles.public_voting?'بعد إعلان النتيجة اضغط على عدد الأصوات لعرض أسماء المصوّتين.':'تظهر الأعداد بعد إعلان النتيجة فقط، وأسماء المصوّتين مخفية.'}</p></div><h3 class="role-picker-title">اضغط البطاقة لتفعيلها أو إلغائها</h3>${setupRoleCards(roles)}<div class="actions"><button class="btn" onclick="setSetupStep(1)">رجوع</button><button class="btn red" onclick="setSetupStep(3)">التالي</button></div>`;
+  if(setupStep===2)return `${setupTabs()}<div class="voting-setting" data-no-translate><h3>خصوصية التصويت</h3><div class="voting-mode-options"><button class="btn" aria-pressed="${!enabledRoles.public_voting}" onclick="setVotingVisibility(false)">🔒 سري</button><button class="btn" aria-pressed="${!!enabledRoles.public_voting}" onclick="setVotingVisibility(true)">👁 علني</button></div><p class="muted">${enabledRoles.public_voting?'بعد إعلان النتيجة اضغط على عدد الأصوات لعرض أسماء المصوّتين.':'تظهر الأعداد بعد إعلان النتيجة فقط، وأسماء المصوّتين مخفية.'}</p></div><h3 class="role-picker-title">اضغط للاختيار أو العدسة للتفاصيل</h3>${setupRoleCards(roles)}<div class="actions"><button class="btn" onclick="setSetupStep(1)">رجوع</button><button class="btn red" onclick="setSetupStep(3)">التالي</button></div>`;
   const killStart=Number.isFinite(+enabledRoles.mafia_kill_start_round)?+enabledRoles.mafia_kill_start_round:1;
   const killLabel=killStart===0?'مغلق':`من الليلة ${killStart}`;
-  return `${setupTabs()}${automaticGameSettings()}<h3 class="role-picker-title" data-no-translate>${discussionText("الأدوار المختارة — من الأكثر عددًا للأقل","Selected roles — highest count first")}</h3><p class="muted" data-no-translate>${discussionText("اضغط الكرت لقلبه وقراءة خصائصه ومهامه.","Tap a card to flip it and read its abilities and tasks.")}</p>${setupRoleCards(roles,true)}<button class="btn" onclick="setSetupStep(2)" data-no-translate>${discussionText("تعديل الأدوار","Edit roles")}</button>${setupSummary(roles,false)}<details class="advanced-settings" data-disclosure-key="setup-rules" open><summary data-no-translate>${discussionText('خيارات بدء اللعبة','Game start options')}</summary><div class="rule-grid"><button class="rule-chip ${enabledRoles.kids_mode?'on':''}" onclick="toggleOption('kids_mode')">🧒 وضع الأطفال: ${enabledRoles.kids_mode?'مفعّل':'ملغي'}</button><div class="rule-chip kill-range ${killStart>0?'on':''}"><button onclick="changeMafiaKillStart(-1)" aria-label="تقليل ليلة بدء الاغتيال">−</button><span>🌙 اغتيال المافيا<br><b>${killLabel}</b></span><button onclick="changeMafiaKillStart(1)" aria-label="زيادة ليلة بدء الاغتيال">+</button></div><button class="rule-chip ${enabledRoles.godfather_innocent?'on':''}" onclick="toggleGodfatherReveal()">🕵️ العرّاب: ${enabledRoles.godfather_innocent?'يظهر بريئًا':'ينكشف مافيا'}</button><button class="rule-chip ${enabledRoles.reveal_dead_roles?'on':''}" onclick="toggleOption('reveal_dead_roles')">🎭 كشف دور الميت: ${enabledRoles.reveal_dead_roles?'نعم':'لا'}</button><button class="rule-chip ${enabledRoles.allow_no_vote?'on':''}" onclick="toggleOption('allow_no_vote')">✋ عدم التصويت: ${enabledRoles.allow_no_vote?'مسموح':'ممنوع'}</button><button class="rule-chip ${enabledRoles.full_trial?'on':''}" onclick="toggleOption('full_trial')">⚖️ المحاكمة: ${enabledRoles.full_trial?'كاملة':'تصويت مباشر'}</button><button class="rule-chip on" onclick="cycleTimer()">⏱️ المؤقت: ${phaseDuration} ثانية</button><button class="rule-chip ${soundEnabled?'on':''}" onclick="toggleSound()">${soundEnabled?'🔊':'🔇'} الصوت</button><button class="rule-chip ${enabledRoles.mafia_no_repeat?'on':''}" onclick="toggleOption('mafia_no_repeat')" data-no-translate>🔪 منع تكرار اغتيال نفس الشخص ليلتين: ${enabledRoles.mafia_no_repeat?'نعم':'لا'}</button><button class="rule-chip ${enabledRoles.doctor_no_repeat?'on':''}" onclick="toggleOption('doctor_no_repeat')" data-no-translate>🩺 منع تكرار حماية نفس الشخص ليلتين: ${enabledRoles.doctor_no_repeat?'نعم':'لا'}</button></div></details><div class="preference-status" id="prefsStatus">تم حفظ الإعدادات تلقائيًا ✓</div>${enabledRoles.kids_mode?'<div class="status">🧒 لعب بسيط: الفريق الغامض، الحارس، المحقق والأصدقاء فقط.</div>':''}${roles.valid?`<div class="status" data-no-translate>${discussionText(game.players.length<2?'بانتظار لاعبين على الأقل لبدء المباراة.':'✓ عدد الأدوار مناسب للاعبين.',game.players.length<2?'Waiting for at least two players.':'✓ Role counts fit the players.')}</div>`:`<div class="status wait">⚠️ اخترت ${roles.selectedTotal} دورًا ويوجد ${game.players.length} لاعبين فقط</div>`}<button class="btn red wide" ${game.players.length<2||!roles.valid?'disabled':''} onclick="startGame()" data-no-translate>${discussionText("توزيع الأدوار وبدء اللعبة","Deal roles and start game")}</button>`;
+  return `${setupTabs()}<h3 class="role-picker-title" data-no-translate>${discussionText("الأدوار المختارة — من الأكثر عددًا للأقل","Selected roles — highest count first")}</h3><p class="muted" data-no-translate>${discussionText("اضغط الكرت لقلبه وقراءة خصائصه ومهامه.","Tap a card to flip it and read its abilities and tasks.")}</p>${setupRoleCards(roles,true)}<button class="btn" onclick="setSetupStep(2)" data-no-translate>${discussionText("تعديل الأدوار","Edit roles")}</button>${setupSummary(roles,false)}<details class="advanced-settings" data-disclosure-key="setup-rules"><summary data-no-translate>${discussionText('تعديل القواعد والمؤقت','Rules and timer')}</summary><div class="rule-grid"><button class="rule-chip ${enabledRoles.kids_mode?'on':''}" onclick="toggleOption('kids_mode')">🧒 وضع الأطفال: ${enabledRoles.kids_mode?'مفعّل':'ملغي'}</button><div class="rule-chip kill-range ${killStart>0?'on':''}"><button onclick="changeMafiaKillStart(-1)" aria-label="تقليل ليلة بدء الاغتيال">−</button><span>🌙 اغتيال المافيا<br><b>${killLabel}</b></span><button onclick="changeMafiaKillStart(1)" aria-label="زيادة ليلة بدء الاغتيال">+</button></div><button class="rule-chip ${enabledRoles.godfather_innocent?'on':''}" onclick="toggleGodfatherReveal()">🕵️ العرّاب: ${enabledRoles.godfather_innocent?'يظهر بريئًا':'ينكشف مافيا'}</button><button class="rule-chip ${enabledRoles.reveal_dead_roles?'on':''}" onclick="toggleOption('reveal_dead_roles')">🎭 كشف دور الميت: ${enabledRoles.reveal_dead_roles?'نعم':'لا'}</button><button class="rule-chip ${enabledRoles.allow_no_vote?'on':''}" onclick="toggleOption('allow_no_vote')">✋ عدم التصويت: ${enabledRoles.allow_no_vote?'مسموح':'ممنوع'}</button><button class="rule-chip ${enabledRoles.full_trial?'on':''}" onclick="toggleOption('full_trial')">⚖️ المحاكمة: ${enabledRoles.full_trial?'كاملة':'تصويت مباشر'}</button><button class="rule-chip on" onclick="cycleTimer()">⏱️ المؤقت: ${phaseDuration} ثانية</button><button class="rule-chip ${soundEnabled?'on':''}" onclick="toggleSound()">${soundEnabled?'🔊':'🔇'} الصوت</button><button class="rule-chip ${enabledRoles.mafia_no_repeat?'on':''}" onclick="toggleOption('mafia_no_repeat')" data-no-translate>🔪 منع تكرار اغتيال نفس الشخص ليلتين: ${enabledRoles.mafia_no_repeat?'نعم':'لا'}</button><button class="rule-chip ${enabledRoles.doctor_no_repeat?'on':''}" onclick="toggleOption('doctor_no_repeat')" data-no-translate>🩺 منع تكرار حماية نفس الشخص ليلتين: ${enabledRoles.doctor_no_repeat?'نعم':'لا'}</button></div></details><div class="preference-status" id="prefsStatus">تم حفظ الإعدادات تلقائيًا ✓</div>${enabledRoles.kids_mode?'<div class="status">🧒 لعب بسيط: الفريق الغامض، الحارس، المحقق والأصدقاء فقط.</div>':''}${roles.valid?`<div class="status" data-no-translate>${discussionText(game.players.length<2?'بانتظار لاعبين على الأقل لبدء المباراة.':'✓ عدد الأدوار مناسب للاعبين.',game.players.length<2?'Waiting for at least two players.':'✓ Role counts fit the players.')}</div>`:`<div class="status wait">⚠️ اخترت ${roles.selectedTotal} دورًا ويوجد ${game.players.length} لاعبين فقط</div>`}<button class="btn red wide" ${game.players.length<2||!roles.valid?'disabled':''} onclick="startGame()" data-no-translate>${discussionText("توزيع الأدوار وبدء اللعبة","Deal roles and start game")}</button>`;
 }
 
 // Keep the QR local and reuse it across lobby updates.
@@ -1579,12 +1722,53 @@ async function openRoomQr() {
   }
 }
 
+function morningRoster(players) {
+  return players.map(p=>{
+    const name=escapeHtml(p.name);
+    const number=seatNumber(p.id);
+    const info=[p.connected===false&&!p.isBot?discussionText('غير متصل','Offline'):'',p.isBot?discussionText('بوت','Bot'):'',p.muted?discussionText('مكتوم','Muted'):'',p.warningCount?'⚠️ '+Number(p.warningCount):''].filter(Boolean);
+    return `<div class="morning-seat" data-offline="${p.connected===false&&!p.isBot}" data-seat="${number}" data-no-translate>
+      <span class="seat-number">${number}</span>
+      <div><bdi>${name}</bdi>${info.length?'<small>'+info.join(' · ')+'</small>':''}</div>
+      <button type="button" aria-label="${discussionText('إدارة','Manage')} ${name}" onclick="openMorningPlayer(${jsArg(p.id)})">⋯</button>
+    </div>`;
+  }).join('');
+}
+function openDeskList(event){
+  if(!window.matchMedia('(max-width:760px)').matches)return;
+  event.preventDefault();
+  const source=event.currentTarget.parentElement;
+  const list=source.querySelector('.players,.timeline');
+  openSheet(escapeHtml(event.currentTarget.innerText),`<div class="desk-list" data-no-translate>${list.innerHTML}</div>`);
+  document.querySelector('.desk-list').dataset.context=actionContext();
+}
+function openMorningPlayer(id){
+  const player=game?.players.find(p=>p.id===id&&p.alive);
+  if(!player||game.phase!=='day'||!(hostToken||game.me?.isHost))return;
+  const t=discussionText,target=jsArg(id);
+  openSheet(escapeHtml(player.name),`<div class="morning-actions" data-no-translate>
+    ${player.isBot?'':`<button class="btn wide" onclick="closeSheet();mutePlayer(${target},${!player.muted})">🔊 ${player.muted?t('إلغاء الكتم','Unmute'):t('كتم اللاعب','Mute player')}</button>`}
+    <button class="btn wide" onclick="openDiscipline(${target},'warnPlayer')">⚠️ ${t('إنذار اللاعب','Warn player')}</button>
+    <button class="btn danger wide" onclick="openDiscipline(${target},'expelPlayer')">⛔ ${t('استبعاد اللاعب','Expel player')}</button>
+  </div>`);
+  const actions=document.querySelector('.morning-actions');
+  actions.dataset.player=id;
+  actions.dataset.context=actionContext();
+  actions.dataset.muted=String(!!player.muted);
+}
 function renderHostContent() {
+  const list=document.querySelector('.desk-list');
+  if(list&&list.dataset.context!==actionContext())closeSheet();
+  const actions=document.querySelector('.morning-actions');
+  if(actions){
+    const current=game.players.find(p=>p.id===actions.dataset.player);
+    if(!current?.alive||actionContext()!==actions.dataset.context||String(!!current.muted)!==actions.dataset.muted)closeSheet();
+  }
   setRoomTag();
   if (game.phase === 'lobby') {
     const roles = roleDistribution();
     const joinUrl = `${location.origin}/game.html?room=${game.code}`;
-    $('#app').innerHTML = `${phaseBar()}<div class="lobby-invite-strip"><div><b>${discussionText("اجمع اللاعبين","Invite your players")}</b><span>${discussionText("أرسل رابط الغرفة لأصحابك","Share the room link with your friends")}</span></div><button class="btn" onclick="shareRoom()">${discussionText("مشاركة الدعوة","Share invite")} ↗</button></div>${lobbyPaneTabs()}<div class="grid host-lobby" data-pane="${lobbyPane}"><aside class="lobby-side"><div class="card hero lobby-join"><div class="lobby-join-details"><span class="resume-eyebrow">دعوة إلى المباراة</span><div class="code">${game.code}</div><p class="muted">امسح الباركود للدخول مباشرة</p></div><button class="room-qr-trigger" type="button" onclick="openRoomQr()" aria-label="${discussionText('تكبير باركود دخول الغرفة','Enlarge room join QR code')}"><img class="qr" width="240" height="240" src="${roomQrSource(joinUrl)}" alt="" aria-hidden="true"><span>${discussionText('اضغط لتكبير الباركود','Tap to enlarge the QR code')}</span></button><div class="actions center"><button class="btn" onclick="shareRoom()">↗ مشاركة الغرفة</button><button class="btn" onclick="joinHostSeat()">العب مع أصحابك</button><button class="btn" onclick="fillBots()">🤖 إكمال إلى 8 بالبوتات</button><button class="btn" onclick="showModeration()">🛡️ الإدارة</button>${delegatedHostMode?'<button class="btn" onclick="toggleDelegatedHost()">👤 العودة لدوري</button>':''}</div></div><div class="card lobby-players"><div class="toolbar"><h2>اللاعبون (${game.players.length})</h2><span class="connection-count">${game.players.filter((p)=>p.connected||p.isBot).length} جاهز</span></div>${lobbyPlayers()}</div></aside><section class="card setup-card" data-step="${setupStep}">${setupPanel(roles)}</section></div>`;
+    $('#app').innerHTML = `${phaseBar()}<div class="lobby-invite-strip"><div><b>${discussionText("اجمع اللاعبين","Invite your players")}</b><span>${discussionText("أرسل رابط الغرفة لأصحابك","Share the room link with your friends")}</span></div><button class="btn" onclick="shareRoom()">${discussionText("مشاركة الدعوة","Share invite")} ↗</button></div>${lobbyPaneTabs()}<div class="grid host-lobby" data-pane="${lobbyPane}"><aside class="lobby-side"><div class="card hero lobby-join"><div class="lobby-join-details"><span class="resume-eyebrow">دعوة إلى المباراة</span><div class="code">${game.code}</div><p class="muted">امسح الباركود للدخول مباشرة</p></div><button class="room-qr-trigger" type="button" onclick="openRoomQr()" aria-label="${discussionText('تكبير باركود دخول الغرفة','Enlarge room join QR code')}"><img class="qr" width="240" height="240" src="${roomQrSource(joinUrl)}" alt="" aria-hidden="true"><span>${discussionText('اضغط لتكبير الباركود','Tap to enlarge the QR code')}</span></button><div class="actions center"><button class="btn" onclick="shareRoom()">↗ مشاركة الغرفة</button><button class="btn" onclick="joinHostSeat()">العب مع أصحابك</button><button class="btn" onclick="fillBots()">🤖 إضافة بوتات</button><button class="btn" onclick="showModeration()">🛡️ الإدارة</button>${delegatedHostMode?'<button class="btn" onclick="toggleDelegatedHost()">👤 العودة لدوري</button>':''}</div></div><div class="card lobby-players"><div class="toolbar"><h2>اللاعبون (${game.players.length})</h2><span class="connection-count">${game.players.filter((p)=>p.connected||p.isBot).length} جاهز</span></div>${lobbyPlayers()}</div></aside><section class="card setup-card" data-step="${setupStep}">${setupPanel(roles)}</section></div>`;
     return;
     $('#app').innerHTML = `<div class="grid host-lobby"><div><div class="card hero"><div class="code">${game.code}</div><img class="qr" src="${roomQrSource(joinUrl)}" alt="QR code"><p class="muted">امسح الباركود للدخول مباشرة / Scan to join</p></div><div class="card"><h2>اللاعبون / Players (${game.players.length})</h2><div class="players">${playerList()}</div></div></div><div class="card"><h2>إعداد القيم / Game setup</h2><div class="settings">${settingRow('عدد المافيا / Mafia', 'mafiaCount', mafiaCount, 1, 8)}${settingRow('عدد المحققين / Detectives', 'detectiveCount', detectiveCount, 0, 8)}${settingRow('إجمالي أسئلة كل محقق / Total questions per detective', 'detectiveQuestions', detectiveQuestions, 1, 5)}<p data-no-translate>${discussionText('سؤال واحد في كل جولة حتى انتهاء العدد المحدد.','One question per round until the selected total is reached.')}</p></div><h3 class="role-picker-title">كشف زعيم المافيا / Godfather investigation</h3><div class="role-preview boss-setting">${godfatherRevealCard()}</div><h3 class="role-picker-title">اضغط البطاقة لتفعيلها أو إلغائها</h3><div class="role-preview">${roleCard('mafia', '👑', 'المافيا والعرّاب', roles.mafia, true)}${roleCard('doctor', '🩺', 'الطبيب', roles.doctor)}${roleCard('detective', '🕵️', 'المحقق', roles.detectives)}${roleCard('framed_citizen', '🕶️', 'المواطن المشبوه', roles.framedCitizen)}${roleCard('tracker','🦉','المتعقّب',roles.tracker)}${roleCard('survivor','🛡️','الناجي',roles.survivor)}${roleCard('judge','⚖️','القاضي',roles.judge)}${roleCard('switcher','🔄','المبدّل',roles.switcher)}${roleCard('lawyer', '⚖️', 'المحامي', roles.lawyer)}${roleCard('jailer', '🔐', 'السجّان', roles.jailer)}${roleCard('vigilante', '🎯', 'القناص', roles.vigilante)}${roleCard('witch', '🧪', 'الساحرة', roles.witch)}${roleCard('serial_killer', '🩸', 'القاتل المتسلسل', roles.serialKiller)}${roleCard('jester', '🃏', 'المهرج', roles.jester)}${roleCard('revealer','📡','الكاشف',roles.revealer)}${roleCard('cupid', '💘', 'كيوبيد', roles.cupid)}${roleCard('escort', '🚫', 'المعطّل', roles.escort)}${roleCard('citizen', '🏘️', 'المواطن', roles.citizens, true)}</div>${roles.valid ? '<p class="muted">الأدوار الملغية تتحول تلقائياً إلى مواطنين.</p>' : `<div class="status wait">⚠️ اخترت ${roles.selectedTotal} كرتاً ويوجد ${game.players.length} لاعبين فقط. ألغِ بعض الكروت.</div>`}<button class="btn red wide" ${game.players.length < 2 || !roles.valid ? 'disabled' : ''} onclick="startGame()">توزيع الأدوار وبدء الليل / Start game</button></div></div>`;
     return;
@@ -1606,10 +1790,35 @@ function renderHostContent() {
   if (game.phase === 'day') {
     const hasLawyer=game.players.some(player=>player.alive&&player.role==='lawyer'),hasJailer=game.players.some(player=>player.alive&&player.role==='jailer');
     const ready = (((!hasLawyer||game.lawyerReady) && (!hasJailer||game.jailerReady))||phaseTimeExpired()) && clientDiscussion().complete;
-    const deaths = (game.lastDeaths || []).map((id) => `<div class="event danger-text">☠️ ${escapeHtml(nameOf(id))}</div>`).join('');
+    const listed=new Set(visibleEliminations().map(p=>p.id));
+    const deaths = (game.lastDeaths || []).filter(id=>!listed.has(id)).map((id) => `<div class="event danger-text">☠️ ${escapeHtml(nameOf(id))}</div>`).join('');
     const lawyerState=hasLawyer?`<div class="status ${game.lawyerReady ? '' : 'wait'}">${game.lawyerReady ? 'المحامي جاهز ✅' : 'بانتظار حماية المحامي…'}</div>`:'';
     const jailerState=hasJailer?`<div class="status ${game.jailerReady ? '' : 'wait'}">${game.jailerReady ? 'السجّان اختار السجين ✅' : 'بانتظار اختيار السجّان…'}</div>`:'';
-    $('#app').innerHTML = `${phaseBar()}<section class="card hero morning-host"><div class="morning-heading"><div class="role-title">☀️ الصباح</div><span>${discussionText('الجولة','Round')} ${game.round || 1}</span></div><div class="morning-content"><div class="morning-main"><section class="morning-results" aria-label="${discussionText('نتيجة الليل','Night results')}">${eventCards()}${deaths || '<div class="status">لم يمت أحد هذه الليلة</div>'}<div class="morning-role-status">${lawyerState}${jailerState}</div></section><div class="morning-discussion">${discussionPanel(true)}</div></div><aside class="morning-aside"><details class="morning-roster" open data-collapse-mobile><summary><h2>${discussionText('الأحياء','Alive')} (${alivePlayers().length})</h2></summary><div class="players" tabindex="0" aria-label="${discussionText('اللاعبون الأحياء','Living players')}">${playerList(false, false, alivePlayers())}</div></details><details class="morning-history" data-collapse-mobile><summary><h2>${discussionText('سجل الأحداث','Event history')}</h2></summary><div class="timeline" tabindex="0" aria-label="${discussionText('سجل الأحداث','Event history')}">${historyCards() || '<p class="muted">ستظهر أحداث المباراة هنا.</p>'}</div></details></aside></div><footer class="morning-footer"><button class="btn gold wide" data-discussion-vote ${ready ? '' : 'disabled'} onclick="hostAction('startVote')">بدء التصويت</button></footer></section>`;
+    const living=alivePlayers(), t=discussionText;
+    const key=escapeHtml(JSON.stringify([game.code,game.matchId,game.round]));
+    const calm=!listed.size&&!deaths?'<div class="status calm-night">🛡️ '+t('لم يُستبعد أحد هذه الليلة','No one was eliminated tonight')+'</div>':'';
+    $('#app').innerHTML = `${phaseBar()}<section class="card hero morning-host">
+      <div class="morning-content">
+        <div class="morning-main">
+          <section class="morning-results" tabindex="0" aria-label="${t('نتيجة الليل','Night results')}">
+            ${eliminationNotice()}${deaths}${calm}${eventCards()}
+            ${lawyerState||jailerState?`<div class="morning-role-status">${lawyerState}${jailerState}</div>`:''}
+          </section>
+          <div class="morning-discussion">${discussionPanel(true)}</div>
+          <footer class="morning-footer"><button class="btn gold wide" data-discussion-vote ${ready?'':'disabled'} onclick="hostAction('startVote')">بدء التصويت</button></footer>
+        </div>
+        <aside class="morning-aside">
+          <details class="morning-roster" ${window.matchMedia?.('(min-width:761px)').matches?'open':''} data-disclosure-key="roster-${key}">
+            <summary onclick="openDeskList(event)" data-no-translate><h2>${t('الأحياء','Alive')} <b dir="ltr">${living.length} / ${game.players.length}</b></h2></summary>
+            <div class="players" tabindex="0" aria-label="${t('اللاعبون الأحياء','Living players')}">${morningRoster(living)}</div>
+          </details>
+          <details class="morning-history" data-disclosure-key="history-${key}">
+            <summary onclick="openDeskList(event)"><h2>${t('سجل الأحداث','Event history')}</h2></summary>
+            <div class="timeline" tabindex="0" aria-label="${t('سجل الأحداث','Event history')}">${historyCards() || '<p class="muted">ستظهر أحداث المباراة هنا.</p>'}</div>
+          </details>
+        </aside>
+      </div>
+    </section>`;
     return;
   }
   if (game.phase === 'nomination') {
@@ -1798,7 +2007,7 @@ function renderPlayerContent() {
   document.querySelector('.player-tools')?.remove();
   const me = game.me;
   if (game.phase === 'lobby') {
-    const roster=game.players.map(player=>`<span class="${player.id===me?.id?'seat-self':''}">${player.connected||player.isBot?'●':'○'} <bdi>${escapeHtml(player.name)}</bdi>${player.id===me?.id?' '+discussionText('(أنت)','(You)'):''}</span>`).join('');
+    const roster=game.players.map(player=>`<span class="${player.id===me?.id?'seat-self':''}">${player.connected||player.isBot?'●':'○'} <b class="seat-id">${seatNumber(player.id)}</b><bdi>${escapeHtml(player.name)}</bdi>${player.id===me?.id?' '+discussionText('(أنت)','(You)'):''}</span>`).join('');
     $('#app').innerHTML = `<div class="card hero player-lobby"><div class="seat-welcome"><div class="role-title">${discussionText('✅ أنت داخل الغرفة','✅ You are in the room')}</div><h2>${escapeHtml(me?.name || '')}</h2></div><p data-no-translate>${discussionText('المضيف يجهّز التشكيلة. بتوصلك بطاقتك هنا، ومقعدك محفوظ لو انقطع الاتصال مؤقتًا.','The host is preparing the game. Your role appears here when the match starts, and a brief disconnect keeps your seat.')}</p><div class="counter">${game.players.length}</div><p class="muted" data-no-translate>${discussionText('لاعبون داخل الغرفة','Players in the room')}</p><div class="player-lobby-roster" aria-label="${discussionText('أسماء اللاعبين','Player names')}">${roster}</div>${me?.isHost?'<button class="btn gold" onclick="toggleDelegatedHost()">👑 فتح تحكم المضيف</button>':''}</div>`;
     return;
   }
@@ -1841,7 +2050,7 @@ function showSeatRoster(){
   const t=discussionText,players=game.players;
   openSheet(t('اللاعبون','Players'),`<section class="seat-roster" data-no-translate>
     <p>${t('داخل اللعب','Still playing')} <bdi dir="ltr">${players.filter(p=>p.alive).length} / ${players.length}</bdi></p>
-    ${players.map(p=>`<div><bdi>${escapeHtml(p.name)}${p.id===game.me.id?t(' (أنت)',' (You)'):''}</bdi><span>${!p.alive?t('خارج اللعب','Out'):p.connected||p.isBot?t('متصل','Online'):t('غير متصل','Offline')}</span></div>`).join('')}
+    ${players.map(p=>`<div><bdi><span class="seat-id">${seatNumber(p.id)}</span> ${escapeHtml(p.name)}${p.id===game.me.id?t(' (أنت)',' (You)'):''}</bdi><span>${!p.alive?t('خارج اللعب','Out'):p.connected||p.isBot?t('متصل','Online'):t('غير متصل','Offline')}</span></div>`).join('')}
   </section>`);
 }
 function toggleDelegatedHost(){delegatedHostMode=!delegatedHostMode;document.querySelector('.player-tools')?.remove();delegatedHostMode?renderHost():renderPlayer()}
@@ -2101,7 +2310,7 @@ function investigationPanel() {
   if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
   if(game.me?.role!=='detective')return '';
   const results=(game.me?.investigationResults||[]).filter(r=>r.round===game.round);
-  return `<section class="card investigation-results" data-no-translate aria-label="نتائج التحقيق الخاصة"><header><h2>${discussionText('نتيجة تحقيقك','Your investigation')}</h2><span>${discussionText('خاص بك فقط','Only you can see this')} · ${discussionText('الجولة','Round')} ${game.round}</span></header>${results.map(r=>`<article class="investigation-result ${r.result==='مافيا'?'result-mafia':'result-innocent'}"><strong class="investigated-name">${escapeHtml(r.name)}</strong><b class="investigation-verdict">${r.result==='مافيا'?'✕':'✓'} ${(r.result==='مافيا'?discussionText('يظهر لك مافيا','Appears to be Mafia'):discussionText('لا يظهر لك مافيا','Does not appear to be Mafia'))}</b><small>${discussionText('نتيجة الفحص حسب قواعد الغرفة','Investigation result under room rules')}</small></article>`).join('')||`<p class="investigation-empty">${(game.round>detectiveQuestionCount(game.detectiveQuestions)?discussionText('انتهت فرص التحقيق المحددة.','Your investigation rounds are over.'):discussionText('ما عندك نتيجة فحص لهالليلة. قد تكون القدرة معطّلة أو ما تسجّل اختيار.','No result tonight; your ability may have been blocked or no choice was recorded.'))}</p>`}</section>`;
+  return `<section class="card investigation-results" data-no-translate aria-label="نتائج التحقيق الخاصة"><header><h2>${discussionText('نتيجة تحقيقك','Your investigation')}</h2><span>${discussionText('خاص بك فقط','Only you can see this')} · ${discussionText('الجولة','Round')} ${game.round}</span></header>${results.map(r=>`<article class="investigation-result ${r.result==='مافيا'?'result-mafia':'result-innocent'}"><strong class="investigated-name">${escapeHtml(r.name)}</strong><b class="investigation-verdict">${r.result==='مافيا'?'✕':'✓'} ${(r.result==='مافيا'?discussionText('الفحص كشف صلة بالمافيا','Appears to be Mafia'):discussionText('الفحص ما كشف أي صلة بالمافيا','Does not appear to be Mafia'))}</b><small>${discussionText('نتيجة الفحص حسب قواعد الغرفة','Investigation result under room rules')}</small></article>`).join('')||`<p class="investigation-empty">${(game.round>detectiveQuestionCount(game.detectiveQuestions)?discussionText('انتهت فرص التحقيق المحددة.','Your investigation rounds are over.'):discussionText('ما عندك نتيجة فحص لهالليلة. قد تكون القدرة معطّلة أو ما تسجّل اختيار.','No result tonight; your ability may have been blocked or no choice was recorded.'))}</p>`}</section>`;
 }
 function roleSwapBanner(){
   const notice=game.me?.roleSwapNotice;if(!notice||notice.round!==game.round)return '';
@@ -2129,7 +2338,17 @@ function renderVote() {
   const me = game.me;
   const targets = alivePlayers().filter((player) => player.id !== playerId);
   const nomination=game.phase==='nomination';
-  $('#app').innerHTML = `${phaseBar()}<div class="card seat-ballot"><div class="role-title">${nomination?'☝️ ترشيح متهم':game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div>${me.voted?`<div class="status seat-receipt">✅ تم تسجيل صوتك ويمكنك تغييره حتى كشف النتيجة.</div>`:`<h2>${nomination?'من تريد محاكمته؟':'اختر لاعبًا للاستبعاد'}</h2>`}<div class="seat-grid">${choiceButtons(targets,'castVote',{selected:me.voteTarget})}${game.enabledRoles?.allow_no_vote?'<button class="pick skip" aria-pressed="'+(me.voteTarget==='SKIP')+'" data-target="SKIP" onclick="castVote(\'SKIP\')">✋ لا أريد اختيار أحد</button>':''}</div></div>`;
+  const skip=me.voteTarget==='SKIP',target=game.players.find(p=>p.id===me.voteTarget);
+  const title=nomination?discussionText('ترشيح متهم','Nominate'):game.enabledRoles?.public_voting?discussionText('تصويت علني','Public vote'):discussionText('تصويت سري','Secret vote');
+  const prompt=nomination?discussionText('من تريد محاكمته؟','Who should stand trial?'):discussionText('اختر لاعبًا للاستبعاد','Choose a player to eliminate');
+  const current=skip?discussionText('امتنعت عن التصويت','Abstained'):target?escapeHtml(target.name):discussionText('تم تسجيل صوتك','Vote recorded');
+  $('#app').innerHTML = `${phaseBar()}<div class="card seat-ballot">
+    <div class="ballot-head" data-no-translate>
+      <div><strong>${title}</strong><div class="seat-receipt">${me.voted?'✓ '+current+' · '+discussionText('تقدر تغيّر صوتك','Change vote'):prompt}</div></div>
+      ${game.enabledRoles?.allow_no_vote?`<button class="pick skip" aria-pressed="${skip}" data-target="SKIP" onclick="castVote('SKIP')">${discussionText('امتناع','Abstain')}</button>`:''}
+    </div>
+    <div class="seat-grid">${choiceButtons(targets,'castVote',{selected:me.voteTarget})}</div></div>`;
+
 }
 
 let actionFeedback = null;
@@ -2144,10 +2363,13 @@ function paintActionFeedback(){
   const message=state==='pending'?discussionText('جاري إرسال الاختيار…','Sending choice…'):state==='success'?discussionText('✓ تم تسجيل اختيارك','✓ Choice recorded'):state==='recovered'?discussionText('تمت مزامنة الحالة من الخادم. راجع خطوتك الحالية قبل أي محاولة جديدة.','State synced from the server. Review your current step before trying again.'):discussionText('تعذر تأكيد الإرسال. تحقق من الاتصال والحالة قبل المحاولة مجددًا.','Could not confirm delivery. Check your connection and current state before trying again.');
   const card=document.createElement('p');card.id='actionFeedback';card.className='status action-feedback '+state;card.setAttribute('role',state==='error'?'alert':'status');card.setAttribute('data-no-translate','');card.textContent=message+(label?' — '+label:'');
   const ballot=document.querySelector('#app .seat-ballot');
-  const receipt=ballot?.querySelector('.seat-receipt');
-  if(receipt && state==='success' && game.me.voteTarget===target){
-    card.textContent=discussionText('✓ تم تسجيل صوتك','✓ Your vote is recorded')+(label?' — '+label:'')+discussionText('. تقدر تغيّره قبل كشف النتيجة.','. You can change it before results.');
-    receipt.replaceWith(card);
+  if(ballot){
+    if(state==='success'&&game.me.voteTarget===target)card.textContent=discussionText('✓ تم تسجيل صوتك','✓ Your vote is recorded')+(label?' · '+label:'');
+    if(state==='recovered'){
+      const recorded=game.players.find(p=>p.id===game.me.voteTarget)?.name;
+      card.textContent=discussionText('تمت المزامنة','Synced')+' · '+(recorded||(game.me.voteTarget==='SKIP'?discussionText('امتناع','Abstain'):discussionText('ما تسجّل صوتك','No vote recorded')));
+    }
+    ballot.querySelector('.ballot-head>div').append(card);
   }else{
     document.querySelector('#app .phase-bar')?.insertAdjacentElement('afterend',card) || document.getElementById('app').prepend(card);
   }
@@ -2266,6 +2488,29 @@ function showVictoryEffect(){
 function eliminationKind(reason) {
   return ({mafia_kill:'mafia',vote_eliminated:'vote',trial_guilty:'vote',serial_kill:'serial',witch_poison:'poison',jailer_executed:'execution',vigilante_kill:'shot',lovers_died:'lovers',host_expelled:'expelled'})[reason] || 'other';
 }
+// Each symbol is selected from the public cause alone. Unknown causes use the neutral card.
+function exitTheme(reason) {
+  if(reason==='trial_guilty')return 'trial';
+  if(reason==='player_left')return 'left';
+  const kind=eliminationKind(reason);
+  return typeof kind==='string'?kind:'other';
+}
+function exitSymbol(theme) {
+  const paths={
+    mafia:'<path d="M5 25q19-6 38 0M11 22l4-14 9 3 9-3 4 14M13 17q11-3 22 0M13 28l6 3m16-3-6 3M5 42l11-7 8 7 8-7 11 7"/>',
+    vote:'<path d="M5 24h38v18H5zM12 30h24M11 24 6 12 29 3l8 21M16 16l5 2 5-8"/>',
+    trial:'<path d="M24 5v36m-10 0h20M6 13l18-4 18 4M10 13 3 28h14L10 13m28 0-7 15h14L38 13M3 28q7 10 14 0m14 0q7 10 14 0"/>',
+    shot:'<circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="7"/><path d="M24 2v11m0 22v11M2 24h11m22 0h11"/><circle cx="24" cy="24" r="1.6" fill="currentColor"/>',
+    poison:'<path d="M16 5h16v6H16zM19 11v7Q7 24 9 34q1 9 15 9t15-9q2-10-10-16v-7M10 30q7-4 14 0t14 0"/><circle cx="22" cy="24" r="1"/><circle cx="28" cy="35" r="1"/>',
+    serial:'<path d="M24 4Q10 21 10 29a14 14 0 0 0 28 0Q38 21 24 4ZM16 30q1 6 7 7"/>',
+    lovers:'<path d="M24 42 6 24C-4 11 13 1 24 13 35 1 52 11 42 24ZM24 13l-4 10 8 1-6 11"/>',
+    execution:'<rect x="8" y="20" width="32" height="23" rx="5"/><path d="M15 20v-6a9 9 0 0 1 18 0v6m-9 9v6"/>',
+    expelled:'<circle cx="24" cy="24" r="18"/><path d="M11 11l26 26"/>',
+    left:'<path d="M22 6H7v36h15M16 24h27M33 14l10 10-10 10"/>',
+    other:'<path d="m24 4 16 20-16 20L8 24zM19 24h10"/>'
+  };
+  return `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[theme]}</svg>`;
+}
 function closeEliminationEffect() {
   clearTimeout(eliminationEffectTimer);
   document.getElementById('eliminationEffect')?.remove();
@@ -2302,10 +2547,10 @@ function showEliminationEffect() {
   if(!eliminated)return;
   const key=[game.code,game.matchId,eliminated.id,eliminated.at||'legacy'].join(':');
   if(hasSeenEliminationEffect(key))return;
-  const kind=eliminationKind(eliminated.reason);
-  const icons={mafia:'🗡️',vote:'⚖️',serial:'🩸',poison:'☠️',execution:'🔒',shot:'🎯',lovers:'💔',expelled:'⛔',mixed:'✦',other:'✦'};
-  const titles={mafia:['اغتيال في الظلام','Mafia assassination'],vote:['حسم التصويت','Vote decided'],serial:['ضربة القاتل المتسلسل','Serial killer strike'],poison:['سم الساحرة','Witch poison'],execution:['حكم السجّان','Jailer execution'],shot:['الطلقة الأخيرة','Final shot'],lovers:['مصير الحبيبين','Linked fate'],expelled:['استبعاد من المضيف','Host expulsion'],mixed:['أحداث الليلة','Night events'],other:['خرج لاعب من المباراة','A player left the game']};
-  const names=escapeHtml(eliminated.name);
+  const kind=exitTheme(eliminated.reason);
+  const titles={trial:['حكم الإدانة','Guilty verdict'],left:['مغادرة الغرفة','Left the room'],mafia:['اغتيال في الظلام','Mafia assassination'],vote:['حسم التصويت','Vote decided'],serial:['ضربة القاتل المتسلسل','Serial killer strike'],poison:['سم الساحرة','Witch poison'],execution:['حكم السجّان','Jailer execution'],shot:['الطلقة الأخيرة','Final shot'],lovers:['مصير الحبيبين','Linked fate'],expelled:['استبعاد من المضيف','Host expulsion'],mixed:['أحداث الليلة','Night events'],other:['خرج لاعب من المباراة','A player left the game']};
+  const seat=typeof seatNumber==='function'?seatNumber(eliminated.id):'';
+  const names=(seat?'<bdi class="exit-seat">'+seat+'</bdi> ':'')+escapeHtml(eliminated.name);
   closeEliminationEffect();
   const effect=document.createElement('div');
   effect.id='eliminationEffect';
@@ -2313,7 +2558,7 @@ function showEliminationEffect() {
   effect.setAttribute('role','dialog');
   effect.setAttribute('aria-modal','true');
   effect.setAttribute('aria-label',discussionText(...titles[kind]));
-  effect.innerHTML=`<span class="classic-exit-flash" aria-hidden="true"></span><span class="classic-exit-ring" aria-hidden="true"></span><div class="classic-exit-scene"><span class="classic-exit-icon" aria-hidden="true"><span class="ui-label" data-no-translate>${icons[kind]}</span></span><p class="classic-exit-kicker">${discussionText('حدث في المباراة','Game event')}</p><h2>${discussionText(...titles[kind])}</h2><p class="classic-exit-names">${names}</p><span class="classic-exit-progress" aria-hidden="true"></span><button type="button" class="btn classic-exit-skip" onclick="closeEliminationEffect()">${discussionText('تجاوز','Skip')}</button></div>`;
+  effect.innerHTML=`<span class="classic-exit-flash" aria-hidden="true"></span><span class="classic-exit-ring" aria-hidden="true"></span><div class="classic-exit-scene"><span class="classic-exit-icon" aria-hidden="true">${exitSymbol(kind)}</span><p class="classic-exit-kicker">${discussionText('حدث في المباراة','Game event')}</p><h2>${discussionText(...titles[kind])}</h2><p class="classic-exit-names">${names}</p><span class="classic-exit-progress" aria-hidden="true"></span><button type="button" class="btn classic-exit-skip" onclick="closeEliminationEffect()">${discussionText('تجاوز','Skip')}</button></div>`;
   effect.addEventListener('keydown',event=>{if(event.key==='Escape')closeEliminationEffect();});
   document.body.appendChild(effect);
   rememberEliminationEffect(key);
@@ -2321,15 +2566,28 @@ function showEliminationEffect() {
   eliminationEffectTimer=setTimeout(closeEliminationEffect,5000);
   effect.querySelector('button')?.focus({preventScroll:true});
 }
-function eliminationNotice() {
+function publicExitLabel(reason) {
   const causes = {
     mafia_kill:['اغتيال المافيا','Killed by Mafia'], vote_eliminated:['الاستبعاد بالتصويت','Voted out'], trial_guilty:['حكم التصويت بالإدانة','Voted guilty'],
     vigilante_kill:['طلقة القناص الأخيرة','Sniper final shot'], serial_kill:['اغتيال القاتل المتسلسل','Killed by Serial Killer'], witch_poison:['سم الساحرة','Witch poison'],
-    jailer_executed:['إعدام السجّان','Jailer execution'], lovers_died:['الارتباط بلاعب مستبعد','Linked partner eliminated'], host_expelled:['استبعاد من المضيف','Expelled by host'], eliminated:['الاستبعاد','Eliminated']
+    jailer_executed:['إعدام السجّان','Jailer execution'], lovers_died:['الارتباط بلاعب مستبعد','Linked partner eliminated'], host_expelled:['استبعاد من المضيف','Expelled by host'], player_left:['مغادرة الغرفة','Left the room'], eliminated:['الاستبعاد','Eliminated']
   };
-  const icons={vote:'⚖️',serial:'🩸',mafia:'🗡️',poison:'☠️',execution:'🔒',shot:'🎯',lovers:'💔',expelled:'⛔',other:'✦'};
-  const rows=visibleEliminations().map(p=>{const label=causes[p.reason]||causes.eliminated;const kind=eliminationKind(p.reason);return `<article class="elimination-row elimination-${kind}"><span class="elimination-mark" aria-hidden="true">${icons[kind]}</span><div><strong class="eliminated-name">${escapeHtml(p.name)}</strong><p class="elimination-cause">${discussionText(...label)}</p>${p.detail?`<small>${escapeHtml(p.detail)}</small>`:''}</div></article>`;}).join('');
-  return rows?`<section id="eliminationNotice" class="card elimination-notice elimination-card" role="status" data-no-translate><b>${discussionText('المستبعدون','Eliminated players')}</b>${rows}</section>`:'';
+  return Object.hasOwn(causes,reason)?causes[reason]:causes.eliminated;
+}
+function eliminationNotice(excludeId=null) {
+  const rows=visibleEliminations().filter(p=>!excludeId||p.id!==excludeId).map(p=>{
+    const theme=exitTheme(p.reason);
+    const label=publicExitLabel(p.reason);
+    const number=typeof seatNumber==='function'?seatNumber(p.id):'';
+    const detail=theme==='expelled'&&p.detail?'<small>'+escapeHtml(p.detail)+'</small>':'';
+    return `<article class="elimination-row elimination-${theme}">
+      <span class="elimination-mark" aria-hidden="true">${exitSymbol(theme)}</span>
+      <div><p class="elimination-cause">${discussionText(...label)}</p>
+        <strong class="eliminated-name">${number?`<b class="seat-id">${number}</b>`:''}<bdi>${escapeHtml(p.name)}</bdi></strong>${detail}
+      </div>
+    </article>`;
+  }).join('');
+  return rows?`<section id="eliminationNotice" class="card elimination-notice elimination-card" role="status" aria-label="${discussionText('المستبعدون','Eliminated players')}" data-no-translate>${rows}</section>`:'';
 }
 function renderPendingShot(controller=false) {
   const shot=game?.pendingShot;
@@ -2420,6 +2678,7 @@ function queueVoteResultPreview(){
 }
 function publicVotesCard() { return ''; }
 function renderWithNotices(content,controller=false) {
+  if(typeof trackPublicRounds==='function')trackPublicRounds();
   const app=$('#app'), focused=document.activeElement;
   const focusPhase=[game?.matchId,game?.phase,game?.round].join('|');
   const changedPhase=app?.dataset?.focusPhase&&app.dataset.focusPhase!==focusPhase;
@@ -2444,7 +2703,7 @@ function renderWithNotices(content,controller=false) {
     if(!document.getElementById('voteSummaryNotice'))$('#app').insertAdjacentHTML('afterbegin',voteSummaryCard());
     if(!document.getElementById('publicVotesNotice'))$('#app').insertAdjacentHTML('beforeend',publicVotesCard());
     for(const element of app.querySelectorAll('.vote-count-details[data-disclosure-key]'))if(disclosures.has(element.dataset.disclosureKey))element.open=disclosures.get(element.dataset.disclosureKey);
-    if(!document.getElementById('eliminationNotice'))$('#app').insertAdjacentHTML('afterbegin',eliminationNotice());
+    if(!document.getElementById('eliminationNotice'))$('#app').insertAdjacentHTML('afterbegin',eliminationNotice(app.querySelector('.watch-seat')?game.me?.id:null));
     if(document.getElementById('recapDisplay') || document.getElementById('reviewDetail'))syncRecapDisplay();
     if(!showVictoryEffect())showEliminationEffect();
     if(game?.enabledRoles?.automatic_game&&game.me?.alive&&['day','trial'].includes(game.phase)){
@@ -2505,6 +2764,7 @@ function mafiaTeamPanels(){
  return `${intro}<details class="mafia-team-reference" ${mafiaTeamReferenceOpen?'open':''}><summary onclick="mafiaTeamReferenceOpen=!this.parentElement.open">🤝 فريقي — أعضاء المافيا</summary><ul>${names}</ul><small>خاص بفريق المافيا</small></details>`;
 }
 function renderPlayer(){
+  if(presentationMatch)setupTableView($('#app'),false);
   // Keep the private role reveal independent of post-reveal Mafia controls.
   // Those controls must never prevent a newly assigned boss from seeing the card.
   const awaitingCard=game?.me?.alive && (!roleAcknowledged() || game.me.inheritedRole?.confirmed===false);
@@ -2563,7 +2823,7 @@ function setupSummary(roles, showCounts = true){
   if(roles.switcher>0)items.push([discussionText('المبدّل','Switcher'),discussionText('التبديل مرة واحدة أثناء كشف الأدوار قبل أول ليلة، ويؤكد اللاعبان بطاقتيهما.','One swap during role reveal before the first night; both players confirm their cards.')]);
   if(roles.jester>0&&settings.mafia_recruit_all_roles)items.push([discussionText('المهرّج المنتقل','Inherited Jester'),discussionText('يفوز بخروجه بالتصويت بعد تأكيد بطاقته وبدء الليلة التالية.','Can win by vote elimination after confirming the card and the next night begins.')]);
   const phaseLabel=settings.automatic_game&&!settings.action_deadline?discussionText('الإجراءات بدون مهلة','Actions have no deadline'):`${discussionText('مهلة المرحلة','Phase time')}: <b>${phaseDuration}</b> ${discussionText('ثانية','seconds')}`;
-  return `<section class="setup-summary" data-no-translate><h2>${discussionText('ملخص المباراة','Game summary')}</h2><p>${discussionText('اللاعبون','Players')}: <b>${game.players.length}</b> · ${phaseLabel}</p>${showCounts ? `<ul>${counts.filter(([,count])=>count>0).map(([role,count])=>`<li>${roleLabel(role)} <b>× ${count}</b></li>`).join('')}</ul>` : ''}<p>${discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')}</p><h3>${discussionText('قواعد هالمباراة','Rules for this match')}</h3><dl class="match-rules">${items.map(([label,value])=>`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></section>`;
+  return `<section class="setup-summary" data-no-translate><h2>${discussionText('ملخص المباراة','Game summary')}</h2><p>${discussionText('اللاعبون','Players')}: <b>${game.players.length}</b> · ${phaseLabel}</p>${showCounts ? `<ul>${counts.filter(([,count])=>count>0).map(([role,count])=>`<li>${roleLabel(role)} <b>× ${count}</b></li>`).join('')}</ul>` : ''}<p>${discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')}</p><details data-disclosure-key="rules-summary"><summary>${discussionText('قواعد هالمباراة','Rules for this match')}</summary><dl class="match-rules">${items.map(([label,value])=>`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></details></section>`;
 }
 function showMatchTools(){
   openSheet(discussionText('إدارة المباراة','Game management'),`<div data-no-translate><button class="btn wide" onclick="showModeration()">${discussionText('اللاعبون والبلاغات','Players and reports')}</button><section class="danger-zone"><h3>${discussionText('إنهاء نهائي','End permanently')}</h3><p>${discussionText('للاستراحة استخدم الإيقاف المؤقت. الإنهاء ينهي المباراة الحالية.','Use Pause for a break. Ending closes the current match.')}</p><button class="btn danger wide" onclick="endGame()">${discussionText('إنهاء المباراة','End match')}</button></section></div>`);
@@ -2579,9 +2839,9 @@ function enhanceJourney(controller){
     $('#app').prepend(phaseBarElement);
   }
   const elimination=document.getElementById('eliminationNotice');
-  if(elimination&&phaseBarElement)phaseBarElement.insertAdjacentElement('afterend',elimination);
+  if(elimination&&phaseBarElement&&!elimination.closest('.morning-results'))phaseBarElement.insertAdjacentElement('afterend',elimination);
   const voteSummary=document.getElementById('voteSummaryNotice');
-  if(voteSummary)$('#app').append(voteSummary);
+  if(voteSummary)($('#app .morning-aside')||$('#app')).append(voteSummary);
   if(!controller&&!document.getElementById('playerStepStatus')){
     const statusHtml=playerStepStatus();
     if(statusHtml){const holder=document.createElement('div');holder.innerHTML=statusHtml;const status=holder.firstElementChild;status.id='playerStepStatus';document.querySelector('#app .phase-bar').insertAdjacentElement('afterend',status);}
@@ -2590,14 +2850,37 @@ function enhanceJourney(controller){
   paintActionFeedback();updatePhaseTimer();
   queueVoteResultPreview();
 }
-function syncMorningDetails(){
-  const compact=window.matchMedia?.('(max-width:760px)').matches;
-  document.querySelectorAll('details[data-collapse-mobile]').forEach(detail=>{
-    if(compact)detail.removeAttribute('open');
-    else detail.setAttribute('open','');
-  });
+let presentationMatch='';
+function toggleTableView(){
+  const app=$('#app');
+  presentationMatch=app.classList.contains('table-view')?'':JSON.stringify([game.code,game.matchId]);
+  setupTableView(app,true);
 }
-function renderHost(){const qr=document.querySelector('.room-qr-sheet');if(qr&&(game?.phase!=='lobby'||String(game.code)!==qr.dataset.roomCode))closeSheet();if(game?.enabledRoles?.automatic_game&&game.me&&!['lobby','finished'].includes(game.phase)){renderPlayer();return;}renderWithNotices(renderHostContent,true);enhanceJourney(true);if(game?.phase==='lobby'&&!enabledRoles.kids_mode)document.querySelector('#app button[onclick="startGame()"]')?.insertAdjacentHTML('beforebegin',recruitmentSettings());mountHostProgress();syncMorningDetails();}
+function setupTableView(app,controller){
+  const live=controller&&game&&!['lobby','finished'].includes(game.phase);
+  if(!live||presentationMatch!==JSON.stringify([game.code,game.matchId]))presentationMatch='';
+  app.classList.toggle('table-view',!!presentationMatch);
+  const bar=app.querySelector('.phase-bar');
+  if(!live||!bar)return;
+  bar.querySelector('.table-toggle')?.remove();
+  bar.insertAdjacentHTML('beforeend',`<button type="button" class="table-toggle" data-no-translate aria-pressed="${!!presentationMatch}" onclick="toggleTableView()">${presentationMatch?discussionText('التحكم','Controls'):discussionText('عرض التلفزيون','TV view')}</button>`);
+}
+function renderHost(){
+  const qr=document.querySelector('.room-qr-sheet');if(qr&&(game?.phase!=='lobby'||String(game.code)!==qr.dataset.roomCode))closeSheet();if(game?.enabledRoles?.automatic_game&&game.me&&!['lobby','finished'].includes(game.phase)){renderPlayer();return;}
+  const app=$('#app');
+  const sameRound=app.dataset.hostRound===JSON.stringify([game.code,game.matchId,game.phase,game.round]);
+  const lists=['.morning-roster .players','.morning-history .timeline','.morning-results','.grid>:nth-child(2)'];
+  const offsets=sameRound?lists.map(selector=>app.querySelector(selector)?.scrollTop||0):[];
+  renderWithNotices(renderHostContent,true);
+  enhanceJourney(true);setupTableView(app,true);if(game?.phase==='lobby'&&!enabledRoles.kids_mode)document.querySelector('#app button[onclick="startGame()"]')?.insertAdjacentHTML('beforebegin',recruitmentSettings());mountHostProgress();
+  app.dataset.hostRound=JSON.stringify([game.code,game.matchId,game.phase,game.round]);
+  // Keep compact layout local to the rendered page, never to a later player view.
+  if(app.querySelector(':scope > .host-progress')&&['night','reveal','vote','nomination','verdict','trial','paused'].includes(game.phase)){
+    app.querySelector('.phase-bar')?.classList.add('desk-phase');
+    app.querySelector(':scope > #eliminationNotice')?.setAttribute('tabindex','0');
+  }
+  offsets.forEach((top,i)=>{const list=app.querySelector(lists[i]);if(top&&list)list.scrollTop=top;});
+}
 function renderSpectator(){renderWithNotices(renderSpectatorContent);}
 
 function disciplineButtons(player) {
@@ -2630,6 +2913,7 @@ function mountHostProgress() {
   if (!primary) return;
   const dock = document.createElement('nav');
   dock.className = 'host-progress';
+  if(lobby)dock.classList.add('setup-dock');
   dock.setAttribute('aria-label', discussionText('متابعة إعداد ومراحل المباراة','Game setup and phase controls'));
   dock.innerHTML = '<div class="host-progress-info" data-no-translate><strong id="hostProgressTitle"></strong><span id="hostProgressStatus" role="status"></span></div><div class="host-progress-actions"></div>';
   const controls = dock.querySelector('.host-progress-actions');
@@ -2658,6 +2942,7 @@ function updateHostProgress() {
   if (!dock || !game) return;
   const button = dock.querySelector('[data-progress-primary]');
   let title = phaseName(), status = '';
+  if(game.phase==='day')title=discussionText('التصويت','Voting');
   if (game.phase === 'lobby') {
     title = discussionText(['','١ من ٣ · إعداد المباراة','٢ من ٣ · اختيار الأدوار','٣ من ٣ · جاهزية المباراة'][setupStep],['','1 of 3 · Game setup','2 of 3 · Select roles','3 of 3 · Ready to play'][setupStep]);
     const roles = roleDistribution();

@@ -23,7 +23,8 @@ await page.evaluate(()=>renderHost());assert.equal(await details.evaluate(e=>e.o
 await details.locator('summary').click();await page.evaluate(()=>renderHost());assert.equal(await details.evaluate(e=>e.open),false);
 await details.locator('summary').click();
 await page.screenshot({path:'artifacts/design-review/settings-after.png',fullPage:true});
-await page.evaluate(()=>setSetupStep(3));const rules=page.locator('[data-disclosure-key="setup-rules"]');assert.equal(await rules.evaluate(e=>e.open),true);
+await page.evaluate(()=>setSetupStep(3));const rules=page.locator('[data-disclosure-key="setup-rules"]');assert.equal(await rules.evaluate(e=>e.open),false);
+await rules.locator('summary').click();await page.evaluate(()=>renderHost());assert.equal(await rules.evaluate(e=>e.open),true);
 await rules.locator('summary').click();await page.evaluate(()=>renderHost());assert.equal(await rules.evaluate(e=>e.open),false);
 assert.deepEqual(errors,[]);console.log('PASS: repeated +/- and refresh preserve open/closed disclosure state; no page errors');
 }finally{await browser.close();}

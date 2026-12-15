@@ -83,7 +83,7 @@ function ratingIdentity(player) {
   const role = game.players.find(p=>p.id===player.id)?.role;
   const name = '<strong><bdi>'+escapeHtml(player.name)+'</bdi></strong>';
   if (!Object.hasOwn(roleNames,role)) {
-    const initial=Array.from(player.name.trim())[0] || '';
+    const initial=typeof seatNumber==='function'?seatNumber(player.id):'◆';
     return `<span class="rating-initial" aria-hidden="true">${escapeHtml(initial)}</span>${name}`;
   }
   const [ar,en] = roleLabel(role).split(' / ');
@@ -92,7 +92,7 @@ function ratingIdentity(player) {
     <div>${name}<span class="rating-role">${escapeHtml(label)}</span></div>`;
 }
 
-function ratingCards(players) {
+function ratingCards(players,source=players) {
   const t=discussionText;
   const metric=(label,value)=>`<div><dt>${label}</dt><dd><bdi dir="ltr">${value}</bdi></dd></div>`;
   const highlights = {
@@ -109,7 +109,7 @@ function ratingCards(players) {
       ? '<span class="rating-empty">'+t('ما توفرت فرصة للتقييم','No opportunity to rate')+'</span>'
       : `<bdi class="rating-score" dir="ltr">${p.score}<span>/10</span></bdi>`;
     const participationOnly = p.score!==null && !(p.judged ?? p.assessed) && !p.uses && !p.helped && !p.harmed;
-    const open=p.decisions ? `<button class="rating-open" type="button" aria-haspopup="dialog" onclick="openReviewDetail(${index})" aria-label="${t('تفاصيل','Details for')} ${escapeHtml(p.name)}">${t('التفاصيل','Details')} <span aria-hidden="true">↗</span></button>` : '';
+    const open=p.decisions ? `<button class="rating-open" type="button" aria-haspopup="dialog" onclick="openReviewDetail(${source.indexOf(p)})" aria-label="${t('تفاصيل','Details for')} ${escapeHtml(p.name)}">${t('التفاصيل','Details')} <span aria-hidden="true">↗</span></button>` : '';
     const accuracy = p.aimed ? Math.round(100*p.hits/p.aimed)+'% ('+p.hits+'/'+p.aimed+')' : '';
     return `<li class="rating-card">
       <div class="rating-title">${ratingIdentity(p)}${score}</div>
@@ -138,6 +138,38 @@ function recapHistory(review) {
   return personal ? '<details data-disclosure-key="recap-history"><summary>'+t('تفاصيل أصواتي','My ballot history')+'</summary><ol>'+personal+'</ol></details>' : '';
 }
 
+let resultPage={};
+function recapKey(){
+  return JSON.stringify([game.code,game.matchId,game.me?.id,!!game.canControl]);
+}
+function selectRecapTab(button){
+  const recap=button.closest('.recap');
+  if(!recap||game?.phase!=='finished')return;
+  const page=button.dataset.section;
+  resultPage={key:recapKey(),page};
+  for(const b of recap.querySelectorAll('[data-section]'))b.setAttribute('aria-pressed',String(b===button));
+  for(const section of recap.querySelectorAll('[data-pane-review]'))section.hidden=section.dataset.paneReview!==page;
+}
+function scoringPodium(ranked){
+  const t=discussionText;
+  const top=ranked.filter(p=>Number.isFinite(p.score)).slice(0,3);
+  if(!top.length)return '';
+  return `<section class="score-podium" aria-label="${t('أعلى التقييمات','Top scores')}">${top.map((p,i)=>{
+    const place=1+top.findIndex(x=>x.score===p.score);
+    return `<div data-place="${place}"><span>${t('المركز','Rank')} ${place}</span><bdi>${escapeHtml(p.name)}</bdi><strong dir="ltr">${p.score}<small>/10</small></strong></div>`;
+  }).join('')}</section>`;
+}
+function recapRounds(review){
+  const t=discussionText;
+  const rounds=new Map();
+  for(const p of review.players)for(const d of p.decisions||[]){
+    if(!Number.isInteger(d.round)||d.round<1)continue;
+    const phases=rounds.get(d.round)||new Set();
+    phases.add(d.phase);rounds.set(d.round,phases);
+  }
+  const phases={night:t('الليل','Night'),vote:t('التصويت','Voting'),nomination:t('الترشيح','Nomination'),verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Final shot'),outcome:t('النهاية','Result')};
+  return [...rounds].sort(([a],[b])=>a-b).map(([round,seen])=>`<li><b>${t('الجولة','Round')} ${round}</b>${Object.keys(phases).filter(key=>seen.has(key)).map(key=>phases[key]).join(' · ')}</li>`).join('');
+}
 function matchReviewCard(display=false) {
   const review=game.matchReview;
   if (game.phase!=='finished' || !review) return '';
@@ -151,6 +183,13 @@ function matchReviewCard(display=false) {
     `<span>${t('مافيا','Mafia')} <b>${exits.mafia}</b></span>
      <span>${t('قاتل متسلسل','Serial killer')} <b>${exits.serial}</b></span>
      <span>${t('مهرّج','Jester')} <b>${exits.jester}</b></span>`);
+  const ranked=[...players].sort((a,b)=>(b.score??-1)-(a.score??-1));
+  const current=resultPage.key===recapKey()?resultPage.page:'result';
+  const pane=id=>'data-pane-review="'+id+'"'+(current===id?'':' hidden');
+  const tabs=[['result',t('النتيجة','Result')],['scores',t('التقييم','Ratings')],['stats',t('الإحصائيات','Stats')],['events',t('الأحداث','Events')]];
+  const events=display?'':(typeof watchTimeline==='function'?watchTimeline():'');
+  const phases=display?'':recapRounds(review);
+  const mine=game.me&&!game.canControl?players.find(p=>p.id===game.me.id):null;
   return `<section class="recap" data-no-translate>
     <div class="recap-banner">
       <div class="recap-outcome">
@@ -160,8 +199,21 @@ function matchReviewCard(display=false) {
       ${matchMomentCard(review.moment)}
       ${display ? '' : `<button class="recap-expand" onclick="openRecapDisplay()">${window.mafiaIcons?.svg("expand") || ""} ${t('وضع العرض','Presentation view')}</button>`}
     </div>
-    ${display||!window.matchStudio?'':'<button class="btn" type="button" onclick="deviceTools.menu(\'studio\')">'+t('إعادة الجولات وبطاقات النتائج','Replay & result cards')+'</button>'}
-    <div class="recap-overview">${voting}${eliminations}${persuasionCard(review.persuasion,display)}</div>
+    ${display?`<div class="recap-overview">${voting}${eliminations}${persuasionCard(review.persuasion,true)}</div>`:`
+      <nav class="recap-tabs" aria-label="${t('ملخص المباراة','Match recap')}">${tabs.map(([key,label])=>`<button type="button" data-section="${key}" onclick="selectRecapTab(this)" aria-pressed="${current===key}">${label}</button>`).join('')}</nav>
+      <section ${pane('result')}>
+        ${scoringPodium(ranked)}
+        ${mine?.decisions?`<button type="button" class="btn my-review" onclick="openReviewDetail(${players.indexOf(mine)})">${t('شوف تحليل أدائك','Review your decisions')} ↗</button>`:''}
+        ${persuasionCard(review.persuasion,false)}
+      </section>
+      <section ${pane('stats')}><div class="recap-overview">${voting}${eliminations}</div></section>
+      <section ${pane('events')}>
+        ${!window.matchStudio?'':`<button class="btn" type="button" onclick="deviceTools.menu('studio')">${t('إعادة الجولات وبطاقات النتائج','Replay & result cards')}</button>`}
+        ${recapHistory(review)}
+        ${events||(phases?'<ol class="watch-timeline">'+phases+'</ol>':'<p>'+t('ما في أحداث مسجلة','No events recorded')+'</p>')}
+      </section>
+      <section ${pane('scores')}>`}
+
     <div class="rating-heading">
       <h3>${t('تقييم كل لاعب','Player ratings')}</h3>
       ${review.awards?.length ? `<button class="award-open" type="button" onclick="openReviewDetail(-1)" aria-haspopup="dialog">${window.mafiaIcons?.svg("trophy") || ""} ${t('جوائز المباراة','Match awards')}</button>` : ''}
@@ -172,8 +224,8 @@ function matchReviewCard(display=false) {
       </div>` : ''}
       ${display ? '' : `<details class="rating-guide" data-disclosure-key="recap-guide"><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p class="muted">${review.awards ? ratingRules() : t('الدرجة من ١٠. نحسب المشاركة في التصويت والقرارات الليلية المسجّلة. عند اختيار أهداف مع الشعب أو المافيا، نصف الدرجة للمشاركة ونصفها لاختيار خصم. هدف الشعب المافيا أو القاتل، وهدف المافيا لاعب خارج فريقها. يُحسب الفريق وقت التصويت. الامتناع المتعمّد يُحسب مشاركة.','Out of 10. Participation counts votes and recorded night decisions. When voting as village or Mafia, participation and targeting opponents each count half. Village targets Mafia or serial killers. Mafia targets non-Mafia players. An explicit abstention counts as participation.')}</p></details>`}
     </div>
-    ${ratingCards(players)}
-    ${display ? '' : recapHistory(review)}
+    ${ratingCards(display?players:ranked,players)}
+    ${display ? '' : '</section>'}
   </section>`;
 }
 
@@ -296,13 +348,13 @@ function reviewPlayer(review,p,personal) {
   const notable=[1,-1].map(sign=>{
     const rated=log.filter(d=>d.value===sign);
     const d=rated.find(x=>['protect','exit','strike','recruit','defend','win'].includes(x.event)) || rated[0];
-    return d?`<div class="decision-focus" data-value="${sign}"><b>${sign>0?t('قرار موفّق','Good call'):t('قرار للمراجعة','Worth reviewing')} · ${round(d)}</b><span>${describe(d)}</span>${d.event==='exit'?'<small>'+ (sign<0?t('خرج لاعب من فريقك','A teammate was voted out'):t('خرج لاعب من الفريق الخصم','An opponent was voted out'))+'</small>':''}</div>`:'';
+    return d?`<div class="decision-focus" data-value="${sign}"><b>${sign>0?t('أبرز قرار موفّق','Top positive decision'):t('أبرز قرار مكلف','Costly decision')} · ${round(d)}</b><span>${describe(d)}</span>${d.event==='exit'?'<small>'+ (sign<0?t('خرج لاعب من فريقك','A teammate was voted out'):t('خرج لاعب من الفريق الخصم','An opponent was voted out'))+'</small>':''}</div>`:'';
   }).join('');
   const list=log.map(d=>`<li data-value="${d.value}"><small>${round(d)} · ${phases[d.phase]}${d.changes?' · '+t('تغييرات ','Changes ')+d.changes:''}</small><strong>${describe(d)}</strong>
     <span>${d.value>0?t('موفّق','Helpful'):d.value<0?t('ضد الفريق','Costly'):d.event==='ballot'?t('خاص','Private'):d.event==='missed'?t('لم يشارك','Missed'):t('محايد','Neutral')}</span></li>`).join('');
   return `<div class="rating-title">${ratingIdentity(p)}${p.score===null?'':`<bdi class="rating-score" dir="ltr">${p.score}<span>/10</span></bdi>`}</div>
-    <div class="review-axes">${bars}</div><dl class="review-facts">${facts}</dl>
     ${notable?'<div class="decision-pair">'+notable+'</div>':''}
+    <div class="review-axes">${bars}</div><dl class="review-facts">${facts}</dl>
     <h3>${t('سجل الجولات','Round history')}</h3>
     ${list?'<ol class="review-log">'+list+'</ol>':'<p>'+t('ما توفرت فرصة للتقييم','No opportunity to rate')+'</p>'}
     <details><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p>${ratingRules()}</p></details>`;

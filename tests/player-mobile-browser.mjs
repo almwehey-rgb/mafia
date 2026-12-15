@@ -44,8 +44,17 @@ for(const [width,height] of [[390,844],[320,568],[430,932],[844,390]]){
  assert.equal(await page.locator('.game-sheet').count(),0);
  assert.equal(await page.locator('[data-chat-button]').count(),0);
  const pick=key=>page.locator('.pick[data-target="'+key+'"]');
+ assert.equal(await pick('p19').getAttribute('data-seat'),'20');
+ await page.evaluate(()=>{game.players[1].alive=false;renderPlayer()});
+ assert.equal(await pick('p19').getAttribute('data-seat'),'20');
+ assert.equal(await pick('p1').count(),0);
  await pick('p19').tap();
  await page.waitForSelector('.pick[data-target="p19"][aria-pressed=true]');
+ await page.waitForSelector('.seat-ballot #actionFeedback.success');
+ for(const sel of ['.phase-bar','#actionFeedback','.seat-ballot .skip']){
+  const bounds=await page.locator(sel).boundingBox();
+  assert.ok(bounds.y>=0&&bounds.y+bounds.height<=height,sel+' visible after voting for seat 20');
+ }
  await pick('SKIP').tap();
  assert.equal(await pick('SKIP').getAttribute('aria-pressed'),'true');
  assert.equal(await pick('p19').getAttribute('aria-pressed'),'false');
@@ -68,5 +77,15 @@ for(const [width,height] of [[390,844],[320,568],[430,932],[844,390]]){
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  console.log('PASS',width,'mobile roster, long list, vote recovery, role privacy and team tools');
 }
+await page.setViewportSize({width:390,height:844});
+await page.evaluate(()=>{window.make('day','citizen');game.players[0].alive=game.me.alive=false;
+game.eliminations=[{id:'p0',reason:'vote_eliminated',name:'عبدالله',round:2}];game.lastEvent='vote_eliminated';renderPlayer();closeEliminationEffect()});
+await page.locator('[data-pick="village"]').click();
+await page.evaluate(()=>{game.eliminations=[];game.lastEvent='';game.phase='night';game.round++;renderPlayer()});
+assert.equal(await page.locator('.watch-pass.elimination-vote').count(),1);
+assert.equal(await page.locator('[data-pick="village"]').getAttribute('aria-pressed'),'true');
+assert.equal(await page.locator('.watch-timeline li').count(),1);
+await page.evaluate(()=>{game.matchId='second';game.lastEvent='';renderPlayer()});
+assert.equal(await page.locator('.watch-pass.elimination-vote,[data-pick][aria-pressed=true],.watch-timeline').count(),0);
 assert.deepEqual(errors,[]);
 }finally{await browser.close()}

@@ -47,6 +47,7 @@ try{
  await page.evaluate(([before,after])=>{
    matchStudio.observe(before);game=after;renderPlayerContent();deviceTools.sync();
  },[before,after]);
+ await page.locator('[data-section="events"]').click();
  await page.locator('.recap button').filter({hasText:/إعادة الجولات/}).click();
  await page.waitForFunction(()=>document.querySelector('#studioCard')?.getAttribute('aria-label')?.includes('خرج'));
  const safe=await page.evaluate(()=>JSON.stringify(matchStudio.snapshot(game)));

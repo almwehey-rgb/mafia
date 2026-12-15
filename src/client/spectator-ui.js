@@ -11,9 +11,73 @@ async function joinSpectator() {
     renderSpectator(); startSpectatorPolling();
   } catch { alert('تأكد من كود الغرفة والاسم'); }
 }
+// Keep only public events received by this tab, scoped to the current seat and match.
+let watchState={};
+function trackPublicRounds(){
+  if(!game||game.phase==='lobby'){watchState={};return;}
+  const key=JSON.stringify([game.code,game.matchId,game.me?.id]);
+  if(watchState.key!==key){
+    watchState={key,events:[]};
+    try{
+      const cached=JSON.parse(sessionStorage.getItem('mafia-watch'));
+      if(game.matchId&&cached?.key===key&&Array.isArray(cached.events))watchState=cached;
+    }catch{}
+  }
+  if(game.phase==='finished')return;
+  const exit=game.eliminations?.find(p=>p.id===game.me?.id);
+  if(exit&&game.me?.alive===false)watchState.exit={round:exit.round,reason:exit.reason};
+  const events=String(game.lastEvent||'').split(',').filter(e=>Object.hasOwn(eventText,e)&&e!=='detective_only_night');
+  const item={round:game.round,events};
+  if(events.length&&JSON.stringify(watchState.events.at(-1))!==JSON.stringify(item)){
+    watchState.events.push(item);watchState.events=watchState.events.slice(-30);
+  }
+  savePublicRounds();
+}
+function savePublicRounds(){
+  if(game.matchId)try{sessionStorage.setItem('mafia-watch',JSON.stringify(watchState));}catch{}
+}
+function predictWinner(button){
+  if(!button.isConnected||game?.me?.alive!==false||game.phase==='finished')return;
+  watchState.pick=button.dataset.pick;
+  savePublicRounds();
+  for(const option of button.parentNode.querySelectorAll('button'))option.setAttribute('aria-pressed',String(option===button));
+}
+function watchTimeline(){
+  const t=discussionText;
+  const rows=(watchState.events||[]).slice().reverse().map(item=>{
+    if(!Array.isArray(item?.events))return '';
+    const lines=item.events.filter(e=>Object.hasOwn(eventText,e)).map(e=>escapeHtml(eventText[e].split(' / ')[0]));
+    return `<li><b>${t('الجولة','Round')} ${Number(item.round)||1}</b><span>${lines.join(' · ')}</span></li>`;
+  }).join('');
+  return rows?`<ol class="watch-timeline">${rows}</ol>`:'';
+}
+function watchSeat(){
+  const t=discussionText,me=game.me,exit=watchState.exit,alive=alivePlayers().length;
+  const options=[['village',t('القرية','Village')],['mafia',t('المافيا','Mafia')],['solo',t('مستقل','Independent')]];
+  return `<section class="watch-seat" data-no-translate>
+    <div class="watch-pass elimination-${exitTheme(exit?.reason)}">
+      <div class="watch-seal">${exitSymbol(exitTheme(exit?.reason))}</div>
+      <div><small>${t('خارج اللعبة','Eliminated')}${exit?.round?' · '+t('الجولة ','Round ')+Number(exit.round):''}</small>
+      <h2><b class="seat-id">${seatNumber(me.id)}</b> <bdi>${escapeHtml(me.name)}</bdi></h2>
+      ${exit?'<strong>'+t(...publicExitLabel(exit.reason))+'</strong>':''}</div>
+    </div>
+    <p>${t('تابع بصمت من دون تصويت أو استخدام قدرات.','Watch quietly without voting or using abilities.')}</p>
+    <div class="watch-count"><b>${alive} ${t('أحياء','alive')}</b><b>${game.players.length-alive} ${t('مستبعدين','eliminated')}</b></div>
+    ${game.phase==='day'?discussionPanel(false):''}
+    <div class="watch-poll"><h3>${t('من تتوقّع يفوز؟','Who will win?')}</h3>
+    <div>${options.map(([key,label])=>`<button type="button" data-pick="${key}" aria-pressed="${watchState.pick===key}" onclick="predictWinner(this)">${label}</button>`).join('')}</div>
+    <small>${t('توقّع خاص على جهازك، ما يأثر على النتيجة.','Private prediction on this device only.')}</small></div>
+    <details open data-disclosure-key="watch-events"><summary>${t('الأحداث المعلنة','Public events')}</summary>${watchTimeline()||eventCards()||t('بانتظار الحدث التالي','Waiting for the next event')}</details>
+    <details data-disclosure-key="watch-players"><summary>${t('اللاعبون','Players')} (${game.players.length})</summary><div class="players">${playerList()}</div></details>
+  </section>`;
+}
 function renderSpectatorContent() {
   document.querySelector('.player-tools')?.remove();
   setRoomTag(`👁️ ${game.code}`);
+  if(game.me?.alive===false&&game.phase!=='finished'&&game.phase!=='lobby'){
+    $('#app').innerHTML=phaseBar()+watchSeat();
+    return;
+  }
   if(game.phase==='finished' && game.matchReview){
     $('#app').innerHTML = `${phaseBar()}${matchReviewCard()}
       <div class="card">${eventCards()}<h2>اللاعبون (${game.players.length})</h2><div class="players">${playerList()}</div></div>`;

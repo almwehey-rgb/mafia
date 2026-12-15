@@ -33,10 +33,12 @@ try {
   await page.locator('select[name=candidate]').selectOption('m');
   await page.locator('form[onsubmit] button').click();
   await page.getByText(/تم تسجيل صوتك|Your vote is recorded/).waitFor();
+  await page.locator('[data-section="events"]').click();
   await page.locator('summary').filter({hasText:/أصواتي|ballot history/i}).click();
   assert.match(await page.locator('details[open]').innerText(),/مافيا/);
   for(const render of ['renderPlayerContent','renderSpectatorContent','renderHostContent']){
     await page.evaluate(name=>window[name](),render);
+    await page.locator('[data-section="scores"]').click();
     assert.match(await page.locator('#app').innerText(),/10\/10/);
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   }
@@ -96,6 +98,7 @@ try {
       innocents:1,changes:1,decisions:[{round:1,phase:'night',event:'ability',value:1},{round:1,phase:'vote',event:'ballot',value:0}]}));
     renderPlayerContent();
   });
+  await page.locator('[data-section="scores"]').click();
   const panel=page.locator('#reviewDetail');
   await page.locator('.rating-open').first().press('Enter');
   assert.match(await panel.innerText(),/PRIVATE <sample>/);

@@ -91,6 +91,7 @@ try {
   assert.equal(await page.evaluate(()=>navigator.onLine),false);
   await page.locator('#pwaOffline').waitFor();
   assert.equal(await page.evaluate(()=>window.MAFIA_RELEASE),release);
+  await page.locator('.entry-host summary').click();
   await page.locator('#hostPassCode').waitFor();
   await preview('offline');
   await page.goto(origin+'/game?room=5137');

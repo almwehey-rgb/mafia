@@ -117,3 +117,18 @@ test('old exit notices disappear outside the day result and recent vote result w
   game.serverTime=120000;
   assert.equal(vm.runInContext('eliminationNotice()',context),'');
 });
+
+test('individual cards use distinct public causes and neutral artwork for unspecified exits',()=>{
+  const reasons=['mafia_kill','trial_guilty','vote_eliminated','vigilante_kill','jailer_executed','witch_poison','serial_kill','host_expelled','lovers_died','player_left','eliminated'];
+  const game={phase:'day',round:1,eliminations:reasons.map((reason,i)=>({reason,round:1,name:'Seat '+i,id:String(i),role:'private role'}))};
+  const context=vm.createContext({game,discussionText:ar=>ar,escapeHtml:value=>value});
+  vm.runInContext(journey,context);
+  const html=context.eliminationNotice();
+  assert.equal((html.match(/class="elimination-row/g)||[]).length,reasons.length);
+  assert.equal(new Set(reasons.map(reason=>context.exitSymbol(context.exitTheme(reason)))).size,reasons.length);
+  assert.doesNotMatch(html,/private role/);
+  game.eliminations=[{name:'Seat',round:1,reason:'unknown',detail:'hidden detail'}];
+  const neutral=context.eliminationNotice();
+  assert.match(neutral,/elimination-other/);
+  assert.doesNotMatch(neutral,/hidden detail|unknown|مافيا/);
+});

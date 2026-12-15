@@ -36,6 +36,29 @@ function showVictoryEffect(){
 function eliminationKind(reason) {
   return ({mafia_kill:'mafia',vote_eliminated:'vote',trial_guilty:'vote',serial_kill:'serial',witch_poison:'poison',jailer_executed:'execution',vigilante_kill:'shot',lovers_died:'lovers',host_expelled:'expelled'})[reason] || 'other';
 }
+// Each symbol is selected from the public cause alone. Unknown causes use the neutral card.
+function exitTheme(reason) {
+  if(reason==='trial_guilty')return 'trial';
+  if(reason==='player_left')return 'left';
+  const kind=eliminationKind(reason);
+  return typeof kind==='string'?kind:'other';
+}
+function exitSymbol(theme) {
+  const paths={
+    mafia:'<path d="M5 25q19-6 38 0M11 22l4-14 9 3 9-3 4 14M13 17q11-3 22 0M13 28l6 3m16-3-6 3M5 42l11-7 8 7 8-7 11 7"/>',
+    vote:'<path d="M5 24h38v18H5zM12 30h24M11 24 6 12 29 3l8 21M16 16l5 2 5-8"/>',
+    trial:'<path d="M24 5v36m-10 0h20M6 13l18-4 18 4M10 13 3 28h14L10 13m28 0-7 15h14L38 13M3 28q7 10 14 0m14 0q7 10 14 0"/>',
+    shot:'<circle cx="24" cy="24" r="16"/><circle cx="24" cy="24" r="7"/><path d="M24 2v11m0 22v11M2 24h11m22 0h11"/><circle cx="24" cy="24" r="1.6" fill="currentColor"/>',
+    poison:'<path d="M16 5h16v6H16zM19 11v7Q7 24 9 34q1 9 15 9t15-9q2-10-10-16v-7M10 30q7-4 14 0t14 0"/><circle cx="22" cy="24" r="1"/><circle cx="28" cy="35" r="1"/>',
+    serial:'<path d="M24 4Q10 21 10 29a14 14 0 0 0 28 0Q38 21 24 4ZM16 30q1 6 7 7"/>',
+    lovers:'<path d="M24 42 6 24C-4 11 13 1 24 13 35 1 52 11 42 24ZM24 13l-4 10 8 1-6 11"/>',
+    execution:'<rect x="8" y="20" width="32" height="23" rx="5"/><path d="M15 20v-6a9 9 0 0 1 18 0v6m-9 9v6"/>',
+    expelled:'<circle cx="24" cy="24" r="18"/><path d="M11 11l26 26"/>',
+    left:'<path d="M22 6H7v36h15M16 24h27M33 14l10 10-10 10"/>',
+    other:'<path d="m24 4 16 20-16 20L8 24zM19 24h10"/>'
+  };
+  return `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[theme]}</svg>`;
+}
 function closeEliminationEffect() {
   clearTimeout(eliminationEffectTimer);
   document.getElementById('eliminationEffect')?.remove();
@@ -72,10 +95,10 @@ function showEliminationEffect() {
   if(!eliminated)return;
   const key=[game.code,game.matchId,eliminated.id,eliminated.at||'legacy'].join(':');
   if(hasSeenEliminationEffect(key))return;
-  const kind=eliminationKind(eliminated.reason);
-  const icons={mafia:'🗡️',vote:'⚖️',serial:'🩸',poison:'☠️',execution:'🔒',shot:'🎯',lovers:'💔',expelled:'⛔',mixed:'✦',other:'✦'};
-  const titles={mafia:['اغتيال في الظلام','Mafia assassination'],vote:['حسم التصويت','Vote decided'],serial:['ضربة القاتل المتسلسل','Serial killer strike'],poison:['سم الساحرة','Witch poison'],execution:['حكم السجّان','Jailer execution'],shot:['الطلقة الأخيرة','Final shot'],lovers:['مصير الحبيبين','Linked fate'],expelled:['استبعاد من المضيف','Host expulsion'],mixed:['أحداث الليلة','Night events'],other:['خرج لاعب من المباراة','A player left the game']};
-  const names=escapeHtml(eliminated.name);
+  const kind=exitTheme(eliminated.reason);
+  const titles={trial:['حكم الإدانة','Guilty verdict'],left:['مغادرة الغرفة','Left the room'],mafia:['اغتيال في الظلام','Mafia assassination'],vote:['حسم التصويت','Vote decided'],serial:['ضربة القاتل المتسلسل','Serial killer strike'],poison:['سم الساحرة','Witch poison'],execution:['حكم السجّان','Jailer execution'],shot:['الطلقة الأخيرة','Final shot'],lovers:['مصير الحبيبين','Linked fate'],expelled:['استبعاد من المضيف','Host expulsion'],mixed:['أحداث الليلة','Night events'],other:['خرج لاعب من المباراة','A player left the game']};
+  const seat=typeof seatNumber==='function'?seatNumber(eliminated.id):'';
+  const names=(seat?'<bdi class="exit-seat">'+seat+'</bdi> ':'')+escapeHtml(eliminated.name);
   closeEliminationEffect();
   const effect=document.createElement('div');
   effect.id='eliminationEffect';
@@ -83,7 +106,7 @@ function showEliminationEffect() {
   effect.setAttribute('role','dialog');
   effect.setAttribute('aria-modal','true');
   effect.setAttribute('aria-label',discussionText(...titles[kind]));
-  effect.innerHTML=`<span class="classic-exit-flash" aria-hidden="true"></span><span class="classic-exit-ring" aria-hidden="true"></span><div class="classic-exit-scene"><span class="classic-exit-icon" aria-hidden="true"><span class="ui-label" data-no-translate>${icons[kind]}</span></span><p class="classic-exit-kicker">${discussionText('حدث في المباراة','Game event')}</p><h2>${discussionText(...titles[kind])}</h2><p class="classic-exit-names">${names}</p><span class="classic-exit-progress" aria-hidden="true"></span><button type="button" class="btn classic-exit-skip" onclick="closeEliminationEffect()">${discussionText('تجاوز','Skip')}</button></div>`;
+  effect.innerHTML=`<span class="classic-exit-flash" aria-hidden="true"></span><span class="classic-exit-ring" aria-hidden="true"></span><div class="classic-exit-scene"><span class="classic-exit-icon" aria-hidden="true">${exitSymbol(kind)}</span><p class="classic-exit-kicker">${discussionText('حدث في المباراة','Game event')}</p><h2>${discussionText(...titles[kind])}</h2><p class="classic-exit-names">${names}</p><span class="classic-exit-progress" aria-hidden="true"></span><button type="button" class="btn classic-exit-skip" onclick="closeEliminationEffect()">${discussionText('تجاوز','Skip')}</button></div>`;
   effect.addEventListener('keydown',event=>{if(event.key==='Escape')closeEliminationEffect();});
   document.body.appendChild(effect);
   rememberEliminationEffect(key);
@@ -91,15 +114,28 @@ function showEliminationEffect() {
   eliminationEffectTimer=setTimeout(closeEliminationEffect,5000);
   effect.querySelector('button')?.focus({preventScroll:true});
 }
-function eliminationNotice() {
+function publicExitLabel(reason) {
   const causes = {
     mafia_kill:['اغتيال المافيا','Killed by Mafia'], vote_eliminated:['الاستبعاد بالتصويت','Voted out'], trial_guilty:['حكم التصويت بالإدانة','Voted guilty'],
     vigilante_kill:['طلقة القناص الأخيرة','Sniper final shot'], serial_kill:['اغتيال القاتل المتسلسل','Killed by Serial Killer'], witch_poison:['سم الساحرة','Witch poison'],
-    jailer_executed:['إعدام السجّان','Jailer execution'], lovers_died:['الارتباط بلاعب مستبعد','Linked partner eliminated'], host_expelled:['استبعاد من المضيف','Expelled by host'], eliminated:['الاستبعاد','Eliminated']
+    jailer_executed:['إعدام السجّان','Jailer execution'], lovers_died:['الارتباط بلاعب مستبعد','Linked partner eliminated'], host_expelled:['استبعاد من المضيف','Expelled by host'], player_left:['مغادرة الغرفة','Left the room'], eliminated:['الاستبعاد','Eliminated']
   };
-  const icons={vote:'⚖️',serial:'🩸',mafia:'🗡️',poison:'☠️',execution:'🔒',shot:'🎯',lovers:'💔',expelled:'⛔',other:'✦'};
-  const rows=visibleEliminations().map(p=>{const label=causes[p.reason]||causes.eliminated;const kind=eliminationKind(p.reason);return `<article class="elimination-row elimination-${kind}"><span class="elimination-mark" aria-hidden="true">${icons[kind]}</span><div><strong class="eliminated-name">${escapeHtml(p.name)}</strong><p class="elimination-cause">${discussionText(...label)}</p>${p.detail?`<small>${escapeHtml(p.detail)}</small>`:''}</div></article>`;}).join('');
-  return rows?`<section id="eliminationNotice" class="card elimination-notice elimination-card" role="status" data-no-translate><b>${discussionText('المستبعدون','Eliminated players')}</b>${rows}</section>`:'';
+  return Object.hasOwn(causes,reason)?causes[reason]:causes.eliminated;
+}
+function eliminationNotice(excludeId=null) {
+  const rows=visibleEliminations().filter(p=>!excludeId||p.id!==excludeId).map(p=>{
+    const theme=exitTheme(p.reason);
+    const label=publicExitLabel(p.reason);
+    const number=typeof seatNumber==='function'?seatNumber(p.id):'';
+    const detail=theme==='expelled'&&p.detail?'<small>'+escapeHtml(p.detail)+'</small>':'';
+    return `<article class="elimination-row elimination-${theme}">
+      <span class="elimination-mark" aria-hidden="true">${exitSymbol(theme)}</span>
+      <div><p class="elimination-cause">${discussionText(...label)}</p>
+        <strong class="eliminated-name">${number?`<b class="seat-id">${number}</b>`:''}<bdi>${escapeHtml(p.name)}</bdi></strong>${detail}
+      </div>
+    </article>`;
+  }).join('');
+  return rows?`<section id="eliminationNotice" class="card elimination-notice elimination-card" role="status" aria-label="${discussionText('المستبعدون','Eliminated players')}" data-no-translate>${rows}</section>`:'';
 }
 function renderPendingShot(controller=false) {
   const shot=game?.pendingShot;
@@ -190,6 +226,7 @@ function queueVoteResultPreview(){
 }
 function publicVotesCard() { return ''; }
 function renderWithNotices(content,controller=false) {
+  if(typeof trackPublicRounds==='function')trackPublicRounds();
   const app=$('#app'), focused=document.activeElement;
   const focusPhase=[game?.matchId,game?.phase,game?.round].join('|');
   const changedPhase=app?.dataset?.focusPhase&&app.dataset.focusPhase!==focusPhase;
@@ -214,7 +251,7 @@ function renderWithNotices(content,controller=false) {
     if(!document.getElementById('voteSummaryNotice'))$('#app').insertAdjacentHTML('afterbegin',voteSummaryCard());
     if(!document.getElementById('publicVotesNotice'))$('#app').insertAdjacentHTML('beforeend',publicVotesCard());
     for(const element of app.querySelectorAll('.vote-count-details[data-disclosure-key]'))if(disclosures.has(element.dataset.disclosureKey))element.open=disclosures.get(element.dataset.disclosureKey);
-    if(!document.getElementById('eliminationNotice'))$('#app').insertAdjacentHTML('afterbegin',eliminationNotice());
+    if(!document.getElementById('eliminationNotice'))$('#app').insertAdjacentHTML('afterbegin',eliminationNotice(app.querySelector('.watch-seat')?game.me?.id:null));
     if(document.getElementById('recapDisplay') || document.getElementById('reviewDetail'))syncRecapDisplay();
     if(!showVictoryEffect())showEliminationEffect();
     if(game?.enabledRoles?.automatic_game&&game.me?.alive&&['day','trial'].includes(game.phase)){
@@ -275,6 +312,7 @@ function mafiaTeamPanels(){
  return `${intro}<details class="mafia-team-reference" ${mafiaTeamReferenceOpen?'open':''}><summary onclick="mafiaTeamReferenceOpen=!this.parentElement.open">🤝 فريقي — أعضاء المافيا</summary><ul>${names}</ul><small>خاص بفريق المافيا</small></details>`;
 }
 function renderPlayer(){
+  if(presentationMatch)setupTableView($('#app'),false);
   // Keep the private role reveal independent of post-reveal Mafia controls.
   // Those controls must never prevent a newly assigned boss from seeing the card.
   const awaitingCard=game?.me?.alive && (!roleAcknowledged() || game.me.inheritedRole?.confirmed===false);
@@ -333,7 +371,7 @@ function setupSummary(roles, showCounts = true){
   if(roles.switcher>0)items.push([discussionText('المبدّل','Switcher'),discussionText('التبديل مرة واحدة أثناء كشف الأدوار قبل أول ليلة، ويؤكد اللاعبان بطاقتيهما.','One swap during role reveal before the first night; both players confirm their cards.')]);
   if(roles.jester>0&&settings.mafia_recruit_all_roles)items.push([discussionText('المهرّج المنتقل','Inherited Jester'),discussionText('يفوز بخروجه بالتصويت بعد تأكيد بطاقته وبدء الليلة التالية.','Can win by vote elimination after confirming the card and the next night begins.')]);
   const phaseLabel=settings.automatic_game&&!settings.action_deadline?discussionText('الإجراءات بدون مهلة','Actions have no deadline'):`${discussionText('مهلة المرحلة','Phase time')}: <b>${phaseDuration}</b> ${discussionText('ثانية','seconds')}`;
-  return `<section class="setup-summary" data-no-translate><h2>${discussionText('ملخص المباراة','Game summary')}</h2><p>${discussionText('اللاعبون','Players')}: <b>${game.players.length}</b> · ${phaseLabel}</p>${showCounts ? `<ul>${counts.filter(([,count])=>count>0).map(([role,count])=>`<li>${roleLabel(role)} <b>× ${count}</b></li>`).join('')}</ul>` : ''}<p>${discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')}</p><h3>${discussionText('قواعد هالمباراة','Rules for this match')}</h3><dl class="match-rules">${items.map(([label,value])=>`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></section>`;
+  return `<section class="setup-summary" data-no-translate><h2>${discussionText('ملخص المباراة','Game summary')}</h2><p>${discussionText('اللاعبون','Players')}: <b>${game.players.length}</b> · ${phaseLabel}</p>${showCounts ? `<ul>${counts.filter(([,count])=>count>0).map(([role,count])=>`<li>${roleLabel(role)} <b>× ${count}</b></li>`).join('')}</ul>` : ''}<p>${discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')}</p><details data-disclosure-key="rules-summary"><summary>${discussionText('قواعد هالمباراة','Rules for this match')}</summary><dl class="match-rules">${items.map(([label,value])=>`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></details></section>`;
 }
 function showMatchTools(){
   openSheet(discussionText('إدارة المباراة','Game management'),`<div data-no-translate><button class="btn wide" onclick="showModeration()">${discussionText('اللاعبون والبلاغات','Players and reports')}</button><section class="danger-zone"><h3>${discussionText('إنهاء نهائي','End permanently')}</h3><p>${discussionText('للاستراحة استخدم الإيقاف المؤقت. الإنهاء ينهي المباراة الحالية.','Use Pause for a break. Ending closes the current match.')}</p><button class="btn danger wide" onclick="endGame()">${discussionText('إنهاء المباراة','End match')}</button></section></div>`);
@@ -349,9 +387,9 @@ function enhanceJourney(controller){
     $('#app').prepend(phaseBarElement);
   }
   const elimination=document.getElementById('eliminationNotice');
-  if(elimination&&phaseBarElement)phaseBarElement.insertAdjacentElement('afterend',elimination);
+  if(elimination&&phaseBarElement&&!elimination.closest('.morning-results'))phaseBarElement.insertAdjacentElement('afterend',elimination);
   const voteSummary=document.getElementById('voteSummaryNotice');
-  if(voteSummary)$('#app').append(voteSummary);
+  if(voteSummary)($('#app .morning-aside')||$('#app')).append(voteSummary);
   if(!controller&&!document.getElementById('playerStepStatus')){
     const statusHtml=playerStepStatus();
     if(statusHtml){const holder=document.createElement('div');holder.innerHTML=statusHtml;const status=holder.firstElementChild;status.id='playerStepStatus';document.querySelector('#app .phase-bar').insertAdjacentElement('afterend',status);}
@@ -360,14 +398,37 @@ function enhanceJourney(controller){
   paintActionFeedback();updatePhaseTimer();
   queueVoteResultPreview();
 }
-function syncMorningDetails(){
-  const compact=window.matchMedia?.('(max-width:760px)').matches;
-  document.querySelectorAll('details[data-collapse-mobile]').forEach(detail=>{
-    if(compact)detail.removeAttribute('open');
-    else detail.setAttribute('open','');
-  });
+let presentationMatch='';
+function toggleTableView(){
+  const app=$('#app');
+  presentationMatch=app.classList.contains('table-view')?'':JSON.stringify([game.code,game.matchId]);
+  setupTableView(app,true);
 }
-function renderHost(){const qr=document.querySelector('.room-qr-sheet');if(qr&&(game?.phase!=='lobby'||String(game.code)!==qr.dataset.roomCode))closeSheet();if(game?.enabledRoles?.automatic_game&&game.me&&!['lobby','finished'].includes(game.phase)){renderPlayer();return;}renderWithNotices(renderHostContent,true);enhanceJourney(true);if(game?.phase==='lobby'&&!enabledRoles.kids_mode)document.querySelector('#app button[onclick="startGame()"]')?.insertAdjacentHTML('beforebegin',recruitmentSettings());mountHostProgress();syncMorningDetails();}
+function setupTableView(app,controller){
+  const live=controller&&game&&!['lobby','finished'].includes(game.phase);
+  if(!live||presentationMatch!==JSON.stringify([game.code,game.matchId]))presentationMatch='';
+  app.classList.toggle('table-view',!!presentationMatch);
+  const bar=app.querySelector('.phase-bar');
+  if(!live||!bar)return;
+  bar.querySelector('.table-toggle')?.remove();
+  bar.insertAdjacentHTML('beforeend',`<button type="button" class="table-toggle" data-no-translate aria-pressed="${!!presentationMatch}" onclick="toggleTableView()">${presentationMatch?discussionText('التحكم','Controls'):discussionText('عرض التلفزيون','TV view')}</button>`);
+}
+function renderHost(){
+  const qr=document.querySelector('.room-qr-sheet');if(qr&&(game?.phase!=='lobby'||String(game.code)!==qr.dataset.roomCode))closeSheet();if(game?.enabledRoles?.automatic_game&&game.me&&!['lobby','finished'].includes(game.phase)){renderPlayer();return;}
+  const app=$('#app');
+  const sameRound=app.dataset.hostRound===JSON.stringify([game.code,game.matchId,game.phase,game.round]);
+  const lists=['.morning-roster .players','.morning-history .timeline','.morning-results','.grid>:nth-child(2)'];
+  const offsets=sameRound?lists.map(selector=>app.querySelector(selector)?.scrollTop||0):[];
+  renderWithNotices(renderHostContent,true);
+  enhanceJourney(true);setupTableView(app,true);if(game?.phase==='lobby'&&!enabledRoles.kids_mode)document.querySelector('#app button[onclick="startGame()"]')?.insertAdjacentHTML('beforebegin',recruitmentSettings());mountHostProgress();
+  app.dataset.hostRound=JSON.stringify([game.code,game.matchId,game.phase,game.round]);
+  // Keep compact layout local to the rendered page, never to a later player view.
+  if(app.querySelector(':scope > .host-progress')&&['night','reveal','vote','nomination','verdict','trial','paused'].includes(game.phase)){
+    app.querySelector('.phase-bar')?.classList.add('desk-phase');
+    app.querySelector(':scope > #eliminationNotice')?.setAttribute('tabindex','0');
+  }
+  offsets.forEach((top,i)=>{const list=app.querySelector(lists[i]);if(top&&list)list.scrollTop=top;});
+}
 function renderSpectator(){renderWithNotices(renderSpectatorContent);}
 
 function disciplineButtons(player) {
@@ -400,6 +461,7 @@ function mountHostProgress() {
   if (!primary) return;
   const dock = document.createElement('nav');
   dock.className = 'host-progress';
+  if(lobby)dock.classList.add('setup-dock');
   dock.setAttribute('aria-label', discussionText('متابعة إعداد ومراحل المباراة','Game setup and phase controls'));
   dock.innerHTML = '<div class="host-progress-info" data-no-translate><strong id="hostProgressTitle"></strong><span id="hostProgressStatus" role="status"></span></div><div class="host-progress-actions"></div>';
   const controls = dock.querySelector('.host-progress-actions');
@@ -428,6 +490,7 @@ function updateHostProgress() {
   if (!dock || !game) return;
   const button = dock.querySelector('[data-progress-primary]');
   let title = phaseName(), status = '';
+  if(game.phase==='day')title=discussionText('التصويت','Voting');
   if (game.phase === 'lobby') {
     title = discussionText(['','١ من ٣ · إعداد المباراة','٢ من ٣ · اختيار الأدوار','٣ من ٣ · جاهزية المباراة'][setupStep],['','1 of 3 · Game setup','2 of 3 · Select roles','3 of 3 · Ready to play'][setupStep]);
     const roles = roleDistribution();

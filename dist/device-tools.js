@@ -349,7 +349,7 @@
     if(options && !$('#deviceMenu')){
       const b=document.createElement('button');b.id='deviceMenu';b.type='button';b.className='room-action';b.textContent=t('أدوات اللعبة','Game tools');b.onclick=()=>menu();options.prepend(b);
     }
-    const entry=app.querySelector('.auth-card,.public-entry>.card');
+    const entry=app.querySelector('.auth-card,.public-entry .entry-account');
     if(entry && !hostAccessToken && !entry.querySelector('.device-key') && supportsKeys() && isSecureContext){
       const b=document.createElement('button');b.type='button';b.className='device-key';b.textContent=t('دخول بمفتاح المرور','Use a passkey');b.onclick=()=>menu('login');entry.append(b);
     }
@@ -374,7 +374,7 @@
       if(nowPhase==='lobby' && previousPhase && previousPhase!=='lobby' && pushEnabled())localStorage.removeItem('mafia-push-room');
       if(previousPhase && nowPhase && !document.hidden && !curtain && !saving() && !matchMedia('(prefers-reduced-motion: reduce)').matches){
         // Do not snapshot the preceding screen: it can contain private cards.
-        app.animate?.([{opacity:.7,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:155,easing:'ease-out'});
+        app.animate?.([{opacity:.7},{opacity:1}],{duration:155,easing:'ease-out'});
       }
       previousPhase=nowPhase;
       if(panel?.open && !passBusy)settings();

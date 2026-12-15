@@ -7,7 +7,7 @@ const {chromium}=await import(process.env.PLAYWRIGHT_MODULE?pathToFileURL(proces
 const {db,handler}=await edgeFixture({fresh:true,log:{log(){},error(){}}});
 const browser=await chromium.launch({headless:true,channel:'msedge'});
 const errors=[];
-async function page(){
+async function page(admin=false){
  const context=await browser.newContext({viewport:{width:390,height:844}});
  const p=await context.newPage();p.on('pageerror',e=>errors.push(e.message));
  await p.route('**/*',async route=>{
@@ -21,10 +21,10 @@ async function page(){
   try{await route.fulfill({body:await readFile(new URL('../dist'+file,import.meta.url)),contentType:({html:'text/html',js:'text/javascript',css:'text/css',webp:'image/webp'})[file.split('.').pop()]||'application/octet-stream'});}
   catch{await route.fulfill({status:404,body:''});}
  });
- await p.goto('https://mafia.test/');return p;
+ await p.goto('https://mafia.test/'+(admin?'?admin=1':''));return p;
 }
 try{
- const owner=await page();
+ const owner=await page(true);
  await owner.locator('#hostPin').fill('12345678');
  await owner.getByRole('button',{name:'الدخول إلى اللعبة ←',exact:true}).click();
  await owner.getByRole('button',{name:'إدارة رموز الاستضافة'}).click();
@@ -36,7 +36,7 @@ try{
  await mkdir(new URL('../artifacts/',import.meta.url),{recursive:true});
  await owner.screenshot({path:new URL('../artifacts/host-code-manager-mobile.png',import.meta.url).pathname.replace(/^\/([A-Z]:)/i,'$1'),fullPage:true});
  const guest=await page();
- await guest.getByText('عندي رمز استضافة',{exact:true}).click();
+ await guest.locator('.entry-host summary').click();
  await guest.locator('#hostPassCode').fill(code);
  await guest.getByRole('button',{name:'دخول برمز الاستضافة',exact:true}).click();
  await guest.getByText('رصيدك:',{exact:false}).waitFor();

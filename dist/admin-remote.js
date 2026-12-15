@@ -1,4 +1,5 @@
 const roleNames = {
+  framed_citizen:'المواطن المشبوه', tracker:'المتعقّب', survivor:'الناجي', judge:'القاضي', switcher:'المبدّل',
   mafia_boss: '👑 العرّاب (زعيم المافيا) / Godfather',
   mafia: '🔪 فرد المافيا / Mafioso',
   doctor: '🩺 الطبيب / Doctor',
@@ -57,10 +58,31 @@ document.addEventListener('DOMContentLoaded',async()=>{
   const res=await fetch(API,{method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',body:JSON.stringify({action,code,adminToken,...extra}),signal:AbortSignal.timeout(20000)});
   const data=await res.json();if(!res.ok){const error=new Error(data.error||'ERROR');error.status=res.status;throw error;}return data;
  }
- function clearSecrets(){chatMessages.clear();oldestCursor=null;el('olderMessages').hidden=true;el('cards').innerHTML='';el('messages').innerHTML='';el('history').innerHTML='';el('roomDetails').textContent='';}
- function logout(){stopped=true;adminToken='';clearSecrets();sessionStorage.removeItem('mafia-admin-session');el('status').textContent='تم تسجيل الخروج. امسح باركودًا جديدًا للدخول.';}
+ let panel='roles', roster=[],timer;
+ function drawRoster(){
+  const term=el('adminSearch').value.trim().toLowerCase();
+  const matches=roster.filter(p=>p.name.toLowerCase().includes(term));
+  el('emptyRoster').hidden=matches.length!==0;
+  if(panel==='actions')el('cards').innerHTML=adminCards(roster).trim();
+  else el('cards').innerHTML=roster.map(p=>'<article class="card"><div><h3>'+escapeHtml(p.name)+'</h3><small>'+escapeHtml(adminLabel(roleNames[p.role]||p.role))+'</small></div><b>'+(p.alive?'حي':'مستبعد')+'</b></article>').join('');
+  Array.from(el('cards').children).forEach((card,i)=>card.hidden=!matches.includes(roster[i]));
+ }
+ function selectPanel(key){
+  panel=key;
+  document.querySelectorAll('[data-panel]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.panel===key)));
+  el('adminRoster').hidden=!['roles','actions'].includes(key);
+  el('roomDetails').hidden=key!=='actions';
+  el('cards').className=key;
+  for(const id of ['chats','records'])el(id).hidden=id!==key;
+  drawRoster();
+ }
+ document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>selectPanel(b.dataset.panel));
+ el('adminSearch').oninput=drawRoster;
+ selectPanel(panel);
+ function clearSecrets(){roster=[];el('private').hidden=true;el('adminSearch').value='';el('hide').textContent='إظهار الأسرار';chatMessages.clear();oldestCursor=null;el('olderMessages').hidden=true;el('cards').innerHTML='';el('messages').innerHTML='';el('history').innerHTML='';el('roomDetails').textContent='';}
+ function logout(){stopped=true;adminToken='';clearSecrets();el('hide').disabled=true;sessionStorage.removeItem('mafia-admin-session');el('status').textContent='تم تسجيل الخروج. امسح باركودًا جديدًا للدخول.';}
  el('exit').onclick=logout;
- el('hide').onclick=()=>{hidden=!hidden;clearSecrets();el('status').textContent=hidden?'الأسرار مخفية':'جاري التحديث…';if(!hidden)poll();};
+ el('hide').onclick=()=>{if(stopped||!adminToken)return;hidden=!hidden;clearSecrets();el('status').textContent=hidden?'الأسرار مخفية':'جاري التحديث…';if(!hidden)poll();};
  document.addEventListener('visibilitychange',()=>{if(document.hidden){hidden=true;clearSecrets();el('status').textContent='الأسرار مخفية — اضغط إظهار للمتابعة';}});
  el('historyButton').onclick=async()=>{
   if(hidden||stopped)return;
@@ -82,10 +104,10 @@ document.addEventListener('DOMContentLoaded',async()=>{
    const name=id=>data.players.find(p=>p.id===id)?.name||'لا أحد';
    el('status').textContent='الغرفة '+code+' — الجولة '+data.round+' — '+new Date().toLocaleTimeString();
    el('roomDetails').textContent='السجين: '+name(data.jailed)+' | آخر حماية طبيب: '+name(data.doctorLastTarget)+' | المرتبطون: '+data.linked.map(name).join('، ')+' | إعدامات السجّان: '+(data.executions??0)+(data.pendingShot?' | طلقة القناص: '+name(data.pendingShot.playerId)+' ← '+name(data.pendingShot.target):'');
-   el('cards').innerHTML=adminCards(data.players);
+   roster=data.players;drawRoster();el('private').hidden=false;el('hide').textContent='إخفاء الأسرار';
    mergeMessages(data);
   }catch(error){clearSecrets();if(error.status===403){logout();el('status').textContent='انتهى أو أُلغي دخول الأدمن. اطلب باركودًا جديدًا.';}else el('status').textContent='انقطع الاتصال؛ جارٍ إعادة المحاولة…';}
-  finally{polling=false;if(!stopped&&!hidden)setTimeout(poll,2000);}
+  finally{polling=false;if(!stopped&&!hidden){clearTimeout(timer);timer=setTimeout(poll,2000);}}
  }
  try{
   if(params.get('invite')){const data=await request('redeemAdminInvite',{inviteToken:params.get('invite')});adminToken=data.adminToken;sessionStorage.setItem('mafia-admin-session',JSON.stringify({code,adminToken}));history.replaceState(null,'',location.pathname);}

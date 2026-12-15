@@ -109,7 +109,7 @@
   body main #app:has(>.seat-phase) .mafia-team-intro{margin:0!important;border-radius:16px!important}
   body main #app:has(>.seat-phase) .seat-grid .pick{scroll-margin-block:18px 90px}
   body main #app .seat-grid .pick.skip{grid-column:1/-1;min-height:46px!important}
-  body main #app .seat-grid .pick[data-initial]:nth-last-child(2):nth-child(odd):has(+.skip){grid-column:1/-1}
+  body main #app .seat-grid .pick[data-seat]:nth-last-child(2):nth-child(odd):has(+.skip){grid-column:1/-1}
   body main #app .seat-ballot :is(.seat-receipt,#actionFeedback){font-size:15px!important;line-height:1.7;color:var(--seat-text)!important;border-radius:12px}
   body main #app .role-acknowledge{align-self:center}
   .seat-back{
@@ -142,9 +142,9 @@
     width:100%!important;overflow-wrap:anywhere;line-height:1.6!important;text-align:start!important;
   }
   body main #app .seat-grid .pick>.ui-label{min-width:0;display:block;font-size:inherit!important;overflow-wrap:anywhere;white-space:normal}
-  #app .seat-grid .pick[data-initial] .ui-symbol{display:none!important}
-  #app .seat-grid .pick[data-initial]::before{
-    content:attr(data-initial);display:grid;place-items:center;flex:none;
+  #app .seat-grid .pick[data-seat] .ui-symbol{display:none!important}
+  #app .seat-grid .pick[data-seat]::before{
+    content:attr(data-seat);display:grid;place-items:center;flex:none;
     width:34px;height:34px;border-radius:50%;font-weight:650;font-size:16px;background:var(--seat-tint);color:var(--seat-accent);
   }
   #app .seat-grid .pick:nth-child(4n+2)::before{background:#213432;color:#bce1d5}
@@ -172,7 +172,7 @@
 @media(max-width:360px){
   body main #app .seat-grid{gap:7px}
   body main #app .seat-grid .pick{padding:8px!important;gap:5px!important;font-size:14px!important;min-height:52px!important}
-  body main #app .seat-grid .pick[data-initial]::before{width:28px;height:28px;font-size:14px}
+  body main #app .seat-grid .pick[data-seat]::before{width:28px;height:28px;font-size:14px}
   body main #app .player-lobby-roster>span{padding:6px!important;font-size:12px!important}
 }
 @media(max-height:500px) and (max-width:950px){

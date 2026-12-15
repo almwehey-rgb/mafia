@@ -1,0 +1,399 @@
+/* Room options use the same labels and actions as the phase controls. */
+body {
+  --desk-page:#101115;--desk-panel:#1a1b20;--desk-ink:#f8f3eb;--desk-sub:#c3bcb2;
+  --desk-line:#34353b;--desk-soft:#24252b;--desk-gold:#f0ca87;--desk-red:#ff9a96;
+  --desk-button:#edc37c;--desk-on-button:#251907;
+}
+body.light {
+  --desk-page:#f6f5f2;--desk-panel:#fff;--desk-ink:#211f23;--desk-sub:#66636a;
+  --desk-line:#e4e1dc;--desk-soft:#f6f5f2;--desk-gold:#885a18;--desk-red:#ad303a;
+  --desk-button:#252329;--desk-on-button:#fff6e5;
+}
+body .header .utility-menu>summary {
+  border:1px solid var(--desk-line)!important;color:var(--desk-ink)!important;
+  background:var(--desk-panel)!important;border-radius:14px!important;
+}
+body .header .utility-menu[open]>summary {background:var(--desk-ink)!important;color:var(--desk-panel)!important}
+body .header .utility-menu[open]>.utility-options {
+  direction:rtl;display:flex!important;align-items:stretch;flex-direction:column;gap:2px;
+  width:min(310px,calc(100vw - 48px))!important;max-height:calc(100dvh - 106px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow:auto;overscroll-behavior:contain;padding:9px;border:1px solid var(--desk-line);
+  background:var(--desk-panel);border-radius:18px;box-shadow:0 14px 50px #19171a2e,0 3px 8px #0001;
+}
+html[dir=ltr] body .header .utility-menu[open]>.utility-options{direction:ltr}
+body .header .utility-menu[open] .utility-options button {
+  position:relative;flex:none;display:flex!important;align-items:center;justify-content:flex-start;
+  width:100%!important;height:auto!important;min-height:45px!important;padding:9px 13px!important;
+  border:0!important;box-shadow:none!important;gap:12px;color:var(--desk-ink)!important;
+  background:transparent!important;font:600 15px/1.65 Alexandria,system-ui!important;white-space:normal;text-align:start;
+}
+body .header .utility-menu .utility-options button::before{display:none!important}
+body .header .utility-menu .utility-options button[aria-label]::after {
+  content:attr(aria-label)!important;font:500 14px/1.7 Alexandria,system-ui!important;overflow-wrap:anywhere;
+}
+body .header .utility-menu .utility-options button svg{width:20px;height:20px;flex:none;color:var(--desk-gold)}
+body .header .utility-menu[open] .utility-options button:is(:hover,:focus-visible){background:var(--desk-soft)!important}
+body .header .utility-menu[open] .utility-options [data-phase-action]:not([data-phase-action]+*),
+body .header .utility-menu[open] .utility-options [data-phase-action="restartGame()"] {
+  border-top:1px solid var(--desk-line)!important;border-start-start-radius:0!important;border-start-end-radius:0!important;
+}
+body .header .utility-menu[open] .utility-options :is(.leave-room-option,[data-phase-action="restartGame()"],[data-phase-action="returnToLobby()"]),
+body .header .utility-menu .utility-options :is(.leave-room-option,[data-phase-action="restartGame()"],[data-phase-action="returnToLobby()"]) svg{color:var(--desk-red)!important}
+
+/* Host morning. Keep the action, including its disabled explanation, next to the result. */
+body:has(#app .morning-host){background:var(--desk-page)!important;color:var(--desk-ink)}
+body:has(#app .morning-host) main.shell{width:min(100%,1176px)!important;max-width:none!important;padding:14px clamp(12px,3vw,32px) 24px!important}
+body:has(.morning-host) main.shell .header{background:transparent!important;margin:0 0 12px!important;padding:0 0 12px!important;border-color:var(--desk-line)!important}
+body:has(.morning-host) #roomTag{color:var(--desk-gold)!important;font:600 15px Alexandria,system-ui!important;background:transparent!important;border:none!important}
+body main #app:has(>.morning-host){display:flex!important;flex-direction:column;gap:14px;height:auto!important;overflow:visible!important}
+body main #app:has(>.morning-host) :is(.morning-host,.phase-bar) :where(div,p,button,label,small,select,b,h2,span,bdi,strong,summary){font-family:Alexandria,system-ui,sans-serif!important}
+body main #app:has(>.morning-host)>.phase-bar{
+  display:flex!important;align-items:center;justify-content:start;gap:12px;flex-wrap:wrap;
+  width:100%!important;max-width:none!important;min-height:46px!important;padding:0!important;
+  border:none!important;background:none!important;box-shadow:none!important;margin:0!important;color:var(--desk-ink)!important
+}
+body main #app:has(>.morning-host) .phase-label{flex:none!important;font-size:27px!important;color:var(--desk-ink)!important}
+body main #app:has(>.morning-host) .phase-symbol{color:var(--desk-gold)!important;background:none!important}
+body main #app:has(>.morning-host) .phase-bar small{display:inline!important;position:static!important;color:var(--desk-sub)!important;font-size:16px!important;font-weight:500!important}
+body main #app:has(>.morning-host) .phase-timer{margin-inline-start:auto!important;font-variant-numeric:tabular-nums}
+body main #app:has(.morning-discussion .discussion-panel) .phase-timer{display:none!important}
+body main #app>.morning-host.card.hero{
+  display:block!important;width:100%;max-width:none;min-height:0!important;height:auto!important;
+  background:none!important;box-shadow:none!important;border:0!important;padding:0!important;margin:0!important;overflow:visible!important
+}
+#app .morning-host .morning-content{display:grid;grid-template-columns:minmax(0,1.22fr) minmax(0,1fr);gap:20px;align-items:start;overflow:visible}
+#app .morning-host :is(.morning-main,.morning-aside){display:flex;flex-direction:column;gap:14px;overflow:visible}
+#app .morning-host .morning-discussion:empty{display:none}
+body main #app .morning-host :is(.discussion-panel,.morning-roster,.morning-history,.host-progress){
+  flex:none!important;box-sizing:border-box;background:var(--desk-panel)!important;
+  color:var(--desk-ink)!important;border:1px solid var(--desk-line)!important;
+  border-radius:20px!important;padding:18px!important;box-shadow:0 3px 8px #17130d04!important;
+  margin:0!important;min-width:0;max-width:none!important;overflow:visible!important
+}
+body main #app .morning-host .morning-results{display:grid;gap:8px;overflow:visible;min-width:0}
+body main #app .morning-host .morning-results :is(.event,.status){margin:0!important;border-radius:14px!important;overflow-wrap:anywhere}
+body main #app .morning-results .calm-night {
+  padding:17px 22px!important;border:0!important;border-radius:20px!important;box-shadow:none!important;
+  margin:0!important;text-align:start!important;background:linear-gradient(90deg,#14131924,#131216b8 42%,#16151b 85%),url('/assets/cinema-city.webp') center 24%/cover!important;
+  color:#fff6e9!important;display:grid!important;gap:6px;
+}
+body main #app .morning-main .discussion-panel h2{font-weight:650!important;font-size:23px!important;color:var(--desk-ink)!important;margin:0 0 6px!important}
+body main #app .morning-main .discussion-panel h2 .ui-symbol{color:var(--desk-gold)}
+body main #app .morning-main .discussion-panel>p{font-size:15px!important;color:var(--desk-sub)!important;line-height:1.7!important}
+body main #app .morning-main .discussion-panel label{font-size:15px!important;color:var(--desk-ink)!important;justify-content:space-between;margin:16px 0;gap:8px;flex-wrap:wrap}
+body main #app .morning-main .discussion-panel select.input{max-width:180px;flex:1 0 132px;min-height:46px;font-size:16px!important;border-radius:12px!important;background:var(--desk-soft)!important;border-color:var(--desk-line)!important;color:var(--desk-ink)!important;margin:0!important}
+body main #app .morning-main .discussion-panel .actions{display:flex!important;flex-wrap:wrap;gap:10px;margin:0!important}
+body main #app .morning-main .discussion-panel .actions button[onclick*="startDiscussion"]{font-size:17px!important;min-height:52px!important}
+body main #app .morning-main .discussion-panel .actions button[onclick="finishDiscussionEarly()"]{color:var(--desk-red)!important;background:transparent!important;border:1px solid var(--desk-line)!important}
+body main #app .morning-main .discussion-panel .actions:empty{display:none!important}
+body main #app .morning-main .discussion-panel .actions .btn{flex:auto;margin:0!important;padding:10px!important;min-height:48px!important;border-radius:13px!important;font-size:15px!important;white-space:normal}
+body main #app .morning-main :is(.host-progress .btn,.actions button[onclick*="startDiscussion"]){
+  min-height:52px!important;font-size:17px!important;border-radius:14px!important;font-weight:600!important;border:0!important;
+  background:var(--desk-button)!important;color:var(--desk-on-button)!important;box-shadow:none!important
+}
+body main #app .morning-main .host-progress .btn:disabled{background:var(--desk-soft)!important;color:var(--desk-sub)!important;opacity:1!important;cursor:not-allowed}
+body main #app .morning-main .host-progress{display:grid!important;grid-template-columns:1.3fr 1fr;align-items:center;gap:10px;text-align:start}
+body main #app .morning-main .host-progress #hostProgressTitle{font-size:17px!important;color:var(--desk-ink)!important}
+body main #app .morning-main .host-progress #hostProgressStatus{font-size:14px!important;color:var(--desk-sub)!important}
+body main #app .morning-aside details:is(.morning-roster,.morning-history){padding:10px 16px!important}
+body main #app .morning-aside summary{display:flex;align-items:center;min-height:46px;gap:10px}
+body main #app .morning-aside summary::before{content:none}
+body main #app .morning-aside summary::after{content:'';margin-inline-start:auto;width:8px;height:8px;transform:rotate(45deg);border:solid var(--desk-sub);border-width:0 2px 2px 0}
+body main #app .morning-aside details[open] summary::after{transform:rotate(225deg)}
+body main #app .morning-aside summary h2{display:flex;align-items:center;gap:10px;font-size:17px!important;font-weight:600;margin:0!important;color:var(--desk-ink)!important}
+#app .morning-roster summary b{border-radius:9px;color:var(--desk-gold);background:var(--desk-soft);font-size:16px;padding:3px 9px}
+body main #app .morning-aside .players{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:9px!important;padding:8px 0;margin:0!important;max-height:min(54dvh,480px);min-height:0;overflow:auto}
+:is(#app,.desk-list) .morning-seat{display:flex;gap:8px;min-width:0;align-items:center;border:1px solid var(--desk-line);padding:9px;padding-inline-end:3px;border-radius:14px;text-align:start;color:var(--desk-ink);font-size:15px;font-weight:550}
+:is(#app,.desk-list) .morning-seat>div{min-width:0;flex:1;overflow-wrap:anywhere}
+:is(#app,.desk-list) .morning-seat small{display:block;color:var(--desk-sub)}
+:is(#app,.desk-list) .seat-number{background:#f2e6cf;color:#79521d;width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:50%}
+:is(#app,.desk-list) .morning-seat:nth-child(4n+2) .seat-number{background:#dbeae5;color:#245449}
+:is(#app,.desk-list) .morning-seat:nth-child(4n+3) .seat-number{background:#e8e0ef;color:#5f397e}
+:is(#app,.desk-list) .morning-seat:nth-child(4n+4) .seat-number{background:#dfe8f5;color:#315077}
+body :is(#app,.desk-list) .morning-seat button{display:grid;place-items:center;flex:none;min-width:44px;min-height:44px;background:none!important;color:var(--desk-sub)!important;border:0!important;padding:0!important;font:700 20px system-ui!important;cursor:pointer;box-shadow:none!important}
+body :is(#app,.desk-list) .morning-seat button:hover{background:var(--desk-soft)!important;border-radius:10px}
+#app .morning-aside .timeline{max-height:320px;overflow:auto}
+.morning-actions{display:grid;gap:10px}
+.morning-actions button{min-height:50px}
+@media(max-width:920px){body main #app .morning-aside .players{grid-template-columns:minmax(0,1fr)!important}}
+@media(max-width:760px){
+  #app .morning-host .morning-content{grid-template-columns:100%;gap:12px}
+  #app .morning-host :is(.morning-main,.morning-aside){gap:10px}
+  body main #app .morning-main .discussion-panel select.input{max-width:none}
+  body main #app:has(>.morning-host)>.phase-bar{gap:8px!important;flex-wrap:nowrap}
+  body main #app:has(>.morning-host) .phase-label{font-size:23px!important}
+  body main #app:has(>.morning-host) .phase-bar small{font-size:14px!important}
+  body main #app .morning-main .host-progress{grid-template-columns:1fr}
+}
+
+/* Public exit cards. Each motif depends only on the reason sent to this viewer. */
+#app .seat-id,.seat-roster .seat-id {
+  display:inline-grid;place-items:center;min-width:1.85em;height:1.85em;
+  font:650 13px/1 system-ui!important;font-variant-numeric:tabular-nums;vertical-align:middle;
+  border-radius:9px;background:var(--desk-soft);color:var(--desk-gold)
+}
+:is(#app,.desk-list) .seat-number{font:650 16px/1 system-ui!important;font-variant-numeric:tabular-nums}
+body main #app #eliminationNotice {
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,234px),1fr));gap:8px;
+  padding:0!important;min-width:0;margin:0!important;border:0!important;background:none!important;box-shadow:none!important;
+}
+.elimination-mafia,.effect-mafia {--tone:#ff9b94;--ink:#280e18;--wash:#87162b;--etch:repeating-linear-gradient(117deg,transparent 0 24px,#ffabb31e 25px 27px)}
+.elimination-vote,.effect-vote {--tone:#ffdc8b;--ink:#241b12;--wash:#96601c;--etch:repeating-linear-gradient(45deg,#fff2 0 1px,transparent 1px 17px)}
+.elimination-trial,.effect-trial {--tone:#f8e1ab;--ink:#16172b;--wash:#5d4679;--etch:repeating-linear-gradient(90deg,#fee5ab20 0 6px,transparent 6px 24px)}
+.elimination-shot,.effect-shot {--tone:#ffba66;--ink:#261911;--wash:#b1410b;--etch:repeating-radial-gradient(circle at 15% 50%,transparent 0 18px,#ffda9026 18px 20px)}
+.elimination-poison,.effect-poison {--tone:#b5f9ca;--ink:#092b28;--wash:#177f55;--etch:radial-gradient(ellipse at 20% 110%,#98f98a7a,transparent 46%)}
+.elimination-serial,.effect-serial {--tone:#f5a2db;--ink:#230e2c;--wash:#883985;--etch:repeating-linear-gradient(65deg,transparent 0 35px,#fb89ff23 35px 37px)}
+.elimination-execution,.effect-execution {--tone:#badcfc;--ink:#101a30;--wash:#355878;--etch:repeating-linear-gradient(90deg,#050b1555 0 8px,transparent 8px 28px)}
+.elimination-lovers,.effect-lovers {--tone:#ffc1d8;--ink:#32132d;--wash:#a72d69;--etch:radial-gradient(circle at 22% 15%,#ff80a355,transparent 40%)}
+.elimination-expelled,.effect-expelled {--tone:#ffd4ad;--ink:#291f22;--wash:#8e4a3b;--etch:repeating-linear-gradient(-45deg,#edb59622 0 8px,transparent 8px 22px)}
+.elimination-left,.effect-left {--tone:#b6ece8;--ink:#12292d;--wash:#397373}
+.elimination-other,.effect-other {--tone:#e1e4ed;--ink:#171c24;--wash:#56657d}
+body main #app #eliminationNotice .elimination-row {
+  display:flex!important;position:relative;isolation:isolate;overflow:hidden;align-items:center;gap:15px;
+  padding:15px 18px!important;min-height:90px;min-width:0;margin:0!important;
+  background:var(--ink)!important;color:#fff!important;border:1px solid #ffffff18!important;
+  border-radius:18px!important;text-align:start;box-shadow:inset -3px 0 var(--tone)
+}
+#eliminationNotice .elimination-row::before,#eliminationEffect .classic-exit-scene::before{
+  content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border:0;opacity:1;
+  background:linear-gradient(90deg,transparent 0%,var(--ink) 75%),var(--etch,linear-gradient(transparent,transparent)),linear-gradient(0deg,var(--wash),var(--wash)),url('/assets/cinema-city.webp') center 38%/cover;
+  background-blend-mode:normal,normal,color,normal
+}
+html[dir=ltr] #eliminationNotice .elimination-row::before{transform:scaleX(-1)}
+body #app #eliminationNotice .elimination-mark {
+  display:grid;place-items:center;flex:none;width:56px;height:56px;border:1px solid color-mix(in srgb,var(--tone) 48%,transparent);
+  border-radius:18px;margin:0;background:#fff1;color:var(--tone)!important
+}
+body #app #eliminationNotice .elimination-mark svg{width:34px;height:34px}
+body #app #eliminationNotice .elimination-row>div{min-width:0;overflow-wrap:anywhere}
+body #app #eliminationNotice .elimination-cause {font:550 14px/1.55 Alexandria,system-ui!important;color:var(--tone)!important;margin:0 0 3px!important}
+body #app #eliminationNotice .eliminated-name{display:flex;gap:9px;align-items:center;font:650 24px/1.4 Alexandria,system-ui!important;color:white!important}
+body #app #eliminationNotice .seat-id{flex:none;color:var(--tone);background:#fff2;border:1px solid #fff2;font-size:15px!important}
+body #app #eliminationNotice small{color:#fff!important;white-space:pre-wrap}
+#eliminationEffect.classic-exit{--effect-accent:var(--tone);--effect-glow:color-mix(in srgb,var(--wash) 70%,transparent)}
+#eliminationEffect .classic-exit-scene{isolation:isolate;overflow:auto;background:var(--ink)}
+#eliminationEffect .classic-exit-scene::before{opacity:.45}
+#eliminationEffect .classic-exit-icon {display:grid;place-items:center;color:var(--tone);filter:drop-shadow(0 0 16px var(--wash))}
+#eliminationEffect .classic-exit-icon svg{width:clamp(68px,17vmin,125px);height:auto}
+#eliminationEffect .classic-exit-names{color:white!important}
+
+/* Keep stage controls in flow. Give the long lists the remaining space. */
+body main #app .morning-main .discussion-panel:has(.discussion-clock) {
+  display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 12px;
+  align-items:center;text-align:start;grid-auto-flow:row
+}
+body main #app .morning-main .discussion-panel:has(.discussion-clock)>h2{grid-column:1;grid-row:1;font-size:16px!important;margin:0!important;color:var(--desk-sub)!important}
+body main #app .morning-main .discussion-panel>.discussion-speaker{
+  grid-row:2;grid-column:1;min-width:0;overflow-wrap:anywhere;margin:0!important;
+  font-size:clamp(20px,2.3vw,30px)!important;line-height:1.45!important;color:var(--desk-ink)!important
+}
+body main #app .morning-main .discussion-panel>.discussion-clock{
+  grid-row:1/3;grid-column:3;margin:0!important;color:var(--desk-gold)!important;
+  font:750 clamp(32px,3.6vw,52px)/1.2 system-ui!important;font-variant-numeric:tabular-nums!important;direction:ltr
+}
+body main #app .morning-main .discussion-panel>.discussion-clock.urgent{color:var(--desk-red)!important}
+body main #app .morning-main .discussion-panel>.discussion-order{grid-row:1;grid-column:2;text-align:center;margin:0!important;direction:ltr}
+body main #app .morning-main .discussion-panel>.turns-button{grid-row:2;grid-column:2;color:var(--desk-gold)!important;background:var(--desk-soft)!important;border:0!important;border-radius:12px!important;min-height:44px!important;padding:6px 12px!important;font-size:14px!important}
+body main #app .morning-main .discussion-panel :is(.bot-discussion-feed,.discussion-replies,.actions){grid-column:1/-1}
+body main #app .morning-main .discussion-panel:has(.discussion-clock) .actions{
+  display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,106px),1fr));margin-top:9px!important;gap:8px
+}
+body main #app .morning-main .discussion-panel:has(.discussion-clock) .actions button.btn{padding:6px!important;min-height:44px!important;font-size:14px!important;line-height:1.4!important}
+body main #app .morning-aside :is(.players,.timeline),body main #app .morning-host .morning-results{overscroll-behavior:contain;scrollbar-width:thin}
+body main #app .morning-aside .timeline{min-height:0}
+body main #app .morning-main .morning-results{overflow:auto!important;flex:0 1 auto;min-height:72px;scrollbar-width:thin}
+#app .morning-results:focus-visible{outline:2px solid var(--desk-gold);outline-offset:2px}
+body main #app .morning-aside #voteSummaryNotice{margin:0!important}
+body main #app .morning-aside #voteSummaryNotice button{min-height:44px!important;margin:0!important;font-size:14px!important}
+@media(min-width:761px) and (min-height:540px){
+  body:has(#app>.morning-host) main.shell,body:has(#app>.desk-phase) main.shell{
+    display:flex;flex-direction:column;box-sizing:border-box;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));min-height:0!important;
+    padding-block:10px 14px!important
+  }
+  body main #app:has(>.morning-host),body main #app:has(>.desk-phase){
+    display:flex!important;flex-direction:column;min-height:0!important;flex:1;gap:10px!important;
+    padding-bottom:0!important;height:auto!important;overflow:visible!important
+  }
+  body main #app:has(>.morning-host)>.phase-bar{min-height:38px!important}
+  body main #app>.morning-host.card.hero{flex:1;min-height:0!important}
+  #app .morning-host .morning-content {height:100%;min-height:0;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  #app .morning-host :is(.morning-main,.morning-aside){min-height:0;gap:12px}
+  body main #app .morning-host .morning-discussion{flex:none}
+  body main #app .morning-main .discussion-panel{padding:16px!important}
+  body main #app .morning-aside details[open]{display:flex!important;flex-direction:column;flex:0 1 auto!important;min-height:120px;max-height:100%}
+  body main #app .morning-aside details[open]::details-content{display:flex;flex-direction:column;min-height:0;flex:1}
+  body main #app .morning-aside details[open] :is(.players,.timeline){max-height:none;overflow:auto!important;min-height:0;align-content:start}
+  body main #app .morning-aside .morning-history[open]:has(+ #voteSummaryNotice){max-height:50%}
+  body main #app .morning-aside:has(.morning-history[open]) .morning-roster[open]{flex:1 1 56%!important}
+  body main #app .morning-aside:has(.morning-roster[open]) .morning-history[open]{flex:1 1 44%!important}
+  body main #app .morning-main:has(.discussion-clock) .morning-results{max-height:48%}
+  body main #app .morning-main .morning-results:has(.elimination-row:nth-child(3):last-child) .elimination-row:last-child{grid-column:1/-1}
+  body main #app:has(>.desk-phase) .grid .hero{padding:14px!important}
+  body main #app:has(>.desk-phase) .grid .hero :is(h1,.role-title,.counter){font:650 clamp(24px,3.6dvh,36px)/1.3 Alexandria,system-ui!important;margin:6px auto!important}
+  body main #app:has(>.desk-phase) .grid .hero :is(p,.status){font:500 16px/1.6 Alexandria,system-ui!important;margin:8px auto!important}
+  body main #app:has(>.desk-phase)>.phase-bar,body main #app:has(>.desk-phase)>.host-progress{max-width:none!important;width:100%!important}
+  body main #app:has(>.desk-phase)>.host-progress button{font:600 17px/1.4 Alexandria,system-ui!important}
+  body main #app:has(>.desk-phase) .grid .card:not(.hero){padding:12px!important;margin:0!important}
+  body main #app:has(>.desk-phase) .grid .players{grid-template-columns:1fr!important;gap:8px}
+  body main #app:has(>.desk-phase) .grid .players .player{display:flex!important;gap:9px;align-items:center;padding:6px 10px!important;flex-wrap:wrap;border-radius:12px}
+  body main #app:has(>.desk-phase) .grid .player>span:not(.discipline-actions,.dot){flex:1;overflow-wrap:anywhere;font:500 15px/1.3 Alexandria,system-ui!important}
+  body main #app:has(>.desk-phase) .grid .player .discipline-actions{flex-wrap:nowrap}
+  body main #app:has(>.desk-phase) .grid .player .mute-btn{margin:0}
+  body main #app:has(>.desk-phase) .grid .player .ui-label>.ui-symbol{display:none}
+  body main #app:has(>.desk-phase) .grid .player button .ui-label>.ui-symbol{display:inline-flex}
+  body main #app:has(>.desk-phase) .grid .player button{width:44px;height:44px}
+  body main #app .morning-host .morning-main:has(.discussion-clock) .morning-results:has(.elimination-row:nth-child(3)) .elimination-row{min-height:76px;padding:10px 14px!important}
+  body main #app .morning-main .host-progress{padding:12px 16px!important}
+  body main #app:has(>.desk-phase)>.host-progress{position:static!important;margin:0 auto!important;flex:none;max-width:100%!important}
+  body main #app:has(>.desk-phase)>.grid{display:grid!important;grid-template-columns:1fr 1fr!important;min-height:0;gap:14px;align-items:start;flex:1;grid-template-rows:minmax(0,1fr)}
+  body main #app:has(>.desk-phase)>.grid>*,body main #app:has(>.desk-phase)>.hero{max-height:100%;min-height:0;overflow:auto;margin:0!important}
+  body main #app:has(>.desk-phase)>#eliminationNotice{overflow:auto;max-height:24dvh;flex:none}
+  body main #app:has(>.desk-phase)>.phase-bar{flex:none;margin:0 auto!important}
+  body main #app:has(>.desk-phase)>.vote-summary-launch{margin:0!important;flex:none}
+}
+@media(min-width:761px) and (max-height:680px){
+  body:has(.morning-host) main.shell .header{padding-bottom:6px!important;margin-bottom:4px!important}
+  body main #app .morning-main .discussion-panel{padding:12px!important}
+  body main #app .morning-main .discussion-panel label{margin:9px 0}
+  body main #app .morning-main .host-progress{padding:9px 14px!important}
+  body main #app .morning-main .discussion-panel:has(.discussion-clock) .actions{grid-template-columns:repeat(4,minmax(0,1fr))}
+  body main #app .morning-host .morning-aside details{padding-block:5px!important}
+  body main #app .morning-host .morning-main .discussion-panel .actions button.btn:only-child{grid-column:1/-1}
+}
+@media(max-width:760px){
+  body main #app .morning-main .morning-results{max-height:24dvh}
+  body main #app .morning-main .host-progress{grid-template-columns:1.2fr 1fr;padding:12px!important}
+  body main #app .morning-main .discussion-panel:has(.discussion-clock) .actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body main #app .morning-main .discussion-panel:has(.discussion-clock){gap:4px 8px}
+  body main #app .morning-main .discussion-panel{padding:12px!important}
+  body main #app .morning-main .discussion-panel label{margin:8px 0}
+  body main #app .morning-main .discussion-panel .discussion-clock{font-size:30px!important}
+  body main #app .morning-main .host-progress #hostProgressStatus{font-size:12px!important}
+  body main #app .morning-main .host-progress .btn{font-size:15px!important}
+  body main #app #eliminationNotice .elimination-row{min-height:76px;padding:10px 14px!important}
+  body main #app .morning-aside details[open] .players,body main #app .morning-aside .timeline{max-height:35dvh;overflow:auto!important}
+}
+.desk-list{display:grid;gap:8px;font:500 16px/1.6 Alexandria,system-ui}
+body :is(#app,.desk-list) .morning-seat.speaking{border-color:var(--desk-gold);background:color-mix(in srgb,var(--desk-gold) 8%,var(--desk-panel))}
+body :is(#app,.desk-list) .morning-seat.speaking .seat-number{background:var(--desk-button);color:var(--desk-on-button)}
+body :is(#app,.desk-list) .morning-seat.speaking>div::after{
+  content:'';display:inline-block;vertical-align:middle;margin-inline-start:8px;width:14px;height:14px;background:var(--desk-gold);
+  clip-path:polygon(0 33%,18% 33%,18% 67%,0 67%,0 33%,41% 33%,41% 0,59% 0,59% 100%,41% 100%,41% 33%,82% 33%,82% 20%,100% 20%,100% 80%,82% 80%,82% 33%)
+}
+@media(max-width:760px){
+  body main #app .morning-host .morning-aside{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+  body main #app .morning-host .morning-aside details:is(.morning-roster,.morning-history){padding:2px 6px!important;border-radius:15px!important}
+  body main #app .morning-aside details>summary{justify-content:center;gap:5px}
+  body main #app .morning-host .morning-aside summary h2{font-size:13px!important;gap:5px}
+  body main #app .morning-host .morning-aside summary b{font-size:13px;padding:4px}
+  body main #app .morning-host .morning-aside summary::after{display:none}
+  body main #app .morning-host .morning-aside details>.players,body main #app .morning-host .morning-aside details>.timeline{display:none!important}
+  body main #app .morning-aside #voteSummaryNotice{grid-column:1/-1}
+  body main #app .morning-main .host-progress .btn{padding:6px!important;min-height:44px!important}
+  body main #app .morning-main .host-progress{grid-template-columns:1.2fr minmax(110px,1fr);gap:5px}
+}
+@media(max-width:760px) and (max-height:690px){
+  body:has(#app .morning-host) main.shell{padding-block:4px!important}
+  body:has(#app .morning-host) main.shell .header{margin:0!important;padding:0!important}
+  body main #app:has(>.morning-host),#app .morning-host .morning-content,#app .morning-host .morning-main{gap:6px!important}
+  body main #app:has(>.morning-host)>.phase-bar{min-height:32px!important}
+  body main #app:has(>.morning-host) .phase-label{font-size:18px!important}
+  body main #app .morning-main .host-progress,body main #app .morning-main .discussion-panel{padding:8px!important}
+  body main #app .morning-main .host-progress #hostProgressTitle{display:none}
+  body main #app .morning-main .discussion-panel>p:not(.discussion-order){font-size:13px!important;margin:0!important}
+  body main #app .morning-main .discussion-panel label{margin:4px 0;gap:4px;font-size:12px!important}
+  body main #app .morning-main .discussion-panel select.input{flex-basis:100px;font-size:14px!important}
+  body main #app .morning-main .discussion-panel:has(.discussion-clock) .actions{gap:5px;margin-top:3px!important}
+  body main #app .morning-main .discussion-panel h2{font-size:17px!important}
+  body main #app .morning-main .morning-results{max-height:90px}
+  body main #app #eliminationNotice .elimination-row{padding:7px 10px!important}
+}
+/* Short viewports use the same controls in flow so no dock covers a name. */
+body main #app:has(>.desk-phase) .counter{direction:ltr;font-variant-numeric:tabular-nums}
+body main #app:has(>.desk-phase)>.host-progress{background:var(--desk-panel)!important;border-color:var(--desk-line)!important;border-radius:16px!important;box-shadow:none!important}
+body main #app:has(>.desk-phase)>.host-progress .btn{background:var(--desk-button)!important;color:var(--desk-on-button)!important;border:0!important;border-radius:12px!important}
+body main #app:has(>.desk-phase)>.host-progress .btn:disabled{background:var(--desk-soft)!important;color:var(--desk-sub)!important;opacity:1!important}
+body main #app:has(>.desk-phase) :is(#hostProgressStatus,#hostProgressTitle,.phase-label,h2){font-family:Alexandria,system-ui!important}
+body main #app:has(>.desk-phase) .grid h2{font-size:18px!important;margin:4px 0 8px!important}
+body main #app:has(>.desk-phase) .phase-bar small{display:inline!important;font-size:14px!important}
+body main #app:has(>.desk-phase) .grid>:nth-child(2){overscroll-behavior:contain;scrollbar-width:thin}
+body main #app .morning-aside .timeline .timeline-item span{color:var(--desk-sub)!important}
+@media(max-width:760px),(max-height:539px){
+  body:has(#app>.desk-phase) main.shell{
+    display:flex!important;flex-direction:column;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+    padding-block:5px!important;min-height:0!important;box-sizing:border-box
+  }
+  body:has(#app>.desk-phase) main.shell .header{margin:0 0 4px!important;padding-block:0!important}
+  body main #app:has(>.desk-phase){
+    flex:1;display:flex!important;flex-direction:column;gap:6px!important;min-height:0!important;
+    height:auto!important;overflow:visible!important;padding-bottom:0!important
+  }
+  body main #app:has(>.desk-phase)>.phase-bar{margin:0!important;padding:3px 8px!important;min-height:40px!important;flex:none;width:100%!important;max-width:none!important}
+  body main #app:has(>.desk-phase)>.grid{
+    display:grid!important;align-items:stretch;grid-template-columns:100%!important;grid-template-rows:auto minmax(0,1fr);min-height:120px;gap:6px!important;flex:1
+  }
+  body main #app:has(>.desk-phase)>.grid>:nth-child(2){min-height:0;overflow:auto}
+  body main #app:has(>.desk-phase) .card:not(#eliminationNotice){
+    margin:0!important;padding:9px!important;min-height:0!important;border-radius:15px!important
+  }
+  body main #app:has(>.desk-phase) .hero :is(.role-title,h1,.accused-name,.counter){font:650 20px/1.4 Alexandria,system-ui!important;margin:0 auto!important}
+  body main #app:has(>.desk-phase) .hero :is(p,.status){font:500 13px/1.55 Alexandria,system-ui!important;margin:4px 0 0!important}
+  body main #app:has(>.desk-phase) .hero .status{padding:7px!important}
+  body main #app:has(>.desk-phase) .grid .players{grid-template-columns:1fr!important;gap:6px!important}
+  body main #app:has(>.desk-phase) .grid .player{padding:5px!important;gap:5px!important;overflow-wrap:anywhere}
+  body main #app:has(>.desk-phase) .grid .player>span:not(.discipline-actions,.dot){font:550 14px/1.4 Alexandria,system-ui!important;min-width:0;flex:1}
+  body main #app:has(>.desk-phase) .player button{width:44px!important;height:44px!important;padding:3px!important}
+  body main #app:has(>.desk-phase)>#eliminationNotice{max-height:16dvh;overflow:auto;flex:none}
+  body main #app:has(>.desk-phase)>.host-progress{
+    grid-template-columns:1fr 1fr;align-items:center;position:static!important;width:100%!important;max-width:none!important;
+    margin:0 auto!important;padding:9px!important;flex:none;gap:6px!important
+  }
+  body main #app:has(>.desk-phase)>.host-progress .btn{padding:7px!important;min-height:44px!important;font:600 14px/1.5 Alexandria,system-ui!important}
+  body main #app:has(>.desk-phase) .host-progress-info strong{display:none}
+  body main #app:has(>.desk-phase) #hostProgressStatus{font-size:12px!important}
+  body main #app:has(>.desk-phase)>.vote-summary-launch,body main #app:has(>.desk-phase)>.vote-summary-launch .btn{margin:0!important;font-size:13px!important;padding:3px!important}
+}
+@media(min-width:761px) and (max-height:539px){
+  body main #app:has(>.desk-phase)>.grid{grid-template-columns:1fr 1fr!important;grid-template-rows:100%;gap:10px!important}
+  body main #app:has(>.desk-phase)>.grid>.hero{overflow:auto}
+  body:has(#app>.morning-host) main.shell{padding-block:4px!important;min-height:0!important;height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));display:flex;flex-direction:column}
+  body:has(#app>.morning-host) main.shell .header{padding:0!important;margin:0!important}
+  body main #app:has(>.morning-host){flex:1;min-height:0;gap:4px!important}
+  body main #app:has(>.morning-host)>.phase-bar{min-height:30px!important}
+  body main #app:has(>.morning-host) .phase-label{font-size:19px!important}
+  body main #app>.morning-host.card.hero{flex:1}
+  #app .morning-host .morning-content{height:100%;gap:10px;grid-template-columns:1.4fr 1fr;grid-template-rows:minmax(0,1fr);align-items:stretch}
+  #app .morning-host :is(.morning-main,.morning-aside){gap:5px}
+  body main #app .morning-main .discussion-panel,body main #app .morning-main .host-progress{padding:6px 9px!important}
+  body main #app .morning-main .discussion-panel label{margin:3px 0}
+  body main #app .morning-main .discussion-panel>p:not(.discussion-order){display:none}
+  body main #app .morning-main .discussion-panel h2{font-size:16px!important}
+  body main #app .morning-main .discussion-panel:has(.discussion-clock){gap:1px 8px}
+  body main #app .morning-main .discussion-panel:has(.discussion-clock) .actions{margin-top:3px!important;gap:4px}
+  body main #app .morning-main .discussion-panel:has(.discussion-clock) .actions button.btn{font-size:12px!important;padding:2px!important}
+  body main #app .morning-main .discussion-panel .turns-button{min-height:34px!important}
+  body main #app .morning-main .host-progress #hostProgressTitle{display:none}
+  body main #app .morning-main .host-progress .btn{min-height:44px!important;padding:5px!important}
+  body main #app .morning-main .morning-results{min-height:52px;max-height:26dvh}
+  body main #app #eliminationNotice .elimination-row{min-height:52px;padding:5px 12px!important}
+  body #app #eliminationNotice .eliminated-name{font-size:17px!important}
+  body #app #eliminationNotice .elimination-mark{height:40px;width:40px}
+  body #app #eliminationNotice .elimination-cause{font-size:12px!important;margin:0!important}
+  body main #app .morning-aside details:is(.morning-roster,.morning-history){padding:3px 8px!important}
+  body main #app .morning-aside details[open]{flex:1 1 0!important;min-height:86px}
+  body main #app .morning-aside details[open]::details-content{display:flex;flex-direction:column;min-height:0;flex:1}
+  body main #app .morning-aside details[open] :is(.players,.timeline){max-height:none;min-height:0;overflow:auto!important}
+}
+
+#eliminationEffect .classic-exit-scene :is(.classic-exit-kicker,h2,.classic-exit-names,.classic-exit-skip){font-family:Alexandria,system-ui!important;line-height:1.55!important;letter-spacing:0}
+#eliminationEffect .classic-exit-names .exit-seat{display:inline-grid;vertical-align:middle;place-items:center;min-width:1.75em;height:1.75em;border-radius:10px;background:#fff2;color:var(--tone);font:650 18px/1 system-ui}
+#eliminationEffect .classic-exit-scene h2{font-size:clamp(26px,6.6vw,44px)!important}
+#eliminationEffect .classic-exit-skip{font-size:16px!important}
+@media(max-height:500px){
+  #eliminationEffect .classic-exit-scene{padding:14px}
+  #eliminationEffect .classic-exit-scene h2{font-size:21px!important;margin:4px 0}
+  #eliminationEffect .classic-exit-scene .classic-exit-names{margin:6px 0}
+  #eliminationEffect .classic-exit-icon svg{width:52px}
+}
+body #app .investigation-result .investigation-verdict{font-size:clamp(18px,4.7vw,28px)!important;line-height:1.65;text-wrap:balance}
+body #app .investigation-result .investigated-name{color:inherit!important}

@@ -83,11 +83,21 @@ function discussionQueue(view) {
   const remaining=view.order.slice(cursor);
   return `<div class="speaker-queue">${remaining.length>1?`<details class="speakers-upcoming" data-disclosure-key="upcoming-speakers"><summary>${discussionText('عرض بقية الترتيب','Show remaining order')} (${remaining.length-1})</summary><ol class="speaker-list">${remaining.slice(1).map((id,i)=>row(id,i+cursor+1)).join('')}</ol></details>`:''}${cursor>0?`<details class="speakers-finished"><summary>${discussionText('أنهوا دورهم','Completed turns')} (${cursor})</summary><ol class="speaker-list">${view.order.slice(0,cursor).map(row).join('')}</ol></details>`:''}</div>`;
 }
+function openTurnList(){
+  const view=clientDiscussion();
+  if(!view.order?.length)return;
+  openSheet(discussionText('ترتيب الكلام','Speaking order'),`<div class="desk-list" data-no-translate>
+    <p>${discussionText('المتحدث','Speaker')} · ${escapeHtml(nameOf(view.speakerId))}</p>${discussionQueue(view)}</div>`);
+  document.querySelector('.desk-list').dataset.context=actionContext();
+  document.querySelector('.game-sheet .speakers-upcoming')?.setAttribute('open','');
+}
 function discussionPanel(controller) {
   const view = clientDiscussion();
   if (view.status === 'off') return '';
   if(openingDrawActive(view))return `<section class="discussion-panel draw-in-progress" data-no-translate data-controller="${controller}">${discussionRoulette(view)}<p class="draw-wait-note">${discussionText('يبدأ وقت الكلام بعد القرعة.','Speaking time starts after the draw.')}</p></section>`;
   const active = view.status === 'active';
+  const next=controller&&view.mode==='turns'&&!view.complete&&view.order?.[view.index+1];
+  const upNext=next?`<small class="up-next">${discussionText('بعده','Next')} · <bdi>${escapeHtml(nameOf(next))}</bdi></small>`:'';
   const canPass = active && view.mode === 'turns' && (controller || (game.me?.alive && playerId === view.speakerId));
   const repliesLeft = game.me?.discussionRepliesLeft ?? 2;
   const queued = view.order?.some((id,i)=>i>view.index && id===playerId && view.turnKinds?.[i]==='reply');
@@ -98,7 +108,7 @@ function discussionPanel(controller) {
   const botLines = (view.botLines || []).map(line => `<div class="bot-discussion-line"><b>🤖 ${escapeHtml(line.name)}</b><span>${escapeHtml(line.text)}</span></div>`).join('');
   const botFeed = botLines ? `<details class="bot-discussion-feed"><summary>${discussionText('مداخلات البوتات','Bot reactions')} <span>(${view.botLines.length})</span></summary><div class="bot-discussion-lines">${botLines}</div></details>` : '';
   const title = view.turnKind==='reply'&&!view.complete ? discussionText('✋ تعقيب — 15 ثانية','✋ Reply — 15 seconds') : view.turnKind==='closing'&&!view.complete ? discussionText('🎙️ التعقيب الختامي','🎙️ Closing statement') : view.status === 'waiting' ? discussionText('🗣️ وقت النقاش','🗣️ Discussion time') : view.complete ? discussionText('✅ انتهى النقاش','✅ Discussion complete') : view.mode === 'group' ? discussionText('🗣️ نقاش جماعي','🗣️ Group discussion') : discussionText('🎙️ الدور على','🎙️ Now speaking');
-  return `<section class="discussion-panel" data-no-translate data-controller="${controller}">${discussionRoulette(view)}<h2>${title}</h2>${botFeed}${active||view.status==='paused'?`<strong class="discussion-speaker">${view.mode==='turns'?escapeHtml(nameOf(view.speakerId)):discussionText('الجميع يشارك','Everyone can speak')}</strong><div class="discussion-clock" role="timer" aria-label="${discussionText('الوقت المتبقي','Time remaining')}">${formatDiscussionTime(view.remainingMs)}</div>${view.mode==='turns'?`<p class="discussion-order">${Math.min(view.index+1,view.order.length)} / ${view.order.length}</p>${discussionQueue(view)}`:''}`:`<p>${view.complete?discussionText('جاهزين للتصويت بعد اكتمال اختيارات الأدوار.','Ready to vote once role actions are complete.'):controller?discussionText('ابدأ النقاش قبل التصويت.','Start discussion before voting.'):discussionText('انتظر المضيف لبدء النقاش.','Wait for the host to start discussion.')}</p>`}${controller&&view.status==='waiting'?roundDurationControl(view):''}${replyControl}<div class="actions center">${controller&&view.status==='waiting'?`<button class="btn green" onclick="discussionAction('startDiscussion')">${discussionText('بدء النقاش','Start discussion')}</button>`:''}${canPass?`<button class="btn" onclick="discussionAction('passDiscussion')">${discussionText('تخطي','PASS')}</button>`:''}${controller&&(active||view.status==='paused')?`<button class="btn" onclick="discussionAction('controlDiscussion','${active?'pause':'resume'}')">${active?discussionText('⏸️ إيقاف وقت الكلام','⏸️ Pause speaking timer'):discussionText('▶️ استكمال وقت الكلام','▶️ Resume speaking timer')}</button><button class="btn" onclick="discussionAction('controlDiscussion','reset')">${discussionText('↻ إعادة وقت المتحدث','↻ Restart current timer')}</button>`:''}${controller&&active?`<button class="btn" onclick="finishDiscussionEarly()">${discussionText('إنهاء النقاش','End discussion')}</button>`:''}</div></section>`;
+  return `<section class="discussion-panel" data-no-translate data-controller="${controller}">${discussionRoulette(view)}<h2>${title}</h2>${botFeed}${active||view.status==='paused'?`<strong class="discussion-speaker">${view.mode==='turns'?(controller?`<span class="seat-id">${seatNumber(view.speakerId)}</span> `:'')+escapeHtml(nameOf(view.speakerId)):discussionText('الجميع يشارك','Everyone can speak')}${upNext}</strong><div class="discussion-clock" role="timer" aria-label="${discussionText('الوقت المتبقي','Time remaining')}">${formatDiscussionTime(view.remainingMs)}</div>${view.mode==='turns'?`<p class="discussion-order">${Math.min(view.index+1,view.order.length)} / ${view.order.length}</p>${controller&&view.order.length>1?`<button class="btn turns-button" type="button" onclick="openTurnList()">${discussionText('الترتيب','Order')}</button>`:discussionQueue(view)}`:''}`:`<p>${view.complete?discussionText('جاهزين للتصويت بعد اكتمال اختيارات الأدوار.','Ready to vote once role actions are complete.'):controller?discussionText('ابدأ النقاش قبل التصويت.','Start discussion before voting.'):discussionText('انتظر المضيف لبدء النقاش.','Wait for the host to start discussion.')}</p>`}${controller&&view.status==='waiting'?roundDurationControl(view):''}${replyControl}<div class="actions center">${controller&&view.status==='waiting'?`<button class="btn green" onclick="discussionAction('startDiscussion')">${discussionText('بدء النقاش','Start discussion')}</button>`:''}${canPass?`<button class="btn" onclick="discussionAction('passDiscussion')">${discussionText('تخطي','PASS')}</button>`:''}${controller&&(active||view.status==='paused')?`<button class="btn" onclick="discussionAction('controlDiscussion','${active?'pause':'resume'}')">${active?discussionText('⏸️ إيقاف','⏸️ Pause'):discussionText('▶️ استكمال','▶️ Resume')}</button><button class="btn" onclick="discussionAction('controlDiscussion','reset')">${discussionText('↻ إعادة الوقت','↻ Reset timer')}</button>`:''}${controller&&active?`<button class="btn" onclick="finishDiscussionEarly()">${discussionText('إنهاء النقاش','End discussion')}</button>`:''}</div></section>`;
 }
 function formatDiscussionTime(milliseconds) {
   const seconds = Math.max(0, Math.ceil(milliseconds / 1000));
@@ -115,8 +125,16 @@ function updateDiscussionClocks() {
     const updated = document.querySelector('.discussion-panel');
     if (updated) updated.dataset.signature = signature;
   }
+  if(panel.dataset.controller==='true'){
+    const speaker=view.mode==='turns'&&!view.complete&&view.speakerId?seatNumber(view.speakerId):'';
+    for(const row of document.querySelectorAll('.morning-seat[data-seat]')){
+      row.classList.toggle('speaking',!!speaker&&row.dataset.seat===speaker);
+    }
+  }
   const clock = document.querySelector('.discussion-clock');
-  if (clock) { clock.textContent = formatDiscussionTime(view.remainingMs); clock.classList.toggle('urgent',view.remainingMs<=10000); }
+  if (clock) { clock.textContent = formatDiscussionTime(view.remainingMs); clock.classList.toggle('urgent',view.remainingMs<=5000);
+    const total=view.turnSeconds?.[view.index]||view.seconds||game.enabledRoles?.[view.mode==='turns'?'speaker_seconds':'discussion_seconds']||30;
+    clock.style?.setProperty('--time-left',Math.min(100,Math.max(0,view.remainingMs/(total*10)))+'%'); }
   const vote = document.querySelector('[data-discussion-vote]');
   if (vote) vote.disabled = !(view.complete && ((game.lawyerReady && game.jailerReady) || phaseTimeExpired()));
 }

@@ -24,7 +24,8 @@ await page.evaluate(()=>renderHost());assert.equal(await details.evaluate(e=>e.o
 await details.locator('summary').click();await page.evaluate(()=>renderHost());assert.equal(await details.evaluate(e=>e.open),false);
 await details.locator('summary').click();
 await page.screenshot({path:'artifacts/design-review/settings-after.png',fullPage:true});
-await page.evaluate(()=>setSetupStep(3));const rules=page.locator('[data-disclosure-key="setup-rules"]');assert.equal(await rules.evaluate(e=>e.open),true);
+await page.evaluate(()=>setSetupStep(3));const rules=page.locator('[data-disclosure-key="setup-rules"]');assert.equal(await rules.evaluate(e=>e.open),false);
+await rules.locator('summary').click();await page.evaluate(()=>renderHost());assert.equal(await rules.evaluate(e=>e.open),true);
 await rules.locator('summary').click();await page.evaluate(()=>renderHost());assert.equal(await rules.evaluate(e=>e.open),false);
 
 await page.evaluate(()=>setSetupStep(1));
@@ -33,8 +34,12 @@ assert.equal(await dock.count(),1);
 assert.equal(await page.locator('.setup-tabs button').count(),3);
 await dock.locator('[data-progress-primary]').click();
 assert.equal(await page.evaluate(()=>setupStep),2);
+assert.equal(await page.locator('.team-picks').count(),3);
+await page.locator('.inspect-role').nth(1).click();await page.locator('.game-sheet').waitFor();await page.keyboard.press('Escape');
+await page.evaluate(()=>scrollTo(0,document.body.scrollHeight));
 await dock.locator('[data-progress-primary]').click();
 assert.equal(await page.evaluate(()=>setupStep),3);
+assert.ok(await page.locator('.setup-tabs').evaluate(el=>el.getBoundingClientRect().top>=0&&el.getBoundingClientRect().bottom<=innerHeight));
 assert.equal(await page.locator('.setup-card button[onclick="startGame()"]').count(),0);
 await dock.locator('.host-progress-back').click();assert.equal(await page.evaluate(()=>setupStep),2);
 await page.evaluate(()=>setLobbyPane('players'));

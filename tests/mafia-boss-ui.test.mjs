@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import vm from 'node:vm';
 
-const journey=await readFile(new URL('../src/client/journey-ui.js',import.meta.url),'utf8');
+const journey=(await readFile(new URL('../src/client/journey-ui.js',import.meta.url),'utf8')).replace(/home\(\);\s*$/, '');
 const playerView=await readFile(new URL('../src/client/player-view.js',import.meta.url),'utf8');
 const roleCards=await readFile(new URL('../src/client/role-cards.js',import.meta.url),'utf8');
 const roleDefinitions=await readFile(new URL('../src/client/role-definitions.js',import.meta.url),'utf8');
@@ -51,13 +51,16 @@ test('New Mafia boss gets a private role card before any leadership controls ren
  const app={innerHTML:''};
  const game={...bossGame(),phase:'reveal',matchId:'new-match',players:[],me:{...bossGame().me,acknowledged:false}};
  let enhanced=0;
- const context={game,Map,$:()=>app,document:{querySelector:()=>null},escapeHtml:value=>String(value),discussionText:arabic=>arabic,
+ const context={game,Map,presentationMatch:'',$:()=>app,document:{querySelector:()=>null},escapeHtml:value=>String(value),discussionText:arabic=>arabic,
   renderWithNotices:()=>assert.fail('Post-reveal controls must not run before role acknowledgement'),
   enhanceJourney:()=>{enhanced++;}};
  vm.createContext(context);
  vm.runInContext(roleDefinitions+roleCards+playerView,context);
  vm.runInContext(journey.slice(journey.indexOf('function renderPlayer(){'),journey.indexOf('function playerStepStatus()')),context);
  assert.doesNotThrow(()=>vm.runInContext('renderPlayer()',context));
+ assert.match(app.innerHTML,/اكشف دوري/);
+ assert.doesNotMatch(app.innerHTML,/mafia_boss|زعيم المافيا|زميل|تنازل عن الزعامة/);
+ assert.doesNotThrow(()=>vm.runInContext('discloseCard()',context));
  assert.match(app.innerHTML,/mafia_boss\.webp/);
  assert.match(app.innerHTML,/زعيم المافيا/);
  assert.match(app.innerHTML,/فهمت دوري/);
@@ -66,7 +69,7 @@ test('New Mafia boss gets a private role card before any leadership controls ren
  vm.runInContext("mafiaTeamViews.set('mafia-team-1234-new-match-boss',false);renderPlayer()",context);
  assert.doesNotMatch(app.innerHTML,/<details class="role-allies"[^>]*\sopen\s/);
  assert.doesNotMatch(app.innerHTML,/تنازل عن الزعامة|محقق مزيف/);
- assert.equal(enhanced,2);
+ assert.equal(enhanced,3);
 });
 
 test('Boss utility menu does not loop when its crown becomes an icon',()=>{
