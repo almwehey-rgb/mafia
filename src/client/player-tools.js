@@ -12,8 +12,16 @@ window.addEventListener('resize',syncVisibleViewport);
 syncVisibleViewport();
 function mountPlayerTools(){
   if(!game?.me?.alive||['lobby','reveal','finished'].includes(game.phase)||document.querySelector('.player-tools'))return;
-  const canChat=game.phase==='day'||(game.phase==='night'&&(game.me.jailed||game.me.role==='jailer'||game.me.role==='mafia'||game.me.role==='mafia_boss'));
-  const tools=document.createElement('div');tools.className='player-tools';tools.innerHTML=`${game.me.isHost?'<button type="button" onclick="toggleDelegatedHost()">👑 إدارة الغرفة / Host controls</button>':''}<button type="button" onclick="openWill()">📜 وصيتي / My will</button>${canChat?`<button type="button" data-chat-button onclick="openChat()">💬 محادثة / Chat ${chatHasUnread()?' 🔴':''}</button>`:''}<button type="button" onclick="openReport()">🚩 إبلاغ المضيف / Report to host</button>`;document.querySelector('#app').appendChild(tools);
+  const canChat=chatAllowed();
+  const tools=document.createElement('div');tools.className='player-tools';tools.innerHTML=`${game.me.isHost?'<button type="button" onclick="toggleDelegatedHost()">👑 إدارة الغرفة / Host controls</button>':''}<button type="button" class="seat-roster-button" onclick="showSeatRoster()">👤 اللاعبون / Players</button><button type="button" onclick="openWill()">📜 وصيتي / My will</button>${canChat?`<button type="button" data-chat-button onclick="openChat()">💬 محادثة / Chat ${chatHasUnread()?' 🔴':''}</button>`:''}<button type="button" onclick="openReport()">🚩 إبلاغ المضيف / Report to host</button>`;document.querySelector('#app').appendChild(tools);
+}
+function showSeatRoster(){
+  if(!game?.me?.alive)return;
+  const t=discussionText,players=game.players;
+  openSheet(t('اللاعبون','Players'),`<section class="seat-roster" data-no-translate>
+    <p>${t('داخل اللعب','Still playing')} <bdi dir="ltr">${players.filter(p=>p.alive).length} / ${players.length}</bdi></p>
+    ${players.map(p=>`<div><bdi>${escapeHtml(p.name)}${p.id===game.me.id?t(' (أنت)',' (You)'):''}</bdi><span>${!p.alive?t('خارج اللعب','Out'):p.connected||p.isBot?t('متصل','Online'):t('غير متصل','Offline')}</span></div>`).join('')}
+  </section>`);
 }
 function toggleDelegatedHost(){delegatedHostMode=!delegatedHostMode;document.querySelector('.player-tools')?.remove();delegatedHostMode?renderHost():renderPlayer()}
 let sheetReturnFocus=null;

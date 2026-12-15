@@ -16,7 +16,11 @@ function discloseCard(){
 }
 function showCardCover(){
   document.querySelector('.player-tools')?.remove();
-  $('#app').innerHTML='<section class="card hero personal-role-reveal"><button type="button" class="btn gold wide" onclick="discloseCard()">'+discussionText('اكشف دوري','Reveal my role')+'</button></section>';
+  $('#app').innerHTML=`<section class="card hero personal-role-reveal seat-secret" data-no-translate>
+    <div class="seat-back" aria-hidden="true"><div class="seat-ornament"><img alt="" src="/assets/mafia-gold-icon.webp"></div></div>
+    <div class="seat-invite"><h2>${discussionText('بطاقتك جاهزة','Your card is ready')}</h2>
+    <p>${discussionText('تأكد إن محد يشوف شاشتك قبل الكشف.','Make sure only you can see your screen.')}</p></div>
+    <button type="button" class="btn gold wide" onclick="discloseCard()">${discussionText('اكشف دوري','Reveal my role')}</button></section>`;
 }
 function personalRoleCard(compact=false) {
   const role=game?.me?.role;
@@ -35,7 +39,7 @@ function roleReveal() {
   document.querySelector('.player-tools')?.remove();
   const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. هذه بطاقتك الجديدة؛ أكدها قبل بدء الليل.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
   const acknowledgeLabel=game.me?.role==='switcher'?discussionText('أبقي دوري بدون تبديل','Keep my role'):discussionText('فهمت دوري','I understand my role');
-  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
+  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><small class="seat-flip" data-no-translate>${discussionText('اضغط البطاقة لقلبها وقراءة دورك','Tap your card to flip it and read your role')}</small><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
 }
 function mafiaRoleClient(role){return role==='mafia'||role==='mafia_boss'}
 function renderPlayerContent() {
@@ -43,8 +47,8 @@ function renderPlayerContent() {
   document.querySelector('.player-tools')?.remove();
   const me = game.me;
   if (game.phase === 'lobby') {
-    const roster=game.players.map(player=>`<span>${player.connected||player.isBot?'●':'○'} ${escapeHtml(player.name)}</span>`).join('');
-    $('#app').innerHTML = `<div class="card hero player-lobby"><div class="role-title">${discussionText('✅ أنت داخل الغرفة','✅ You are in the room')}</div><h2>${escapeHtml(me?.name || '')}</h2><p data-no-translate>${discussionText('المضيف يجهّز التشكيلة. سيظهر دورك هنا عند بدء المباراة، ومقعدك محفوظ عند الانقطاع المؤقت.','The host is preparing the game. Your role appears here when the match starts, and a brief disconnect keeps your seat.')}</p><div class="counter">${game.players.length}</div><p class="muted" data-no-translate>${discussionText('لاعبون داخل الغرفة','Players in the room')}</p><div class="player-lobby-roster" aria-label="${discussionText('أسماء اللاعبين','Player names')}">${roster}</div>${me?.isHost?'<button class="btn gold" onclick="toggleDelegatedHost()">👑 فتح تحكم المضيف</button>':''}</div>`;
+    const roster=game.players.map(player=>`<span class="${player.id===me?.id?'seat-self':''}">${player.connected||player.isBot?'●':'○'} <bdi>${escapeHtml(player.name)}</bdi>${player.id===me?.id?' '+discussionText('(أنت)','(You)'):''}</span>`).join('');
+    $('#app').innerHTML = `<div class="card hero player-lobby"><div class="seat-welcome"><div class="role-title">${discussionText('✅ أنت داخل الغرفة','✅ You are in the room')}</div><h2>${escapeHtml(me?.name || '')}</h2></div><p data-no-translate>${discussionText('المضيف يجهّز التشكيلة. بتوصلك بطاقتك هنا، ومقعدك محفوظ لو انقطع الاتصال مؤقتًا.','The host is preparing the game. Your role appears here when the match starts, and a brief disconnect keeps your seat.')}</p><div class="counter">${game.players.length}</div><p class="muted" data-no-translate>${discussionText('لاعبون داخل الغرفة','Players in the room')}</p><div class="player-lobby-roster" aria-label="${discussionText('أسماء اللاعبين','Player names')}">${roster}</div>${me?.isHost?'<button class="btn gold" onclick="toggleDelegatedHost()">👑 فتح تحكم المضيف</button>':''}</div>`;
     return;
   }
   if (!me) { $('#app').innerHTML = '<div class="card hero"><h2>فقدنا جلسة اللاعب</h2><button class="btn" onclick="home()">دخول من جديد</button></div>'; return; }

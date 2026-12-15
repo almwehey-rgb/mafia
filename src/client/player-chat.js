@@ -161,7 +161,7 @@ function renderNight() {
     if(me.recruitment?.active){$('#app').innerHTML=`<section class="card" data-no-translate><h2>${discussionText('🤝 تم اختيار التجنيد','🤝 Recruitment selected')}</h2><p>${escapeHtml(me.recruitment.targetName)}</p><p>${discussionText('ما فيه اغتيال للمافيا هذه الليلة. نتيجة المحاولة تظهر بالصباح.','There is no Mafia kill tonight. The result arrives at dawn.')}</p></section>`;return;}
     const teamIds = new Set((me.mafiaTeam || []).map((x) => x.id));
     const targets = alivePlayers().filter((player) => !teamIds.has(player.id) && (!game.enabledRoles?.mafia_no_repeat || player.id !== me.mafiaLastTarget));
-    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames[me.role]}</div><div class="status wait">فريقك: ${(me.mafiaTeam || []).map((x) => escapeHtml(x.name)).join('، ')}</div>${me.acted ? '<h2 class="ok">تم تسجيل اختيارك ✅</h2>' : `<h2>اختر هدف الاغتيال</h2>${choiceButtons(targets, 'confirmNightTarget', { icon: '🔪' })}<button class="pick skip" onclick="nightAction('SKIP')">⏭️ تخطي الاغتيال / Skip kill</button>`}<p class="muted">${game.enabledRoles?.mafia_no_repeat ? 'لا يمكن تكرار هدف الليلة الماضية. ' : ''}اختيار زعيم المافيا هو النهائي عند الاختلاف.</p></div>`;
+    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames[me.role]}</div><div class="status wait seat-allies">فريقك: ${(me.mafiaTeam || []).map((x) => escapeHtml(x.name)).join('، ')}</div>${me.acted ? '<h2 class="ok">تم تسجيل اختيارك ✅</h2>' : `<h2>اختر هدف الاغتيال</h2>${choiceButtons(targets, 'confirmNightTarget', { icon: '🔪' })}<button class="pick skip" onclick="nightAction('SKIP')">⏭️ تخطي الاغتيال / Skip kill</button>`}<p class="muted">${game.enabledRoles?.mafia_no_repeat ? 'لا يمكن تكرار هدف الليلة الماضية. ' : ''}اختيار زعيم المافيا هو النهائي عند الاختلاف.</p></div>`;
     if(me.recruitment?.canOffer)$('#app').insertAdjacentHTML('beforeend',`<section class="card" data-no-translate><h3>${discussionText('أو اختر ليلة الخيانة','Or choose Betrayal Night')}</h3><p>${game.enabledRoles?.mafia_recruit_all_roles?discussionText('محاولة واحدة بدل الاغتيال لتجنيد أي دور خارج المافيا غير المسجون؛ يحتاج موافقة الهدف، ولا يوجد اغتيال حتى لو فشلت.','One attempt instead of a kill to recruit any unjailed non-Mafia role; the target must accept, and there is no kill if it fails.'):discussionText('محاولة واحدة بالقيم بدل الاغتيال. تنجح فقط على مواطن عادي يوافق، وبدون اغتيال حتى لو رفض.','One attempt per match instead of the kill. Only a consenting ordinary citizen can join. No kill even if they refuse.')}</p><button class="btn gold wide" onclick="openRecruitmentTargets()">${discussionText('🤝 اختيار لاعب للتجنيد','🤝 Choose a recruitment target')}</button></section>`);
     return;
   }
@@ -194,7 +194,7 @@ function renderNight() {
     const receipt = targetNames
       ? discussionText(`تم تسجيل فحصك لـ${targetNames}. النتيجة تطلع عند إعلان الصباح.`, `Your check on ${targetNames} was recorded. The result appears at dawn.`)
       : discussionText('تم تسجيل فحصك. النتيجة تطلع عند إعلان الصباح.', 'Your check was recorded. The result appears at dawn.');
-    $('#app').innerHTML = `<div class="card" data-no-translate><div class="role-title">${discussionText('🕵️ المحقق','🕵️ Detective')}</div><p>${discussionText(`سؤال واحد كل جولة. إجمالي فرص التحقيق: ${detectiveQuestionCount(game.detectiveQuestions)}.`,`One question per round. Total investigation opportunities: ${detectiveQuestionCount(game.detectiveQuestions)}.`)}</p>${finished ? `<h2>${discussionText('انتهت فرص التحقيق المحددة. تقدر تواصل النقاش والتصويت.','Your investigation rounds are over. You can still discuss and vote.')}</h2>` : `<h2>${discussionText('سؤال الجولة','Round question')}: ${me.questionsUsed} / ${me.questionLimit}</h2>${me.acted ? `<p class="ok" role="status">${escapeHtml(receipt)}</p>` : choiceButtons(targets, 'nightAction', { icon: '🔎' })}`}</div>`;
+    $('#app').innerHTML = `<div class="card" data-no-translate><div class="role-title">${discussionText('🕵️ المحقق','🕵️ Detective')}</div><p>${discussionText(`سؤال واحد كل جولة. إجمالي فرص التحقيق: ${detectiveQuestionCount(game.detectiveQuestions)}.`,`One question per round. Total investigation opportunities: ${detectiveQuestionCount(game.detectiveQuestions)}.`)}</p>${finished ? `<h2>${discussionText('انتهت فرص التحقيق المحددة. تقدر تواصل النقاش والتصويت.','Your investigation rounds are over. You can still discuss and vote.')}</h2>` : `<h2>${me.acted?discussionText('سؤال الجولة','Round question'):discussionText('من تبي تفحص؟','Who will you check?')} <bdi dir="ltr" class="seat-quota">${me.questionsUsed} / ${me.questionLimit}</bdi></h2>${me.acted ? `<p class="ok" role="status">${escapeHtml(receipt)}</p>` : choiceButtons(targets, 'nightAction', { icon: '🔎' })}`}</div>`;
     return;
   }
   if (me.role === 'vigilante') {
@@ -268,7 +268,7 @@ function renderVote() {
   const me = game.me;
   const targets = alivePlayers().filter((player) => player.id !== playerId);
   const nomination=game.phase==='nomination';
-  $('#app').innerHTML = `${phaseBar()}<div class="card"><div class="role-title">${nomination?'☝️ ترشيح متهم':game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div>${me.voted?`<div class="status">✅ تم تسجيل صوتك ويمكنك تغييره حتى كشف النتيجة.</div>`:`<h2>${nomination?'من تريد محاكمته؟':'اختر لاعبًا للاستبعاد'}</h2>`}${choiceButtons(targets,'castVote')}${game.enabledRoles?.allow_no_vote?'<button class="pick skip" onclick="castVote(\'SKIP\')">✋ لا أريد اختيار أحد</button>':''}</div>`;
+  $('#app').innerHTML = `${phaseBar()}<div class="card seat-ballot"><div class="role-title">${nomination?'☝️ ترشيح متهم':game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div>${me.voted?`<div class="status seat-receipt">✅ تم تسجيل صوتك ويمكنك تغييره حتى كشف النتيجة.</div>`:`<h2>${nomination?'من تريد محاكمته؟':'اختر لاعبًا للاستبعاد'}</h2>`}<div class="seat-grid">${choiceButtons(targets,'castVote',{selected:me.voteTarget})}${game.enabledRoles?.allow_no_vote?'<button class="pick skip" aria-pressed="'+(me.voteTarget==='SKIP')+'" data-target="SKIP" onclick="castVote(\'SKIP\')">✋ لا أريد اختيار أحد</button>':''}</div></div>`;
 }
 
 let actionFeedback = null;
@@ -282,9 +282,18 @@ function paintActionFeedback(){
   const label=game.players.find(p=>p.id===displayTarget)?.name || ({SKIP:discussionText('تخطي','Skip'),GUILTY:discussionText('مذنب','Guilty'),INNOCENT:discussionText('بريء','Innocent')})[target] || '';
   const message=state==='pending'?discussionText('جاري إرسال الاختيار…','Sending choice…'):state==='success'?discussionText('✓ تم تسجيل اختيارك','✓ Choice recorded'):state==='recovered'?discussionText('تمت مزامنة الحالة من الخادم. راجع خطوتك الحالية قبل أي محاولة جديدة.','State synced from the server. Review your current step before trying again.'):discussionText('تعذر تأكيد الإرسال. تحقق من الاتصال والحالة قبل المحاولة مجددًا.','Could not confirm delivery. Check your connection and current state before trying again.');
   const card=document.createElement('p');card.id='actionFeedback';card.className='status action-feedback '+state;card.setAttribute('role',state==='error'?'alert':'status');card.setAttribute('data-no-translate','');card.textContent=message+(label?' — '+label:'');
-  document.querySelector('#app .phase-bar')?.insertAdjacentElement('afterend',card) || document.getElementById('app').prepend(card);
+  const ballot=document.querySelector('#app .seat-ballot');
+  const receipt=ballot?.querySelector('.seat-receipt');
+  if(receipt && state==='success' && game.me.voteTarget===target){
+    card.textContent=discussionText('✓ تم تسجيل صوتك','✓ Your vote is recorded')+(label?' — '+label:'')+discussionText('. تقدر تغيّره قبل كشف النتيجة.','. You can change it before results.');
+    receipt.replaceWith(card);
+  }else{
+    document.querySelector('#app .phase-bar')?.insertAdjacentElement('afterend',card) || document.getElementById('app').prepend(card);
+  }
+  // A lost reply may leave an earlier vote in effect. Only highlight the new choice optimistically while pending.
+  const selected=state==='pending'?displayTarget:ballot?game.me.voteTarget:state==='success'?displayTarget:null;
   for(const button of document.querySelectorAll('#app .pick')){
     button.disabled=state==='pending';
-    if(button.dataset.target)button.setAttribute('aria-pressed',String(button.dataset.target===displayTarget));
+    if(button.dataset.target)button.setAttribute('aria-pressed',String(button.dataset.target===selected));
   }
 }

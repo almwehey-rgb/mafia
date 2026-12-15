@@ -299,7 +299,7 @@ function renderPlayer(){
   if(teamPanels)$('#app').insertAdjacentHTML('afterbegin',teamPanels);
   if(game?.me?.alive&&roleAcknowledged()&&!['lobby','finished'].includes(game.phase)&&!document.querySelector('.personal-role-card')){
     const bar=document.querySelector('#app .phase-bar');
-    const reference=`<details class="role-reference"><summary>${discussionText('مراجعة دوري','Review my role')}: ${roleLabel(game.me.role)}</summary>${personalRoleCard(true)}</details>`;
+    const reference=`<details class="role-reference"><summary>🎴 ${discussionText('مراجعة دوري','Review my role')}</summary>${personalRoleCard(true)}</details>`;
     if(bar)bar.insertAdjacentHTML('afterend',reference);
     else $('#app').insertAdjacentHTML('afterbegin',reference);
   }
@@ -344,7 +344,10 @@ function enhanceJourney(controller){
   if(typeof pendingActionConfirmation!=='undefined'&&pendingActionConfirmation&&pendingActionConfirmation.context!==actionContext())cancelSensitiveAction();
   if(!document.querySelector('#app .phase-bar'))$('#app').insertAdjacentHTML('afterbegin',phaseBar());
   const phaseBarElement=document.querySelector('#app .phase-bar');
-  if(phaseBarElement)$('#app').prepend(phaseBarElement);
+  if(phaseBarElement){
+    if(!controller&&game.me?.alive)phaseBarElement.classList?.add('seat-phase');
+    $('#app').prepend(phaseBarElement);
+  }
   const elimination=document.getElementById('eliminationNotice');
   if(elimination&&phaseBarElement)phaseBarElement.insertAdjacentElement('afterend',elimination);
   const voteSummary=document.getElementById('voteSummaryNotice');

@@ -347,7 +347,8 @@ function discardSavedSession(session){
 function nameOf(id) { return game?.players.find((player) => player.id === id)?.name || 'لاعب'; }
 function alivePlayers() { return game.players.filter((player) => player.alive); }
 function choiceButtons(players, action, options = {}) {
-  return players.map((player) => `<button class="pick" data-target="${escapeHtml(player.id)}" aria-pressed="false" onclick="${action}(${jsArg(player.id)})">${options.icon || '👤'} ${escapeHtml(player.name)}${player.id === playerId ? ' (أنت / You)' : ''}</button>`).join('');
+  const picks=players.map((player) => `<button class="pick" aria-label="${escapeHtml(player.name)}${player.id===playerId?discussionText(' (أنت)',' (You)'):''}" data-initial="${escapeHtml(Array.from(String(player.name||'').trim())[0]||'')}" data-target="${escapeHtml(player.id)}" aria-pressed="${options.selected===player.id}" onclick="${action}(${jsArg(player.id)})">${options.icon || '👤'} ${escapeHtml(player.name)}${player.id === playerId ? ' (أنت / You)' : ''}</button>`).join('');
+  return action==='castVote'||!picks?picks:`<div class="seat-grid">${picks}</div>`;
 }
 function jsArg(value) { return escapeHtml(JSON.stringify(String(value))); }
 function escapeHtml(value) {
@@ -838,7 +839,7 @@ function joinForm(prefill = '') {
   const code = normalizeEntryDigits(prefill).replace(/\D/g, '').slice(0, 4);
   const directJoin = code.length === 4;
   setRoomTag(directJoin ? `غرفة ${code} / Room ${code}` : 'دخول لاعب / Player join');
-  $('#app').innerHTML = `<div class="card hero join-card"><div class="role-badge">${directJoin ? 'كود الغرفة جاهز / Room code filled in' : 'دخول لاعب / Player join'}</div><h2>${directJoin ? 'اكتب اسمك وادخل مباشرة / Enter your name to join' : 'دخول الغرفة / Join room'}</h2>${directJoin ? `<input type="hidden" id="roomCode" value="${escapeHtml(code)}">` : `<label for="roomCode">كود الغرفة / Room code</label><input class="input" id="roomCode" inputmode="numeric" maxlength="4" autocomplete="one-time-code" dir="ltr" enterkeyhint="next" aria-describedby="joinHint"><p id="joinHint" class="entry-hint">اطلب الكود المكوّن من 4 أرقام من المضيف / Ask the host for the 4-digit code</p>`}<label for="playerName">اسمك / Your name</label><input class="input" id="playerName" maxlength="20" autocomplete="name" enterkeyhint="go" placeholder="اكتب اسمك / Enter your name"><p id="joinFeedback" class="entry-feedback" role="alert" hidden></p><button class="btn red wide" onclick="joinRoom()">دخول اللعبة / Join game</button><button class="btn wide entry-back" onclick="backFromJoin()">رجوع / Back</button></div>`;
+  $('#app').innerHTML = `<div class="card hero join-card seat-join"><div class="role-badge">${directJoin ? 'دعوة للعب / Game invitation' : 'دخول لاعب / Player join'}</div><h2>${directJoin ? 'انضم للطاولة / Join the table' : 'دخول الغرفة / Join room'}</h2>${directJoin ? `<input type="hidden" id="roomCode" value="${escapeHtml(code)}">` : `<label for="roomCode">كود الغرفة / Room code</label><input class="input" id="roomCode" inputmode="numeric" maxlength="4" autocomplete="one-time-code" dir="ltr" enterkeyhint="next" aria-describedby="joinHint"><p id="joinHint" class="entry-hint">اطلب الكود المكوّن من 4 أرقام من المضيف / Ask the host for the 4-digit code</p>`}<label for="playerName">اسمك / Your name</label><input class="input" id="playerName" maxlength="20" autocomplete="name" enterkeyhint="go" placeholder="اكتب اسمك / Enter your name"><p id="joinFeedback" class="entry-feedback" role="alert" hidden></p><button class="btn red wide" onclick="joinRoom()">دخول اللعبة / Join game</button><button class="btn wide entry-back" onclick="backFromJoin()">رجوع / Back</button></div>`;
   const nameInput = $('#playerName');
   const codeField=$('#roomCode');if(codeField.type!=='hidden')codeField.outerHTML=`<div class="room-entry-actions">${codeField.outerHTML}${cameraJoinButton()}</div>`;
   nameInput.addEventListener('keydown', (event) => {
@@ -1766,7 +1767,11 @@ function discloseCard(){
 }
 function showCardCover(){
   document.querySelector('.player-tools')?.remove();
-  $('#app').innerHTML='<section class="card hero personal-role-reveal"><button type="button" class="btn gold wide" onclick="discloseCard()">'+discussionText('اكشف دوري','Reveal my role')+'</button></section>';
+  $('#app').innerHTML=`<section class="card hero personal-role-reveal seat-secret" data-no-translate>
+    <div class="seat-back" aria-hidden="true"><div class="seat-ornament"><img alt="" src="/assets/mafia-gold-icon.webp"></div></div>
+    <div class="seat-invite"><h2>${discussionText('بطاقتك جاهزة','Your card is ready')}</h2>
+    <p>${discussionText('تأكد إن محد يشوف شاشتك قبل الكشف.','Make sure only you can see your screen.')}</p></div>
+    <button type="button" class="btn gold wide" onclick="discloseCard()">${discussionText('اكشف دوري','Reveal my role')}</button></section>`;
 }
 function personalRoleCard(compact=false) {
   const role=game?.me?.role;
@@ -1785,7 +1790,7 @@ function roleReveal() {
   document.querySelector('.player-tools')?.remove();
   const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. هذه بطاقتك الجديدة؛ أكدها قبل بدء الليل.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
   const acknowledgeLabel=game.me?.role==='switcher'?discussionText('أبقي دوري بدون تبديل','Keep my role'):discussionText('فهمت دوري','I understand my role');
-  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
+  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><small class="seat-flip" data-no-translate>${discussionText('اضغط البطاقة لقلبها وقراءة دورك','Tap your card to flip it and read your role')}</small><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
 }
 function mafiaRoleClient(role){return role==='mafia'||role==='mafia_boss'}
 function renderPlayerContent() {
@@ -1793,8 +1798,8 @@ function renderPlayerContent() {
   document.querySelector('.player-tools')?.remove();
   const me = game.me;
   if (game.phase === 'lobby') {
-    const roster=game.players.map(player=>`<span>${player.connected||player.isBot?'●':'○'} ${escapeHtml(player.name)}</span>`).join('');
-    $('#app').innerHTML = `<div class="card hero player-lobby"><div class="role-title">${discussionText('✅ أنت داخل الغرفة','✅ You are in the room')}</div><h2>${escapeHtml(me?.name || '')}</h2><p data-no-translate>${discussionText('المضيف يجهّز التشكيلة. سيظهر دورك هنا عند بدء المباراة، ومقعدك محفوظ عند الانقطاع المؤقت.','The host is preparing the game. Your role appears here when the match starts, and a brief disconnect keeps your seat.')}</p><div class="counter">${game.players.length}</div><p class="muted" data-no-translate>${discussionText('لاعبون داخل الغرفة','Players in the room')}</p><div class="player-lobby-roster" aria-label="${discussionText('أسماء اللاعبين','Player names')}">${roster}</div>${me?.isHost?'<button class="btn gold" onclick="toggleDelegatedHost()">👑 فتح تحكم المضيف</button>':''}</div>`;
+    const roster=game.players.map(player=>`<span class="${player.id===me?.id?'seat-self':''}">${player.connected||player.isBot?'●':'○'} <bdi>${escapeHtml(player.name)}</bdi>${player.id===me?.id?' '+discussionText('(أنت)','(You)'):''}</span>`).join('');
+    $('#app').innerHTML = `<div class="card hero player-lobby"><div class="seat-welcome"><div class="role-title">${discussionText('✅ أنت داخل الغرفة','✅ You are in the room')}</div><h2>${escapeHtml(me?.name || '')}</h2></div><p data-no-translate>${discussionText('المضيف يجهّز التشكيلة. بتوصلك بطاقتك هنا، ومقعدك محفوظ لو انقطع الاتصال مؤقتًا.','The host is preparing the game. Your role appears here when the match starts, and a brief disconnect keeps your seat.')}</p><div class="counter">${game.players.length}</div><p class="muted" data-no-translate>${discussionText('لاعبون داخل الغرفة','Players in the room')}</p><div class="player-lobby-roster" aria-label="${discussionText('أسماء اللاعبين','Player names')}">${roster}</div>${me?.isHost?'<button class="btn gold" onclick="toggleDelegatedHost()">👑 فتح تحكم المضيف</button>':''}</div>`;
     return;
   }
   if (!me) { $('#app').innerHTML = '<div class="card hero"><h2>فقدنا جلسة اللاعب</h2><button class="btn" onclick="home()">دخول من جديد</button></div>'; return; }
@@ -1828,8 +1833,16 @@ window.addEventListener('resize',syncVisibleViewport);
 syncVisibleViewport();
 function mountPlayerTools(){
   if(!game?.me?.alive||['lobby','reveal','finished'].includes(game.phase)||document.querySelector('.player-tools'))return;
-  const canChat=game.phase==='day'||(game.phase==='night'&&(game.me.jailed||game.me.role==='jailer'||game.me.role==='mafia'||game.me.role==='mafia_boss'));
-  const tools=document.createElement('div');tools.className='player-tools';tools.innerHTML=`${game.me.isHost?'<button type="button" onclick="toggleDelegatedHost()">👑 إدارة الغرفة / Host controls</button>':''}<button type="button" onclick="openWill()">📜 وصيتي / My will</button>${canChat?`<button type="button" data-chat-button onclick="openChat()">💬 محادثة / Chat ${chatHasUnread()?' 🔴':''}</button>`:''}<button type="button" onclick="openReport()">🚩 إبلاغ المضيف / Report to host</button>`;document.querySelector('#app').appendChild(tools);
+  const canChat=chatAllowed();
+  const tools=document.createElement('div');tools.className='player-tools';tools.innerHTML=`${game.me.isHost?'<button type="button" onclick="toggleDelegatedHost()">👑 إدارة الغرفة / Host controls</button>':''}<button type="button" class="seat-roster-button" onclick="showSeatRoster()">👤 اللاعبون / Players</button><button type="button" onclick="openWill()">📜 وصيتي / My will</button>${canChat?`<button type="button" data-chat-button onclick="openChat()">💬 محادثة / Chat ${chatHasUnread()?' 🔴':''}</button>`:''}<button type="button" onclick="openReport()">🚩 إبلاغ المضيف / Report to host</button>`;document.querySelector('#app').appendChild(tools);
+}
+function showSeatRoster(){
+  if(!game?.me?.alive)return;
+  const t=discussionText,players=game.players;
+  openSheet(t('اللاعبون','Players'),`<section class="seat-roster" data-no-translate>
+    <p>${t('داخل اللعب','Still playing')} <bdi dir="ltr">${players.filter(p=>p.alive).length} / ${players.length}</bdi></p>
+    ${players.map(p=>`<div><bdi>${escapeHtml(p.name)}${p.id===game.me.id?t(' (أنت)',' (You)'):''}</bdi><span>${!p.alive?t('خارج اللعب','Out'):p.connected||p.isBot?t('متصل','Online'):t('غير متصل','Offline')}</span></div>`).join('')}
+  </section>`);
 }
 function toggleDelegatedHost(){delegatedHostMode=!delegatedHostMode;document.querySelector('.player-tools')?.remove();delegatedHostMode?renderHost():renderPlayer()}
 let sheetReturnFocus=null;
@@ -2009,7 +2022,7 @@ function renderNight() {
     if(me.recruitment?.active){$('#app').innerHTML=`<section class="card" data-no-translate><h2>${discussionText('🤝 تم اختيار التجنيد','🤝 Recruitment selected')}</h2><p>${escapeHtml(me.recruitment.targetName)}</p><p>${discussionText('ما فيه اغتيال للمافيا هذه الليلة. نتيجة المحاولة تظهر بالصباح.','There is no Mafia kill tonight. The result arrives at dawn.')}</p></section>`;return;}
     const teamIds = new Set((me.mafiaTeam || []).map((x) => x.id));
     const targets = alivePlayers().filter((player) => !teamIds.has(player.id) && (!game.enabledRoles?.mafia_no_repeat || player.id !== me.mafiaLastTarget));
-    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames[me.role]}</div><div class="status wait">فريقك: ${(me.mafiaTeam || []).map((x) => escapeHtml(x.name)).join('، ')}</div>${me.acted ? '<h2 class="ok">تم تسجيل اختيارك ✅</h2>' : `<h2>اختر هدف الاغتيال</h2>${choiceButtons(targets, 'confirmNightTarget', { icon: '🔪' })}<button class="pick skip" onclick="nightAction('SKIP')">⏭️ تخطي الاغتيال / Skip kill</button>`}<p class="muted">${game.enabledRoles?.mafia_no_repeat ? 'لا يمكن تكرار هدف الليلة الماضية. ' : ''}اختيار زعيم المافيا هو النهائي عند الاختلاف.</p></div>`;
+    $('#app').innerHTML = `<div class="card"><div class="role-title">${roleNames[me.role]}</div><div class="status wait seat-allies">فريقك: ${(me.mafiaTeam || []).map((x) => escapeHtml(x.name)).join('، ')}</div>${me.acted ? '<h2 class="ok">تم تسجيل اختيارك ✅</h2>' : `<h2>اختر هدف الاغتيال</h2>${choiceButtons(targets, 'confirmNightTarget', { icon: '🔪' })}<button class="pick skip" onclick="nightAction('SKIP')">⏭️ تخطي الاغتيال / Skip kill</button>`}<p class="muted">${game.enabledRoles?.mafia_no_repeat ? 'لا يمكن تكرار هدف الليلة الماضية. ' : ''}اختيار زعيم المافيا هو النهائي عند الاختلاف.</p></div>`;
     if(me.recruitment?.canOffer)$('#app').insertAdjacentHTML('beforeend',`<section class="card" data-no-translate><h3>${discussionText('أو اختر ليلة الخيانة','Or choose Betrayal Night')}</h3><p>${game.enabledRoles?.mafia_recruit_all_roles?discussionText('محاولة واحدة بدل الاغتيال لتجنيد أي دور خارج المافيا غير المسجون؛ يحتاج موافقة الهدف، ولا يوجد اغتيال حتى لو فشلت.','One attempt instead of a kill to recruit any unjailed non-Mafia role; the target must accept, and there is no kill if it fails.'):discussionText('محاولة واحدة بالقيم بدل الاغتيال. تنجح فقط على مواطن عادي يوافق، وبدون اغتيال حتى لو رفض.','One attempt per match instead of the kill. Only a consenting ordinary citizen can join. No kill even if they refuse.')}</p><button class="btn gold wide" onclick="openRecruitmentTargets()">${discussionText('🤝 اختيار لاعب للتجنيد','🤝 Choose a recruitment target')}</button></section>`);
     return;
   }
@@ -2042,7 +2055,7 @@ function renderNight() {
     const receipt = targetNames
       ? discussionText(`تم تسجيل فحصك لـ${targetNames}. النتيجة تطلع عند إعلان الصباح.`, `Your check on ${targetNames} was recorded. The result appears at dawn.`)
       : discussionText('تم تسجيل فحصك. النتيجة تطلع عند إعلان الصباح.', 'Your check was recorded. The result appears at dawn.');
-    $('#app').innerHTML = `<div class="card" data-no-translate><div class="role-title">${discussionText('🕵️ المحقق','🕵️ Detective')}</div><p>${discussionText(`سؤال واحد كل جولة. إجمالي فرص التحقيق: ${detectiveQuestionCount(game.detectiveQuestions)}.`,`One question per round. Total investigation opportunities: ${detectiveQuestionCount(game.detectiveQuestions)}.`)}</p>${finished ? `<h2>${discussionText('انتهت فرص التحقيق المحددة. تقدر تواصل النقاش والتصويت.','Your investigation rounds are over. You can still discuss and vote.')}</h2>` : `<h2>${discussionText('سؤال الجولة','Round question')}: ${me.questionsUsed} / ${me.questionLimit}</h2>${me.acted ? `<p class="ok" role="status">${escapeHtml(receipt)}</p>` : choiceButtons(targets, 'nightAction', { icon: '🔎' })}`}</div>`;
+    $('#app').innerHTML = `<div class="card" data-no-translate><div class="role-title">${discussionText('🕵️ المحقق','🕵️ Detective')}</div><p>${discussionText(`سؤال واحد كل جولة. إجمالي فرص التحقيق: ${detectiveQuestionCount(game.detectiveQuestions)}.`,`One question per round. Total investigation opportunities: ${detectiveQuestionCount(game.detectiveQuestions)}.`)}</p>${finished ? `<h2>${discussionText('انتهت فرص التحقيق المحددة. تقدر تواصل النقاش والتصويت.','Your investigation rounds are over. You can still discuss and vote.')}</h2>` : `<h2>${me.acted?discussionText('سؤال الجولة','Round question'):discussionText('من تبي تفحص؟','Who will you check?')} <bdi dir="ltr" class="seat-quota">${me.questionsUsed} / ${me.questionLimit}</bdi></h2>${me.acted ? `<p class="ok" role="status">${escapeHtml(receipt)}</p>` : choiceButtons(targets, 'nightAction', { icon: '🔎' })}`}</div>`;
     return;
   }
   if (me.role === 'vigilante') {
@@ -2116,7 +2129,7 @@ function renderVote() {
   const me = game.me;
   const targets = alivePlayers().filter((player) => player.id !== playerId);
   const nomination=game.phase==='nomination';
-  $('#app').innerHTML = `${phaseBar()}<div class="card"><div class="role-title">${nomination?'☝️ ترشيح متهم':game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div>${me.voted?`<div class="status">✅ تم تسجيل صوتك ويمكنك تغييره حتى كشف النتيجة.</div>`:`<h2>${nomination?'من تريد محاكمته؟':'اختر لاعبًا للاستبعاد'}</h2>`}${choiceButtons(targets,'castVote')}${game.enabledRoles?.allow_no_vote?'<button class="pick skip" onclick="castVote(\'SKIP\')">✋ لا أريد اختيار أحد</button>':''}</div>`;
+  $('#app').innerHTML = `${phaseBar()}<div class="card seat-ballot"><div class="role-title">${nomination?'☝️ ترشيح متهم':game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div>${me.voted?`<div class="status seat-receipt">✅ تم تسجيل صوتك ويمكنك تغييره حتى كشف النتيجة.</div>`:`<h2>${nomination?'من تريد محاكمته؟':'اختر لاعبًا للاستبعاد'}</h2>`}<div class="seat-grid">${choiceButtons(targets,'castVote',{selected:me.voteTarget})}${game.enabledRoles?.allow_no_vote?'<button class="pick skip" aria-pressed="'+(me.voteTarget==='SKIP')+'" data-target="SKIP" onclick="castVote(\'SKIP\')">✋ لا أريد اختيار أحد</button>':''}</div></div>`;
 }
 
 let actionFeedback = null;
@@ -2130,10 +2143,19 @@ function paintActionFeedback(){
   const label=game.players.find(p=>p.id===displayTarget)?.name || ({SKIP:discussionText('تخطي','Skip'),GUILTY:discussionText('مذنب','Guilty'),INNOCENT:discussionText('بريء','Innocent')})[target] || '';
   const message=state==='pending'?discussionText('جاري إرسال الاختيار…','Sending choice…'):state==='success'?discussionText('✓ تم تسجيل اختيارك','✓ Choice recorded'):state==='recovered'?discussionText('تمت مزامنة الحالة من الخادم. راجع خطوتك الحالية قبل أي محاولة جديدة.','State synced from the server. Review your current step before trying again.'):discussionText('تعذر تأكيد الإرسال. تحقق من الاتصال والحالة قبل المحاولة مجددًا.','Could not confirm delivery. Check your connection and current state before trying again.');
   const card=document.createElement('p');card.id='actionFeedback';card.className='status action-feedback '+state;card.setAttribute('role',state==='error'?'alert':'status');card.setAttribute('data-no-translate','');card.textContent=message+(label?' — '+label:'');
-  document.querySelector('#app .phase-bar')?.insertAdjacentElement('afterend',card) || document.getElementById('app').prepend(card);
+  const ballot=document.querySelector('#app .seat-ballot');
+  const receipt=ballot?.querySelector('.seat-receipt');
+  if(receipt && state==='success' && game.me.voteTarget===target){
+    card.textContent=discussionText('✓ تم تسجيل صوتك','✓ Your vote is recorded')+(label?' — '+label:'')+discussionText('. تقدر تغيّره قبل كشف النتيجة.','. You can change it before results.');
+    receipt.replaceWith(card);
+  }else{
+    document.querySelector('#app .phase-bar')?.insertAdjacentElement('afterend',card) || document.getElementById('app').prepend(card);
+  }
+  // A lost reply may leave an earlier vote in effect. Only highlight the new choice optimistically while pending.
+  const selected=state==='pending'?displayTarget:ballot?game.me.voteTarget:state==='success'?displayTarget:null;
   for(const button of document.querySelectorAll('#app .pick')){
     button.disabled=state==='pending';
-    if(button.dataset.target)button.setAttribute('aria-pressed',String(button.dataset.target===displayTarget));
+    if(button.dataset.target)button.setAttribute('aria-pressed',String(button.dataset.target===selected));
   }
 }
 async function playerAction(action, target) {
@@ -2507,7 +2529,7 @@ function renderPlayer(){
   if(teamPanels)$('#app').insertAdjacentHTML('afterbegin',teamPanels);
   if(game?.me?.alive&&roleAcknowledged()&&!['lobby','finished'].includes(game.phase)&&!document.querySelector('.personal-role-card')){
     const bar=document.querySelector('#app .phase-bar');
-    const reference=`<details class="role-reference"><summary>${discussionText('مراجعة دوري','Review my role')}: ${roleLabel(game.me.role)}</summary>${personalRoleCard(true)}</details>`;
+    const reference=`<details class="role-reference"><summary>🎴 ${discussionText('مراجعة دوري','Review my role')}</summary>${personalRoleCard(true)}</details>`;
     if(bar)bar.insertAdjacentHTML('afterend',reference);
     else $('#app').insertAdjacentHTML('afterbegin',reference);
   }
@@ -2552,7 +2574,10 @@ function enhanceJourney(controller){
   if(typeof pendingActionConfirmation!=='undefined'&&pendingActionConfirmation&&pendingActionConfirmation.context!==actionContext())cancelSensitiveAction();
   if(!document.querySelector('#app .phase-bar'))$('#app').insertAdjacentHTML('afterbegin',phaseBar());
   const phaseBarElement=document.querySelector('#app .phase-bar');
-  if(phaseBarElement)$('#app').prepend(phaseBarElement);
+  if(phaseBarElement){
+    if(!controller&&game.me?.alive)phaseBarElement.classList?.add('seat-phase');
+    $('#app').prepend(phaseBarElement);
+  }
   const elimination=document.getElementById('eliminationNotice');
   if(elimination&&phaseBarElement)phaseBarElement.insertAdjacentElement('afterend',elimination);
   const voteSummary=document.getElementById('voteSummaryNotice');
