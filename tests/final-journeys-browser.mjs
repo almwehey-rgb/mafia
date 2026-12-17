@@ -50,6 +50,7 @@ try {
   const savedHost=await host.page.evaluate(()=>JSON.parse(localStorage.getItem('mafia-session')));
   const auth={code:savedHost.code,hostToken:savedHost.hostToken};
   if(count===7){
+   await host.page.locator('.lobby-pane-tabs button').first().click();
    await host.page.locator('.room-qr-trigger').click();
    await host.page.locator('.room-qr-large').waitFor({state:'visible'});
    assert.equal(await host.page.evaluate(()=>roomQrUrl),'https://mafia.test/game.html?room='+auth.code);
@@ -66,7 +67,8 @@ try {
    const joined=await call('join',{code:auth.code,id:'p'+i,name:'لاعب '+i});
    seats.push({code:auth.code,id:'p'+i,playerToken:joined.playerToken});
   }
-  await host.page.evaluate(()=>setSetupStep(3));
+  await host.page.locator('.lobby-pane-tabs button').nth(1).click();
+  await host.page.locator('.studio-tabs button').first().click();
   const betrayal=host.page.locator("button[onclick=\"toggleOption('mafia_recruitment')\"]");
   await betrayal.waitFor({state:'visible'});
   await betrayal.click();

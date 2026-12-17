@@ -39,6 +39,7 @@ async function participant(width) {
 }
 try {
  const host=await participant(390);const players=[];
+ await host.page.goto('https://mafia.test/?admin=1');
  await host.page.locator('#hostPin').fill('12345678');await host.page.locator('#hostPin').press('Enter');
  await host.page.locator('[onclick="createRoom()"]').click();await host.page.waitForFunction(()=>game?.code);
  const code=await host.page.evaluate(()=>game.code);
@@ -50,7 +51,7 @@ try {
  }
  await host.page.waitForFunction(()=>game.players.length===5);
  await host.page.locator('[onclick="applyPreset(\'quick\')"]').click();
- await host.page.locator('[onclick="setSetupStep(3)"]').first().click();
+ await host.page.locator('.studio-review-title').waitFor();
  await host.page.locator('[onclick="startGame()"]').click();
  for(const p of players){
   await p.page.waitForFunction(()=>game.phase==='reveal');
@@ -65,14 +66,18 @@ try {
  await detective.page.locator('.pick').first().focus();await detective.page.keyboard.press('Enter');
  await detective.page.waitForFunction(()=>game.me.acted);
  assert.ok(await detective.page.locator('#actionFeedback').textContent());
- await host.page.locator('[onclick="hostAction(\'togglePause\')"]').first().click();await host.page.waitForFunction(()=>game.phase==='paused');
+ const hostTool=async action=>{
+  await host.page.locator('.utility-menu>summary').click();
+  await host.page.locator('[data-phase-action="'+action+'"]').click();
+ };
+ await hostTool("hostAction('togglePause')");await host.page.waitForFunction(()=>game.phase==='paused');
  await host.page.locator('.btn[onclick="hostAction(\'togglePause\')"]').click();await host.page.waitForFunction(()=>game.phase==='night');
- await host.page.locator('[onclick="showMatchTools()"]').click();
+ await hostTool("showMatchTools()");
  await host.page.locator('[onclick="showModeration()"]').click();
  await host.page.waitForFunction(()=>!document.querySelector('.game-sheet')&&document.querySelector('.admin-list'));
  assert.equal(await host.page.locator('.shell').getAttribute('inert'),null);
  await host.page.locator('[onclick="renderHost()"]').click();
- await host.page.locator('[onclick="showMatchTools()"]').click();await host.page.locator('[onclick="endGame()"]').click();await host.page.waitForFunction(()=>game.phase==='finished');
+ await hostTool("showMatchTools()");await host.page.locator('[onclick="endGame()"]').click();await host.page.waitForFunction(()=>game.phase==='finished');
  assert.equal(await host.page.locator('.game-sheet').count(),0);
  assert.deepEqual(errors,[]);console.log('PASS: five scripted players join by keyboard, confirm roles, detective acts; host pauses, resumes, manages and ends through UI. Not human usability evidence.');
 }finally{await browser.close();await db.close();}

@@ -23,8 +23,20 @@ try {
  await page.evaluate(()=>{game={code:'1234',phase:'lobby',players:Array.from({length:14},(_,i)=>({id:String(i),name:'لاعب '+i,alive:true,connected:true})),enabledRoles:{}};setupStep=2;lobbyPane='setup';renderHost();});
  for(const width of [390,1280]){
  await page.setViewportSize({width,height:900});
- assert.equal(await page.locator('.illustrated-role').count(),13);
- for(const img of await page.locator('.illustrated-role img').all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
+ assert.equal(await page.locator('.studio-list [data-role]').count(),19);
+ const seen=new Set();
+ await page.evaluate(()=>{setupRolePage=0;pageStudio()});
+ for(let i=0;i<19;i++){
+  for(const img of await page.locator('.studio-list [data-role]:visible img').all()){
+   await img.evaluate(i=>i.decode());
+   seen.add(await img.evaluate(i=>i.parentElement.dataset.role));
+  }
+  const next=page.locator('[onclick="pageStudio(1)"]');
+  if(await next.isDisabled())break;
+  await next.click();
+ }
+ assert.equal(seen.size,19);
+ await page.evaluate(()=>{setupRolePage=0;pageStudio()});
  const card=page.locator('[data-role="doctor"]');const before=await card.getAttribute('aria-pressed');await card.click();assert.notEqual(await card.getAttribute('aria-pressed'),before);await card.press('Enter');assert.equal(await card.getAttribute('aria-pressed'),before);
  assert.ok(await page.locator('[data-role="mafia"]').isDisabled());assert.ok(await page.locator('[data-role="citizen"]').isDisabled());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));

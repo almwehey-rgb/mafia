@@ -20,16 +20,16 @@ await page.route('**/*',async route=>{
 });
 try {
  await page.goto('https://mafia.test/');
- await page.evaluate(()=>{game={code:'TEST',phase:'lobby',players:Array.from({length:10},(_,i)=>({id:String(i),name:'لاعب '+i,alive:true})),enabledRoles:{}};setupStep=3;document.querySelector('#app').innerHTML=setupPanel({mafia:3,doctor:1,detectives:1,lawyer:0,jailer:0,vigilante:0,witch:0,serialKiller:0,jester:0,revealer:0,cupid:0,escort:0,citizens:5,selectedTotal:5,valid:true});});
+ await page.evaluate(()=>{game={code:'TEST',phase:'lobby',players:Array.from({length:10},(_,i)=>({id:String(i),name:'لاعب '+i,alive:true})),enabledRoles:{}};setupStep=3;mafiaCount=3;detectiveCount=1;enabledRoles.lawyer=false;enabledRoles.jailer=false;renderHost();});
  for(const width of [390,1280]){
  await page.setViewportSize({width,height:900});
- assert.equal(await page.locator('.review-role-cards .role-toggle').count(),5);
- assert.equal(await page.locator('.review-role-cards .role-toggle').first().getAttribute('data-role'),'citizen');
- assert.ok(await page.getByRole('button',{name:'تعديل الأدوار',exact:true}).isVisible());
- assert.ok(await page.getByRole('button',{name:'توزيع الأدوار وبدء اللعبة',exact:true}).isEnabled());
+ assert.equal(await page.locator('[data-card]').count(),5);
+ assert.equal(await page.locator('[data-card]').first().getAttribute('data-card'),'citizen');
+ assert.ok(await page.getByRole('button',{name:'تعديل',exact:true}).isVisible());
+ assert.ok(await page.getByRole('button',{name:'توزيع الأدوار',exact:true}).isEnabled());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  }
- assert.ok((await page.locator('[data-role=mafia] img').getAttribute('src')).includes('/mafia-thumb.webp'));
- assert.ok((await page.locator('[data-role=mafia_boss] img').getAttribute('src')).includes('/mafia_boss-thumb.webp'));
+ assert.ok((await page.locator('[data-card=mafia] img').getAttribute('src')).includes('/mafia-thumb.webp'));
+ assert.ok((await page.locator('[data-card=mafia_boss] img').getAttribute('src')).includes('/mafia_boss-thumb.webp'));
  assert.deepEqual(errors,[]);console.log('PASS: review shows only selected roles, sorted by count, edit/start controls and responsive layout.');
 }finally{await browser.close();}

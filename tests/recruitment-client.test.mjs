@@ -8,7 +8,7 @@ function client(){
  const app={innerHTML:'',insertAdjacentHTML(where,html){this.innerHTML+=html;}};
  const c=vm.createContext({game:{phase:'night',round:2,enabledRoles:{mafia_recruitment:true},players:[{id:'a',name:'Citizen <script>',alive:true},{id:'b',name:'Boss',alive:true}],me:{id:'b',role:'mafia_boss',mafiaTeam:[{id:'b',name:'Boss'}],recruitment:{canOffer:true}}},enabledRoles:{},discussionText:(ar,en)=>ar,escapeHtml:s=>String(s).replaceAll('<','&lt;').replaceAll('>','&gt;'),roleNames:{mafia_boss:'زعيم المافيا'},$:()=>app,document:{getElementById:()=>null,querySelectorAll:()=>[]},Date,discussionClockOffset:0,playerActionPending:false,choiceButtons:(targets,action)=>targets.map(p=>'<button onclick="'+action+'">'+p.id+'</button>').join(''),openSheet:(title,body)=>{c.sheet={title,body};},nameOf:id=>id});
  c.alivePlayers=()=>c.game.players.filter(p=>p.alive);
- vm.runInContext(['normalizeEnabledRoles','recruitmentSettings','recruitmentOfferCard','openRecruitmentTargets','confirmRecruitmentTarget','updateRecruitmentClock','recruitmentNotice','renderNight','sensitiveActionCopy'].map(fn).join('\n'),c);
+ vm.runInContext(['normalizeEnabledRoles','setupBox','setupSwitch','recruitmentSettings','recruitmentOfferCard','openRecruitmentTargets','confirmRecruitmentTarget','updateRecruitmentClock','recruitmentNotice','renderNight','sensitiveActionCopy'].map(fn).join('\n'),c);
  return {c,app};
 }
 test('The option defaults off, persists through normalization, and is visibly explained in setup',()=>{

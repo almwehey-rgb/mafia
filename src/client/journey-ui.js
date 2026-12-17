@@ -275,7 +275,6 @@ function renderWithNotices(content,controller=false) {
   }
 }
 async function readyAutomaticPhase(){try{game=await api({action:'readyPhase',code:game.code,id:playerId,playerToken,hostToken});renderPlayer();}catch{alert('تعذر تأكيد الجاهزية، حاول مجددًا.');}}
-function automaticGameSettings(){return `<section class="voting-setting"><h3>إدارة المباراة</h3><div class="voting-mode-options"><button class="btn" aria-pressed="${!enabledRoles.automatic_game}" onclick="setAutomaticGame(false)">يدوي بالمضيف</button><button class="btn" aria-pressed="${!!enabledRoles.automatic_game}" onclick="setAutomaticGame(true)">تلقائي بدون مضيف</button></div>${enabledRoles.automatic_game?`<p>بعد آخر اختيار تنتقل المرحلة تلقائيًا. بالنهار يؤكد الجميع انتهاء النقاش.</p><div class="voting-mode-options"><button class="btn" aria-pressed="${enabledRoles.action_deadline!==false}" onclick="setActionDeadline(true)">بمهلة</button><button class="btn" aria-pressed="${enabledRoles.action_deadline===false}" onclick="setActionDeadline(false)">انتظار الجميع</button></div>`:''}</section>`;}
 let automaticSetupPending=false;
 async function setAutomaticGame(value){
  if(automaticSetupPending)return;
@@ -401,7 +400,6 @@ function enhanceJourney(controller){
     const statusHtml=playerStepStatus();
     if(statusHtml){const holder=document.createElement('div');holder.innerHTML=statusHtml;const status=holder.firstElementChild;status.id='playerStepStatus';document.querySelector('#app .phase-bar').insertAdjacentElement('afterend',status);}
   }
-  document.querySelectorAll('.setup-tabs button').forEach((button,index)=>{if(index+1===setupStep)button.setAttribute('aria-current','step');});
   paintActionFeedback();updatePhaseTimer();
   queueVoteResultPreview();
 }
@@ -427,7 +425,8 @@ function renderHost(){
   const lists=['.morning-roster .players','.morning-history .timeline','.morning-results','.grid>:nth-child(2)'];
   const offsets=sameRound?lists.map(selector=>app.querySelector(selector)?.scrollTop||0):[];
   renderWithNotices(renderHostContent,true);
-  enhanceJourney(true);setupTableView(app,true);if(game?.phase==='lobby'&&!enabledRoles.kids_mode)document.querySelector('#app button[onclick="startGame()"]')?.insertAdjacentHTML('beforebegin',recruitmentSettings());mountHostProgress();
+  enhanceJourney(true);setupTableView(app,true);mountHostProgress();
+  refreshStudio();
   app.dataset.hostRound=JSON.stringify([game.code,game.matchId,game.phase,game.round]);
   // Keep compact layout local to the rendered page, never to a later player view.
   if(app.querySelector(':scope > .host-progress')&&['night','reveal','vote','nomination','verdict','trial','paused'].includes(game.phase)){
@@ -461,29 +460,20 @@ function mountHostProgress() {
   hostProgressObserver?.disconnect();
   const app = document.querySelector('#app');
   const lobby = game?.phase === 'lobby';
+  if(lobby){
+    app.append(lobbyDock());updateHostProgress();
+    return;
+  }
   const actions = {reveal:'beginNight',night:'resolveNight',day:'startVote',nomination:'resolveVote',trial:'advanceVerdict',verdict:'resolveVote',vote:'resolveVote',paused:'togglePause'};
-  const handler = lobby ? (setupStep < 3 ? 'setSetupStep(' + (setupStep + 1) + ')' : 'startGame()') : actions[game?.phase] ? "hostAction('" + actions[game.phase] + "')" : '';
-  const scope = app.querySelector(lobby ? '.setup-card' : '.hero');
-  const primary = [...(scope?.querySelectorAll('button') || [])].find(button => !button.closest('.setup-tabs') && button.getAttribute('onclick') === handler);
+  const handler = actions[game?.phase] ? "hostAction('" + actions[game.phase] + "')" : '';
+  const scope = app.querySelector('.hero');
+  const primary = [...(scope?.querySelectorAll('button') || [])].find(button => button.getAttribute('onclick') === handler);
   if (!primary) return;
   const dock = document.createElement('nav');
   dock.className = 'host-progress';
-  if(lobby)dock.classList.add('setup-dock');
   dock.setAttribute('aria-label', discussionText('متابعة إعداد ومراحل المباراة','Game setup and phase controls'));
   dock.innerHTML = '<div class="host-progress-info" data-no-translate><strong id="hostProgressTitle"></strong><span id="hostProgressStatus" role="status"></span></div><div class="host-progress-actions"></div>';
   const controls = dock.querySelector('.host-progress-actions');
-  if (lobby && setupStep > 1) {
-    const back = document.createElement('button');
-    back.type = 'button';back.className = 'btn host-progress-back';
-    back.textContent = discussionText('رجوع','Back');
-    back.setAttribute('data-no-translate','');
-    back.setAttribute('onclick', 'setSetupStep(' + (setupStep - 1) + ')');
-    controls.append(back);
-    // The dock is the single place for setup navigation.
-    for (const button of scope.querySelectorAll('button')) {
-      if (button !== primary && !button.closest('.setup-tabs') && button.getAttribute('onclick') === 'setSetupStep(' + (setupStep - 1) + ')') button.remove();
-    }
-  }
   primary.dataset.progressPrimary = '';
   primary.setAttribute('aria-describedby','hostProgressStatus');
   controls.append(primary);
@@ -499,9 +489,10 @@ function updateHostProgress() {
   let title = phaseName(), status = '';
   if(game.phase==='day')title=discussionText('التصويت','Voting');
   if (game.phase === 'lobby') {
-    title = discussionText(['','١ من ٣ · إعداد المباراة','٢ من ٣ · اختيار الأدوار','٣ من ٣ · جاهزية المباراة'][setupStep],['','1 of 3 · Game setup','2 of 3 · Select roles','3 of 3 · Ready to play'][setupStep]);
-    const roles = roleDistribution();
-    status = game.players.length < 2 ? discussionText('بانتظار لاعبين — ' + game.players.length + ' من ٢', 'Waiting for players — ' + game.players.length + ' of 2') : !roles.valid ? discussionText('الأدوار أكثر من اللاعبين؛ قلّل الأدوار.','Too many roles; reduce the selection.') : discussionText(game.players.length + ' لاعبين · جاهزين لإعداد المباراة',game.players.length + ' players · Ready for setup');
+    const roles=roleDistribution(), count=game.players.length, t=discussionText;
+    title=t('اللاعبون','Players')+' · '+count;
+    status=count<2?t('بانتظار لاعبين','Need two players'):!roles.valid?t('قلّل الأدوار بمقدار ','Remove roles: ')+(roles.selectedTotal-count):
+      t('مافيا ','Mafia ')+roles.mafia+' · '+t('محقق ','Detective ')+roles.detectives;
   } else if (game.phase === 'reveal') {
     status = discussionText('أكد دوره ' + (game.roleReadyCount || 0) + ' من ' + game.players.length,(game.roleReadyCount || 0) + ' of ' + game.players.length + ' roles confirmed');
   } else if (game.phase === 'paused') {

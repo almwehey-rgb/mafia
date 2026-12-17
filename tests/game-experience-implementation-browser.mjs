@@ -35,7 +35,10 @@ try{
   game={code:'1234',phase:'reveal',round:1,players:[{id:'me',name:'أنا',alive:true,connected:true}],enabledRoles:{doctor:1},settings:{},me:{id:'me',role:'doctor',alive:true,acknowledged:false}};
   renderPlayer();
  });
- assert.ok((await page.locator('.role-quick-summary').innerText()).trim().length>20);
+ assert.equal(await page.locator('.personal-role-card').count(),0);
+ await page.locator('[onclick="discloseCard()"]').click();
+ await page.locator('.personal-role-card').click();
+ assert.ok((await page.locator('.personal-card-properties').innerText()).trim().length>20);
  assert.ok(await page.locator('.role-acknowledge').getByRole('button').isVisible());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
 

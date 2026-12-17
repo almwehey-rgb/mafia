@@ -1,7 +1,7 @@
 (() => {
   let frame = 0;
   let lastRosterSize = 0;
-  const rosterSize = () => innerHeight >= 850 ? 12 : innerHeight >= 680 ? 8 : 4;
+  const rosterSize = () => typeof rosterPageSize === 'function' ? rosterPageSize() : 0;
 
   function fitLobby() {
     frame = 0;

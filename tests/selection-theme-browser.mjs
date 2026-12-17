@@ -24,12 +24,24 @@ try {
  for(const width of [390,1280]){
  await page.evaluate(()=>{localStorage.setItem('mafia-lang','en');document.documentElement.lang='en';document.documentElement.dir='ltr';document.body.classList.add('light');renderHost();});
  await page.setViewportSize({width,height:900});await page.waitForTimeout(300);
- assert.equal(await page.locator('.illustrated-role').count(),13);
- for(const img of await page.locator('.illustrated-role img').all()){await img.scrollIntoViewIfNeeded();await img.evaluate(i=>i.decode());}
+ assert.equal(await page.locator('.studio-list [data-role]').count(),19);
+ const seen=new Set();
+ await page.evaluate(()=>{setupRolePage=0;pageStudio()});
+ for(let i=0;i<19;i++){
+  for(const img of await page.locator('.studio-list [data-role]:visible img').all()){
+   await img.evaluate(i=>i.decode());
+   seen.add(await img.evaluate(i=>i.parentElement.dataset.role));
+  }
+  const next=page.locator('[onclick="pageStudio(1)"]');
+  if(await next.isDisabled())break;
+  await next.click();
+ }
+ assert.equal(seen.size,19);
+ await page.evaluate(()=>{setupRolePage=0;pageStudio()});
  const card=page.locator('[data-role="doctor"]');const before=await card.getAttribute('aria-pressed');await card.click();assert.notEqual(await card.getAttribute('aria-pressed'),before);await card.press('Enter');assert.equal(await card.getAttribute('aria-pressed'),before);
  assert.ok(await page.locator('[data-role="mafia"]').isDisabled());assert.ok(await page.locator('[data-role="citizen"]').isDisabled());
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- const badges=await page.locator('[data-role=doctor]').evaluate(c=>{const a=c.querySelector('.selection-mark').getBoundingClientRect(),b=c.querySelector('.selection-count').getBoundingClientRect();return a.right<=b.left||b.right<=a.left});assert.ok(badges,'Selection badge and count do not overlap');
+ const badges=await page.locator('[data-role=doctor]').evaluate(c=>{const a=c.querySelector('img').getBoundingClientRect(),b=c.querySelector('small').getBoundingClientRect();return b.width>0&&(a.right<=b.left||b.right<=a.left)});assert.ok(badges,'Selection and count clear the artwork');
  await page.evaluate(()=>scrollTo(0,0));await page.screenshot({path:'artifacts/selection-light-en-'+width+'.png',fullPage:true});
  }
  assert.deepEqual(errors,[]);console.log('PASS: illustrated selection, loaded images, click and keyboard toggle, required roles locked, mobile and desktop, no browser errors.');

@@ -20,6 +20,7 @@
     "src/client/qr-scanner.js",
     "src/client/polling.js",
     "src/client/match-review.js",
+    "src/client/lobby-settings.js",
     "src/client/host-view.js",
     "src/client/host-actions.js",
     "src/client/player-view.js",

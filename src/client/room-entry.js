@@ -3,6 +3,7 @@ async function createRoom() {
   try {
     game = await withBusy('جاري إنشاء الغرفة… / Creating room…', () => api({ action: 'create', hostAccessToken, mafiaCount, detectiveCount, detectiveQuestions, enabledRoles }));
     hostToken = game.hostToken;
+    setupStep=1; lobbyPane='setup'; lobbyPlayerPage=0;
     enabledRoles = normalizeEnabledRoles(game.enabledRoles);
     saveSession(true);
     renderHost();

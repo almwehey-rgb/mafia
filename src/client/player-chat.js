@@ -106,9 +106,13 @@ function renderVerdict(){
 }
 
 function recruitmentSettings(){
-  const active=enabledRoles.mafia_recruitment===true;
-  const all=enabledRoles.mafia_recruit_all_roles===true;
-  return `<section class="voting-setting" data-no-translate><h3>${discussionText('🤝 ليلة الخيانة','🤝 Betrayal Night')}</h3><button class="btn ${active?'gold':''}" aria-pressed="${active}" onclick="toggleOption('mafia_recruitment')">${discussionText(active?'مفعّلة':'مطفّية',active?'Enabled':'Disabled')}</button><p>${discussionText('الرئيس يختار التجنيد بدل الاغتيال مرة بالقيم. للمستهدف 30 ثانية يقبل أو يرفض، والمحاولة تستهلك الاغتيال حتى لو فشلت.','The boss may recruit once instead of killing. The target has 30 seconds to respond. The attempt replaces the kill even if it fails.')}</p>${active?`<h4>${discussionText('تجنيد كل الأدوار','Recruit all roles')}</h4><button class="btn ${all?'gold':''}" aria-pressed="${all}" onclick="toggleOption('mafia_recruit_all_roles')">${discussionText(all?'مفعّل':'ملغي',all?'Enabled':'Disabled')}</button><p>${discussionText(all?'يشمل كل الأدوار خارج المافيا. دور المتجنّد ينتقل بالقرعة لمواطن عادي حي ويبدأ استخدام قدرته الليلة التالية؛ إذا ما فيه مواطن يختفي الدور.':'المواطن العادي فقط يقدر ينضم.','Only ordinary citizens can join.')}</p><p class="muted">${discussionText('التجنيد يقوّي المافيا؛ راجع التشكيلة قبل البداية.','Recruitment strengthens the Mafia; review the lineup before starting.')}</p>`:''}</section>`;
+  const t=discussionText,e=enabledRoles,active=!!e.mafia_recruitment;
+  const note=e.mafia_kill_start_round===0?t('التجنيد يتطلب تفعيل الاغتيال.','Enable kills for recruitment.'):
+    e.mafia_recruit_all_roles?t('الدور ينتقل بالقرعة لمواطن حي من الليلة التالية.','Role passes to a random living citizen next night, or disappears if none remain.'):
+    t('المواطن العادي فقط.','Ordinary citizens only.');
+  return setupBox(setupSwitch('mafia_recruitment',t('ليلة الخيانة','Betrayal Night')),
+    active&&setupSwitch('mafia_recruit_all_roles',t('تجنيد كل الأدوار','Recruit all roles')),
+    active&&'<p>'+note+' '+t('عرض بدل الاغتيال لمرة، والرد خلال 30 ثانية.','One offer replaces a kill. Reply within 30 seconds.')+'</p>');
 }
 function recruitmentOfferCard(){
   const offer=game.me.recruitmentOffer;

@@ -47,6 +47,7 @@ try{
   await page.locator('.room-qr-trigger').focus();await page.keyboard.press('Enter');await page.locator('.room-qr-large').waitFor({state:'visible'});
   await page.evaluate(()=>{game.phase='reveal';renderHost();});assert.equal(await page.locator('.room-qr-sheet').count(),0);
   await page.evaluate(()=>{game.phase='lobby';setupStep=3;lobbyPane='setup';enabledRoles.mafia_recruitment=true;enabledRoles.mafia_recruit_all_roles=true;enabledRoles.mafia_kill_start_round=2;renderHost();});
+  await page.locator('[onclick="showSetupRules()"]').click();
   const rules=page.locator('.match-rules');assert.ok(await rules.getByText('ليلة الخيانة').isVisible());assert.ok(await rules.getByText(/لدى الهدف 30 ثانية/).isVisible());assert.ok(await rules.getByText(/مواطن عادي حي بالقرعة/).isVisible());
   assert.ok(await page.locator('.setup-summary').getByText(/اللاعبون/).isVisible());assert.ok((await page.locator('.setup-summary').innerText()).includes('7'));
   await page.evaluate(()=>{game.players.push({id:'p7',name:'لاعب جديد',alive:true,connected:true});enabledRoles.mafia_recruitment=false;renderHost();});

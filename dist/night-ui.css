@@ -332,3 +332,269 @@ body.light .recap .rating-track{background:#e7ded0}
  #reviewDetail .review-axis[data-grade] bdi{font-size:1.04em}
  #reviewDetail .review-sheet .grade-total{padding:10px 12px}
 }
+
+/* One viewport for the host's draft. No global scroll lock: extra-large text
+   and a short landscape viewport may scroll inside the active panel. */
+body:has(#app .studio),body:has(.studio-numbers) {
+ --st-bg:#101114;--st-paper:#191a1e;--st-line:#35363c;--st-text:#fff9ef;--st-soft:#c7c2ba;
+ --st-accent:#f1c884;--st-on:#231809;--st-tint:#352b1e;
+}
+body.light:has(#app .studio),body.light:has(.studio-numbers){
+ --st-bg:#f6f5f4;--st-paper:white;--st-line:#e0dbd6;--st-text:#211d25;--st-soft:#5f575b;
+ --st-accent:#a81637;--st-on:white;--st-tint:#fff0f2;
+}
+body:has(#app .studio){margin:0!important;padding:0!important;min-height:0!important;background:var(--st-bg)!important}
+body:has(#app .studio) main.shell{
+ display:flex!important;flex-direction:column!important;gap:6px!important;box-sizing:border-box;
+ max-width:900px!important;width:100%!important;margin:auto!important;height:100vh!important;height:100dvh!important;min-height:0!important;
+ padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important
+}
+body:has(#app .studio) main.shell>.header{flex:none!important;margin:0!important;padding:2px 0 6px!important;min-height:0!important}
+body main.shell #app:has(.studio){
+ display:flex!important;flex-direction:column!important;flex:1;min-height:0!important;height:auto!important;gap:8px!important;
+ padding:0!important;margin:0!important;max-height:none!important;width:100%!important
+}
+body main.shell #app:has(.studio)>.phase-bar{display:none!important}
+body main.shell #app:has(.host-lobby[data-pane=room])>.phase-bar{display:flex!important;flex:none;min-height:44px!important}
+body main.shell #app:has(.studio)>.lobby-pane-tabs{display:grid!important;grid-template-columns:repeat(3,1fr)!important;gap:5px!important;margin:0!important;padding:0!important;flex:none!important}
+body main.shell #app:has(.studio)>.lobby-pane-tabs button{
+ margin:0!important;min-height:44px!important;min-width:0!important;border-radius:12px!important;background:transparent!important;
+ padding:2px!important;border:1px solid var(--st-line)!important;color:var(--st-soft)!important;font-size:14px!important
+}
+body main.shell #app:has(.studio)>.lobby-pane-tabs button[aria-pressed=true]{
+ background:var(--st-tint)!important;border-color:var(--st-accent)!important;color:var(--st-accent)!important
+}
+body main.shell #app .host-lobby:has(.studio){
+ display:block!important;min-height:0!important;flex:1!important;max-height:none!important;padding:0!important;margin:0!important;overflow:auto!important
+}
+body main.shell #app .host-lobby[data-pane=setup]>.lobby-side,
+body main.shell #app .host-lobby:not([data-pane=setup])>.studio,
+body main.shell #app .host-lobby[data-pane=room] .lobby-players,
+body main.shell #app .host-lobby[data-pane=players] .lobby-join{display:none!important}
+body main.shell #app .host-lobby:not([data-pane=setup])>.lobby-side{display:block!important;height:auto!important;max-height:none!important;max-width:680px;margin:auto!important}
+body main.shell #app .host-lobby[data-pane=setup]>.studio{display:flex!important;flex-direction:column;gap:12px;height:100%;min-height:0}
+body main.shell #app .studio,body .studio-numbers{font-size:15px;color:var(--st-text);line-height:1.55}
+body :is(#app .studio,.studio-numbers) :is(button,select){
+ min-width:44px;min-height:44px;cursor:pointer;background:var(--st-paper);border:1px solid var(--st-line);
+ border-radius:11px;font:inherit;font-weight:600;font-size:14px;color:var(--st-text);box-shadow:none;padding:4px 10px
+}
+body :is(#app .studio,.studio-numbers) button:disabled{cursor:default}
+body :is(#app .studio,.studio-numbers) button:focus-visible{outline:2px solid var(--st-accent)!important;outline-offset:-3px}
+#app .studio-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:none;border-bottom:1px solid var(--st-line)}
+body #app .studio-tabs button{background:none!important;border:0!important;border-radius:0;border-bottom:3px solid transparent!important;color:var(--st-soft)!important;padding:0 2px}
+body #app .studio-tabs button[aria-pressed=true]{color:var(--st-accent)!important;border-color:var(--st-accent)!important}
+#app .studio-content{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#app .studio-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start;align-items:start}
+#app .studio-wide{grid-column:1/-1}
+body :is(#app .studio,.studio-numbers) .studio-box{padding:3px 15px;border-radius:18px;border:1px solid var(--st-line);background:var(--st-paper);min-width:0}
+body :is(#app .studio,.studio-numbers) .studio-box>*{margin:0!important;min-width:0}
+body :is(#app .studio,.studio-numbers) .studio-box>*+*{border-top:1px solid var(--st-line)!important}
+body :is(#app .studio,.studio-numbers) .studio-box p{font-size:13px!important;color:var(--st-soft)!important;line-height:1.65;padding:9px 0}
+body :is(#app .studio,.studio-numbers) .studio-switch,.studio-counter,.studio-heading,.studio-pages{display:flex;align-items:center;justify-content:space-between;gap:8px}
+body :is(#app .studio,.studio-numbers) .studio-switch,.studio-counter{
+ padding:7px 0;border-radius:0;background:none!important;border:0;min-height:59px;width:100%;font-size:14px;font-weight:600;text-align:start;color:var(--st-text)!important
+}
+body :is(#app .studio,.studio-numbers) .studio-switch span{flex:1}
+body :is(#app .studio,.studio-numbers) .studio-switch small{color:var(--st-soft)!important;font-size:12px}
+body :is(#app .studio,.studio-numbers) .studio-switch i{width:44px;flex:none;box-sizing:border-box;padding:3px;border-radius:16px;background:var(--st-line)}
+.studio-switch i:after{display:block;content:'';background:var(--st-soft);width:19px;height:19px;border-radius:50%}
+body :is(#app .studio,.studio-numbers) .studio-switch[aria-pressed=true] small{color:var(--st-accent)!important}
+body :is(#app .studio,.studio-numbers) .studio-switch[aria-pressed=true] i{background:var(--st-accent)}
+.studio-switch[aria-pressed=true] i:after{margin-inline-start:auto;background:var(--st-on)}
+.studio-counter>div,.studio-options>div{display:flex;align-items:center;gap:6px}
+.studio-counter b{min-width:22px;text-align:center;color:var(--st-accent)}
+.studio-counter button:disabled{opacity:.48}
+#app .studio .studio-options{padding:12px 0}
+#app .studio .studio-options>b{font-size:14px}
+#app .studio .studio-options>div{margin-top:8px;background:var(--st-bg);border:1px solid var(--st-line);padding:3px;border-radius:14px}
+body #app .studio-options button{flex:1;padding:2px 3px;min-width:0;background:none!important;border-color:transparent!important}
+body #app .studio-options button[aria-pressed=true],body #app .studio-wide .studio-options button{background:var(--st-paper)!important;border-color:var(--st-line)!important;color:var(--st-accent)!important}
+body main #app .studio .discussion-settings{display:grid!important;grid-template-columns:1fr!important;padding:8px 0!important;gap:8px!important;border:0;background:none!important}
+body main #app .studio .discussion-settings label{display:flex!important;align-items:center;justify-content:space-between;color:var(--st-text)!important;gap:6px;font-size:14px!important}
+body main #app .studio .discussion-settings select{width:54%!important;color:var(--st-text)!important;background:var(--st-paper)!important;min-height:44px!important;font-size:13px!important}
+.studio-presets{display:grid;gap:10px}.studio-presets button{flex-direction:column;gap:5px}
+#app .studio-library{display:grid;grid-template-rows:auto minmax(66px,1fr) auto;gap:9px;height:100%;min-height:170px}
+#app .studio .studio-heading h2{font-size:17px!important;margin:0!important;color:var(--st-text)!important}
+#app .studio .studio-heading button{color:var(--st-accent)!important}
+#app .studio-pages{justify-content:center;gap:14px;font-size:14px;color:var(--st-soft)}
+#app .studio-list{display:grid;grid-template-columns:repeat(var(--columns,1),minmax(0,1fr));grid-auto-rows:66px;gap:8px;align-content:start;min-height:0}
+body #app .studio .studio-tile{display:flex;align-items:center;gap:5px;min-width:0;border-radius:14px;background:var(--st-paper)!important;border:1px solid var(--st-line)!important;padding:4px 6px;text-align:start}
+body #app .studio .studio-list [hidden]{display:none!important}
+body #app .studio .studio-tile[data-chosen=true]{border-color:var(--st-accent)!important;background:var(--st-tint)!important}
+#app .studio-tile img{width:38px;height:54px;flex:none;object-fit:cover;border-radius:7px}
+body #app .studio-tile [data-role]{display:flex;flex:1;min-width:0;text-align:start;gap:7px;align-items:center;border:0!important;background:none!important;padding:0;min-height:56px;opacity:1}
+body #app .studio-tile .inspect-role{position:static!important;display:grid;place-items:center;width:44px;height:44px;padding:0;color:var(--st-accent)!important}
+#app .studio-tile span{font-size:14px;font-weight:600;line-height:1.35}
+#app .studio-tile small{display:block;font-size:12px;color:var(--st-soft)!important}
+#app .studio-tile b{margin-inline-start:auto;color:var(--st-accent)!important;white-space:nowrap}
+body main.shell #app:has(.studio)>.host-progress.setup-dock{
+ position:static!important;display:flex!important;flex:none;align-items:center!important;justify-content:space-between;transform:none!important;
+ width:100%!important;margin:0!important;padding:10px 0 0!important;box-shadow:none!important;border:0!important;border-top:1px solid var(--st-line)!important;border-radius:0!important;background:none!important
+}
+body #app:has(.studio) .setup-dock .host-progress-info{display:grid!important;text-align:start!important;gap:2px!important}
+body #app:has(.studio) .setup-dock #hostProgressTitle{display:block;color:var(--st-text)!important}
+body #app:has(.studio) .setup-dock #hostProgressStatus{font-size:12px!important;white-space:normal!important;color:var(--st-soft)!important}
+body #app:has(.studio) .setup-dock .host-progress-actions{display:flex!important;width:auto!important;gap:6px!important;flex:none}
+body #app:has(.studio) .setup-dock .btn{min-width:44px!important;min-height:44px!important;width:auto!important;font-size:14px!important;padding:6px 12px!important;margin:0!important}
+body #app:has(.studio) .setup-dock .btn[data-progress-primary]:enabled{color:var(--st-on)!important;background:var(--st-accent)!important}
+@media(max-width:679px) and (min-height:501px),(max-width:539px){
+ #app .studio-grid{grid-template-columns:1fr;gap:10px}
+}
+@media(max-height:735px),(max-width:360px){
+ body:has(#app .studio) main.shell{gap:3px!important;padding-inline:8px!important}
+ body main.shell #app:has(.studio){gap:4px!important}
+ body main.shell #app .host-lobby[data-pane=setup]>.studio{gap:6px}
+ #app .studio-grid,#app .studio-library{gap:5px}
+ body #app .studio .studio-box{padding:0 10px}
+ body #app .studio .studio-switch,.studio-counter{min-height:44px;padding:0;font-size:13px}
+ #app .studio .studio-options{padding:3px 0}
+ #app .studio .studio-options>div{margin-top:2px;padding:1px}
+ body #app .studio .studio-box p{font-size:12px!important;padding:4px 0;line-height:1.45}
+ body #app:has(.studio) .setup-dock .btn{font-size:13px!important;padding:4px 8px!important}
+ body main.shell #app:has(.studio)>.host-progress.setup-dock{padding-top:4px!important}
+}
+
+/* Keep keyboard focus inside the tab boundaries. */
+body main.shell #app .studio :is(.studio-tabs button,.studio-review-title):focus{outline-offset:-3px!important;border-radius:8px 8px 0 0}
+body main.shell #app .studio .studio-options>b{font-size:14px!important;font-weight:600!important}
+body main.shell #app .studio-pages button:disabled{opacity:.5}
+body main.shell #app .studio .studio-options button[aria-pressed=true]{border-color:var(--st-accent)!important}
+body main.shell #app .studio .studio-options button[aria-pressed=true]::before{content:"✓ ";font-size:12px}
+body main.shell #app .studio .studio-options button{font-size:14px!important}
+body main.shell #app .studio .studio-tabs button{font-size:14px!important}
+body main.shell #app .studio .studio-tile small{font-size:12px!important}
+body main.shell #app .studio .studio-tile span{font-size:14px!important;overflow-wrap:anywhere}
+body main.shell #app .studio .studio-tile [data-role]{justify-content:start!important}
+body .studio-numbers .studio-counter button{padding:3px}
+body .studio-numbers .studio-counter>div{gap:3px}
+body .studio-numbers .studio-box{padding:0 9px}
+body .studio-numbers p{margin:6px 0;font-size:13px}
+@media(max-height:620px){
+ body main.shell #app .studio .studio-options{display:flex;align-items:center;gap:4px;justify-content:space-between}
+ body main.shell #app .studio .studio-options>div{flex:1;margin:0;gap:2px}
+ body main.shell #app .studio .studio-options>b{font-size:12px!important;max-width:54px}
+ body main.shell #app .studio .studio-options button{font-size:13px!important}
+ body main.shell #app .studio .studio-wide .studio-options>b{display:none}
+ body main.shell #app .studio .studio-switch span{font-size:13px!important}
+ body main.shell #app .studio .studio-box p{font-size:12px!important}
+}
+@media(max-height:500px) and (min-width:540px){
+ body:has(#app .studio) main.shell{position:relative}
+ body:has(#app .studio) main.shell>.header{position:absolute!important;inset-inline-start:10px;top:6px;width:186px!important;padding:0!important;border:0!important}
+ body:has(#app .studio) main.shell>.header .brand .logo{display:none!important}
+ body main.shell #app:has(.studio)>.lobby-pane-tabs{margin-inline-start:196px!important}
+ body main.shell #app:has(.studio)>.lobby-pane-tabs button{font-size:13px!important}
+ body main.shell #app .studio .discussion-settings{padding:3px 0!important;gap:5px!important}
+ body main.shell #app .studio .studio-box{padding-inline:8px}
+ body main.shell #app .studio-grid{gap:4px}
+ body main.shell #app .studio-library{grid-template-rows:auto minmax(66px,1fr);grid-template-columns:1fr auto;min-height:120px}
+ body main.shell #app .studio-library .studio-list{grid-area:2/1/3/3}
+ body main.shell #app .studio-pages{grid-area:1/2;gap:6px}
+}
+
+@media(max-height:500px) and (min-width:540px){
+ body:has(#app .studio) main.shell>.header{inset:6px auto auto max(8px,env(safe-area-inset-left))!important}
+ body main.shell #app:has(.studio)>.lobby-pane-tabs{margin:0 0 0 196px!important}
+ body main.shell #app .studio .studio-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body main.shell #app .studio .studio-options>div{flex-wrap:nowrap}
+}
+body main.shell #app .studio .studio-review-title:focus,body main.shell #app .studio .studio-tabs button:focus:not(:focus-visible){outline:none!important}
+body main.shell #app .studio .studio-tabs button:focus-visible{outline-width:2px!important;outline-offset:-3px!important}
+body main.shell #app .studio .studio-options>div button{font-weight:600!important;font-size:14px!important}
+@media(max-width:360px){body main.shell #app .studio .studio-options>div button{font-size:12px!important}}
+
+/* Room and roster share the same fixed navigation and footer. */
+body main.shell #app:has(.host-lobby[data-pane=room])>.phase-bar{display:none!important}
+body main.shell #app .host-lobby[data-pane=room] .lobby-join{
+ display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;align-items:center!important;
+ padding:16px!important;gap:15px!important;margin:0!important;min-height:0!important;background:var(--st-paper)!important;border-radius:18px!important;border-color:var(--st-line)!important
+}
+body main.shell #app .host-lobby[data-pane=room] .lobby-join-details{display:grid!important;gap:5px!important;justify-items:center;padding:0!important}
+body main.shell #app .host-lobby[data-pane=room] .lobby-join-details>*{margin:0!important;padding:0!important;color:var(--st-text)!important}
+body main.shell #app .host-lobby[data-pane=room] .lobby-join-details .code{font-size:clamp(28px,7vw,48px)!important;letter-spacing:.1em!important;color:var(--st-accent)!important}
+body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger{display:grid!important;justify-items:center;gap:5px;padding:0!important;margin:0 auto!important;width:auto!important;max-width:100%!important;grid-area:1/2/3/3}
+body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger img.qr{
+ width:min(224px,44dvh,32vw)!important;height:auto!important;aspect-ratio:1;max-width:100%!important;min-width:0!important;margin:0!important
+}
+body main.shell #app .host-lobby[data-pane=room] .actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:0!important;padding:0!important}
+body main.shell #app .host-lobby[data-pane=room] .actions .btn{grid-column:auto!important;min-width:0!important;width:100%!important;font-size:13px!important;min-height:44px!important;padding:4px!important;margin:0!important}
+body main.shell #app .host-lobby[data-pane=room] .actions .btn:first-child{background:var(--st-accent)!important;color:var(--st-on)!important}
+body main.shell #app .host-lobby[data-pane=players] .lobby-players{margin:0!important;padding:8px!important;min-height:0!important;background:var(--st-paper)!important;border-color:var(--st-line)!important;border-radius:16px!important}
+body main.shell #app .host-lobby[data-pane=players] .lobby-roster{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px!important}
+body main.shell #app .lobby-players .lobby-roster .player{min-height:48px!important;padding:2px 8px!important;gap:5px!important;margin:0!important}
+body main.shell #app .lobby-roster .player>span:nth-child(2){min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body main.shell #app .lobby-players .roster-pages{margin:6px 0 0!important}
+body main.shell #app .lobby-players .roster-pages span{direction:ltr}
+@media(max-width:599px){
+ body main.shell #app .host-lobby[data-pane=players] .lobby-roster{grid-template-columns:1fr!important}
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join{grid-template-columns:minmax(0,1fr)!important;padding:12px!important}
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger{grid-area:auto}
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger img.qr{width:min(220px,30dvh)!important}
+}
+@media(max-height:700px){
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join{grid-template-columns:repeat(2,minmax(0,1fr))!important;padding:8px!important;gap:7px!important}
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details p{display:none!important}
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger{grid-area:1/2/3/3}
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger span{font-size:12px!important}
+}
+@media(max-height:700px) and (max-width:599px){
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger{grid-area:1/2}
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger img.qr{width:min(37vw,25dvh)!important}
+ body main.shell #app .host-lobby[data-pane=room] .actions{grid-column:1/-1}
+}
+@media(max-height:500px) and (min-width:540px){
+ .sheet-card:has(.studio-numbers) .studio-box{display:grid;grid-template-columns:1fr 1fr;gap:3px 12px}
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger img.qr{width:min(165px,42dvh)!important}
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details .resume-eyebrow{display:none}
+ body:has(#app .studio) main.shell>.header .room-tag{max-width:84px!important;font-size:11px!important;padding:3px!important}
+}
+
+@media(min-width:600px){
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details{grid-area:1/1!important}
+ body main.shell #app .host-lobby[data-pane=room] .actions{grid-area:2/1!important}
+}
+@media(max-height:500px) and (min-width:540px){
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details{grid-area:1/1!important}
+ body main.shell #app .host-lobby[data-pane=room] .actions{grid-area:2/1!important}
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger{grid-area:1/2/3/3!important}
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details .code{font-size:32px!important}
+ body main.shell #app .host-lobby[data-pane=players] .lobby-roster{grid-template-columns:1fr 1fr!important}
+ body main.shell #app .studio-grid .discussion-settings select{max-width:60%!important;min-width:0!important}
+}
+@media(max-height:365px) and (min-width:540px){
+ body main.shell #app .studio .studio-grid{gap:3px}
+ body main.shell #app .studio .studio-box p{font-size:12px!important;line-height:1.35}
+ body main.shell #app .studio .studio-options>div{padding:0;border:none}
+ body main.shell #app .studio .studio-options{padding:0}
+ body main.shell #app .studio .studio-wide .studio-options>div{margin:0}
+ body main.shell #app .studio .studio-wide .studio-options button{min-height:44px}
+ body main.shell #app .studio .studio-switch,body main.shell #app .studio .studio-counter{min-height:44px}
+ body main.shell #app .host-lobby[data-pane=setup]>.studio{gap:3px}
+ body main.shell #app .studio .studio-switch small{font-size:11px}
+ body main.shell #app .studio .studio-heading h2{font-size:14px!important}
+ body main.shell #app .studio .studio-options>b{font-size:12px!important}
+ body main.shell #app .studio .studio-options>div button{font-size:12px!important}
+}
+
+@media(max-height:365px) and (min-width:540px){
+ body main.shell #app .host-lobby[data-pane=setup]>.studio{flex-direction:row;gap:6px}
+ #app .studio-tabs{display:flex;flex-direction:column;width:80px;border:0;gap:2px}
+ body main.shell #app .studio .studio-tabs button{border-radius:9px!important;font-size:13px!important}
+ body main.shell #app .studio .studio-tabs [aria-pressed=true]{background:var(--st-tint)!important}
+ body main.shell #app .studio .studio-content{min-width:0}
+ body main.shell #app .studio .studio-grid .studio-options>b{font-size:11px!important;max-width:40px}
+ body main.shell #app .studio .studio-options button[aria-pressed=true]::before{content:none}
+ body main.shell #app .studio .studio-switch{gap:3px}
+ body main.shell #app .studio .studio-switch span{font-size:12px!important}
+ body main.shell #app .studio .studio-switch small{font-size:11px!important}
+ body main.shell #app .studio .studio-heading h2{font-size:13px!important}
+ body main.shell #app .studio .studio-heading button,body main.shell #app .studio .studio-pages button{padding:0 6px;font-size:12px!important}
+ body main.shell #app .studio .studio-grid .discussion-settings label{font-size:12px!important}
+ body main.shell #app .studio .studio-grid .discussion-settings select{font-size:12px!important;width:62%!important;padding:0!important}
+ body main.shell #app .studio .studio-grid .studio-counter{font-size:12px!important}
+ body main.shell #app .studio .studio-grid .studio-counter div{gap:2px}
+ body main.shell #app .host-lobby[data-pane=players] .lobby-players{padding:3px!important}
+ body main.shell #app .lobby-players .roster-pages{margin:0!important}
+ .sheet-card:has(.studio-numbers){padding-block:4px!important;max-height:97dvh!important}
+ .sheet-card:has(.studio-numbers) .studio-switch{min-height:44px!important;padding:0!important}
+}

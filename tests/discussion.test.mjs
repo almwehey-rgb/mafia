@@ -183,7 +183,7 @@ test('Opening draw reserves six seconds, blocks early passing, and survives a ga
 
 test('An off-screen host clears old match history after missing a rematch but keeps history across phase revisions',()=>{
  const client=readFileSync(new URL('../dist/game.js',import.meta.url),'utf8');
- const code=client.slice(client.indexOf('function syncHistoryMatch()'),client.indexOf('function historyCards()'));
+ const code=client.slice(client.indexOf('function syncHistoryMatch()'),client.indexOf('function historyCards('));
  const saved=new Map([['mafia-history-match-8754','old-match'],['mafia-history-8754','old-history']]);
  const c=vm.createContext({game:{code:'8754',matchId:'new-match',phase:'night',round:2,lastEvent:'new-event',lifecycleVersion:10},
   localHistory:[{event:'old-event'}],localStorage:{getItem:key=>saved.get(key)||null,setItem:(key,value)=>saved.set(key,value),removeItem:key=>saved.delete(key)}});

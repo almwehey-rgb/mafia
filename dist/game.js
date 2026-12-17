@@ -111,7 +111,7 @@ function updatePhaseTimer() {
 }
 setInterval(updatePhaseTimer,1000);
 function toggleSound(){soundEnabled=!soundEnabled;localStorage.setItem('mafia-sound',soundEnabled?'on':'off');schedulePreferenceSave();renderHost()}
-function cycleTimer(){phaseDuration=phaseDuration===30?60:phaseDuration===60?90:30;localStorage.setItem('mafia-phase-seconds',String(phaseDuration));phaseStartedAt=Date.now();enabledRoles.phase_seconds=phaseDuration;schedulePreferenceSave();renderHost()}
+function cycleTimer(seconds){phaseDuration=[30,60,90].includes(seconds)?seconds:phaseDuration===30?60:phaseDuration===60?90:30;localStorage.setItem('mafia-phase-seconds',String(phaseDuration));phaseStartedAt=Date.now();enabledRoles.phase_seconds=phaseDuration;schedulePreferenceSave();renderHost()}
 function copyText(value){if(navigator.clipboard?.writeText)return navigator.clipboard.writeText(value);const area=document.createElement('textarea');area.value=value;document.body.append(area);area.select();document.execCommand('copy');area.remove();return Promise.resolve()}
 async function shareRoom(){const url=`${location.origin}/game.html?room=${game.code}`;try{if(navigator.share)await navigator.share({title:'لعبة مافيا',text:`ادخل غرفة ${game.code}`,url});else{await copyText(url);alert('تم نسخ رابط الغرفة ✅')}}catch{}}
 async function shareResult(){const text=`${winnerTitle().replace(/<[^>]*>/g,'')} — غرفة ${game.code}`;try{if(navigator.share)await navigator.share({title:'نتيجة لعبة مافيا',text,url:location.origin});else{await copyText(text);alert('تم نسخ النتيجة ✅')}}catch{}}
@@ -888,6 +888,7 @@ async function createRoom() {
   try {
     game = await withBusy('جاري إنشاء الغرفة… / Creating room…', () => api({ action: 'create', hostAccessToken, mafiaCount, detectiveCount, detectiveQuestions, enabledRoles }));
     hostToken = game.hostToken;
+    setupStep=1; lobbyPane='setup'; lobbyPlayerPage=0;
     enabledRoles = normalizeEnabledRoles(game.enabledRoles);
     saveSession(true);
     renderHost();
@@ -1660,6 +1661,207 @@ function openReviewDetail(index) {
   document.body.append(dialog);
   dialog.showModal();
 }
+// Settings tabs share the current lobby draft. Step 3 is the existing pre-deal review.
+let setupRolePage=0, reviewRolePage=0, setupReturnTab=1;
+function setSetupStep(step){
+  if(![1,2,3,4,5].includes(step))return;
+  if(step===2&&setupStep!==2)setupRolePage=0;
+  if(step===3 && setupStep!==3){setupReturnTab=setupStep;reviewRolePage=0;}
+  setupStep=step;
+  lobbyPane='setup';
+  renderHost();
+  focusLobbyStep();
+}
+function focusLobbyStep(){
+  const node=lobbyPane==='setup'?document.querySelector('.studio-tabs [aria-pressed=true],.studio-review-title'):document.querySelector('.lobby-pane-tabs [aria-pressed=true]');
+  if(node && document.activeElement!==node)node.focus({preventScroll:true});
+  window.scrollTo({top:0,behavior:'instant'});
+}
+function rosterPageSize(){
+  return innerHeight>=950?12:innerHeight>=745?8:innerHeight>=660?6:4;
+}
+function setupTabs(){
+  const t=discussionText;
+  const tabs=[[1,t('اللعب','Play')],[2,t('التشكيلة','Roles')],[4,t('القواعد','Rules')],[5,t('التوقيت','Time')]];
+  return `<nav class="studio-tabs" aria-label="${t('إعداد المباراة','Game settings')}">${tabs.map(([n,label])=>
+    `<button type="button" aria-pressed="${setupStep===n}" onclick="setSetupStep(${n})">${label}</button>`).join('')}</nav>`;
+}
+function setupSwitch(key,label,value=enabledRoles[key],action="toggleOption('"+key+"')"){
+  const t=discussionText;
+  return `<button type="button" class="studio-switch" aria-pressed="${!!value}" onclick="${action}"><span>${label}</span><small>${value?t('مفعّل','On'):t('مغلق','Off')}</small><i aria-hidden="true"></i></button>`;
+}
+function setupChoices(label,choices){
+  return `<div class="studio-options" role="group" aria-label="${label}"><b>${label}</b><div>${choices.map(([title,selected,handler])=>
+    `<button type="button" aria-pressed="${!!selected}" onclick="${handler}">${title}</button>`).join('')}</div></div>`;
+}
+function setupBox(...rows){
+  return '<section class="studio-box">'+rows.filter(Boolean).join('')+'</section>';
+}
+function moreLineups(){
+  const t=discussionText;
+  openSheet(t('تشكيلات جاهزة','Presets'),'<div class="studio-presets" data-no-translate>'+
+    [['kids',t('أطفال','Kids'),t('أدوار بسيطة وتصويت مباشر','Simple roles and direct voting')],
+     ['pro',t('احترافية','Expert'),t('أدوار إضافية حسب عدد اللاعبين','Extra roles based on player count')],
+     ['chaos',t('فوضوية','Chaos'),t('أدوار خاصة متعددة لمجموعة كبيرة','Multiple special roles for a large group')]]
+    .map(([key,name,description])=>`<button class="btn wide" onclick="closeSheet();applyPreset('${key}')">${name}<small>${description}</small></button>`).join('')+'</div>');
+}
+function playSettings(){
+  const t=discussionText,e=enabledRoles;
+  return `<div class="studio-grid">
+    ${setupBox(setupChoices(t('إدارة المباراة','Game control'),[
+      [t('يدوي بالمضيف','Host'),!e.automatic_game,'setAutomaticGame(false)'],
+      [t('تلقائي','Automatic'),e.automatic_game,'setAutomaticGame(true)']]),
+    setupSwitch('kids_mode',t('وضع الأطفال','Kids mode')))}
+    ${e.kids_mode?setupBox('<p>'+t('تشكيلة مبسطة للأطفال. التجنيد مغلق.','Simplified lineup. Recruitment is off.')+'</p>'):recruitmentSettings()}
+    <section class="studio-box studio-wide">
+      <div class="studio-options"><b>${t('تشكيلة جاهزة','Quick presets')}</b><div>
+       <button onclick="applyPreset('quick')">${t('سريعة','Quick')}</button>
+       <button onclick="applyPreset('balanced')">${t('كلاسيكية','Classic')}</button>
+       <button onclick="moreLineups()">${t('المزيد','More')} ‹</button>
+      </div></div>
+    </section>
+  </div>`;
+}
+function ruleSettings(){
+  const t=discussionText,e=enabledRoles;
+  return `<div class="studio-grid">
+    ${setupBox(setupChoices(t('المحاكمة','Trial'),[
+      [t('تصويت مباشر','Direct vote'),!e.full_trial,"toggleTrial(false)"],[t('محاكمة كاملة','Full trial'),e.full_trial,"toggleTrial(true)"]]),
+      setupSwitch('public_voting',t('التصويت العلني','Public ballots'),e.public_voting,'setVotingVisibility('+!e.public_voting+')'),
+      setupSwitch('allow_no_vote',t('السماح بالامتناع','Allow abstention')))}
+    ${setupBox(setupSwitch('godfather_innocent',t('العرّاب يظهر بريئًا','Godfather appears innocent'),e.godfather_innocent,'toggleGodfatherReveal()'),
+      setupSwitch('reveal_dead_roles',t('كشف دور المستبعد','Reveal eliminated roles')),
+      setupSwitch('mafia_no_repeat',t('منع تكرار الاغتيال ليلتين','No repeat kill target')),
+      setupSwitch('doctor_no_repeat',t('منع تكرار الحماية ليلتين','No repeat protection')))}
+  </div>`;
+}
+function toggleTrial(full){if(!!enabledRoles.full_trial!==full)toggleOption('full_trial');}
+function timeSettings(){
+  const t=discussionText,e=enabledRoles;
+  const round=normalizeEnabledRoles(e).mafia_kill_start_round;
+  return `<div class="studio-grid">
+    ${setupBox(e.automatic_game&&setupChoices(t('انتقال المراحل','Advance'),[
+      [t('بمهلة','Timed'),e.action_deadline!==false,'setActionDeadline(true)'],
+      [t('انتظار الجميع','Wait for all'),e.action_deadline===false,'setActionDeadline(false)']]),
+      (!e.automatic_game||e.action_deadline!==false)&&setupChoices(t('مهلة المرحلة بالثواني','Phase seconds'),[30,60,90].map(n=>[n,phaseDuration===n,'cycleTimer('+n+')'])),
+      e.automatic_game?'<p>'+t('بالنهار يؤكد الجميع انتهاء النقاش.','Everyone confirms the end of discussion.')+'</p>':discussionSettings())}
+    ${setupBox(setupCounter(t('أول ليلة اغتيال','First kill night'),round||t('مغلق','Off'),'changeMafiaKillStart(-1)','changeMafiaKillStart(1)',!round,round===10),
+      setupSwitch('sound',t('الصوت','Sound'),soundEnabled,'toggleSound()'))}
+  </div>`;
+}
+function setupCounter(label,value,minus,plus,min,max){
+  const t=discussionText;
+  return `<div class="studio-counter"><span>${label}</span><div dir="ltr"><button aria-label="${t('تقليل','Decrease')} ${label}" ${min?'disabled':''} onclick="${minus}">−</button><b>${value}</b><button aria-label="${t('زيادة','Increase')} ${label}" ${max?'disabled':''} onclick="${plus}">+</button></div></div>`;
+}
+function settingRow(label,key,value,min,max){
+  return setupCounter(label,value,`changeSetting('${key}',-1,${min},${max})`,`changeSetting('${key}',1,${min},${max})`,value<=min,value>=max);
+}
+function roleNumbers(){
+  const t=discussionText;
+  openSheet(t('الأعداد والتحقيق','Counts and investigations'),'<div class="studio-numbers" data-no-translate></div>');
+  refreshNumbers();
+}
+function refreshNumbers(){
+  const panel=document.querySelector('.studio-numbers');
+  if(!panel)return;
+  if(game?.phase!=='lobby'||setupStep!==2||lobbyPane!=='setup'){closeSheet();return;}
+  const t=discussionText,focus=document.activeElement?.getAttribute('onclick');
+  const roles=roleDistribution();
+  const html=setupBox(settingRow(t('عدد المافيا','Mafia'),'mafiaCount',mafiaCount,1,8),
+    setupSwitch('detective',t('المحقق','Detective'),enabledRoles.detective,"toggleRole('detective')"),
+    enabledRoles.detective&&settingRow(t('عدد المحققين','Detectives'),'detectiveCount',detectiveCount,0,8),
+    enabledRoles.detective&&detectiveCount>0&&settingRow(t('أسئلة كل محقق','Questions each'),'detectiveQuestions',detectiveQuestions,1,5))+
+    '<p role="status">'+t('التوزيع الحالي','Current deal')+' · '+t('مافيا','Mafia')+' '+roles.mafia+' · '+t('محقق','Detective')+' '+roles.detectives+'</p>'+
+    (roles.detectives?'<p>'+t('سؤال واحد كل جولة حتى انتهاء العدد.','One per round until used up.')+'</p>':'')+
+    '<button class="btn wide" onclick="closeSheet()">'+t('تم','Done')+'</button>';
+  if(panel.renderedNumbers===html)return;
+  panel.renderedNumbers=html;
+  panel.innerHTML=html;
+  const target=[...panel.querySelectorAll('button')].find(el=>el.getAttribute('onclick')===focus);
+  if(target)(target.disabled?target.parentElement.querySelector('button:enabled'):target)?.focus({preventScroll:true});
+}
+
+function studioCards(roles,review){
+  const t=discussionText;
+  const cards=setupCards(roles);
+  const visible=review?cards.filter(item=>item[3]>0).sort((a,b)=>b[3]-a[3]):cards;
+  const items=visible.map(([role,icon,name,count,locked])=>{
+    const kidsName=enabledRoles.kids_mode&&({doctor:'الحارس',citizen:'الأصدقاء'})[role];
+    const label=t(kidsName||name,roleNames[role].split(' / ')[1]||name);
+    const inspect=`previewHomeRole('${role}')`;
+    const image=`<img src="${roleCardAsset(role,true,enabledRoles.kids_mode)}" alt="" width="38" height="54">`;
+    if(review)return `<button class="studio-tile" data-card="${role}" onclick="${inspect}">${image}<span>${label}</span><b dir="ltr">× ${count}</b></button>`;
+    const active=!!(locked||enabledRoles[role]);
+    const note=locked?t('أساسي','Required'):!active?t('إضافة','Add'):count?t('مفعّل','Enabled'):
+      role==='framed_citizen'?t('يلزم ٧ ومحقق','Needs 7 + detective'):t('خارج التوزيع','Not dealt');
+    return `<div class="studio-tile" data-chosen="${active}">
+      <button data-role="${role}" aria-pressed="${active}" ${locked?'disabled':`onclick="toggleRole('${role}')"`}>
+        ${image}<span>${label}<small>${active?(count?'✓ ':''):'+ '}${note} ${count?'× '+count:''}</small></span>
+      </button>
+      <button class="inspect-role" aria-label="${t('شرح','About')} ${label}" onclick="${inspect}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg></button>
+    </div>`;
+  }).join('');
+  return `<section class="studio-library" data-review="${review}">
+    <div class="studio-heading">${review?`<h2 tabindex="-1" class="studio-review-title">${t('الأدوار المختارة','Selected roles')}</h2><button onclick="showSetupRules()">${t('ملخص القواعد','Summary')}</button>`:
+      `<h2>${t('بطاقات الأدوار','Role cards')}</h2><button onclick="roleNumbers()">${t('الأعداد والتحقيق','Role counts')} ‹</button>`}</div>
+    <div class="studio-list">${items||'<p>'+t('بانتظار اللاعبين','Waiting for players')+'</p>'}</div>
+    <nav class="studio-pages"><button onclick="pageStudio(-1)">${t('السابق','Previous')}</button><b dir="ltr" aria-live="polite"></b><button onclick="pageStudio(1)">${t('التالي','Next')}</button></nav>
+  </section>`;
+}
+let studioResize;
+function pageStudio(delta=0){
+  const list=document.querySelector('.studio-list');
+  if(!list?.clientWidth)return;
+  const pager=list.nextElementSibling;
+  const review=list.parentElement.dataset.review==='true';
+  const cols=Math.max(1,Math.floor((list.clientWidth+8)/(review?173:202)));
+  const rows=Math.max(1,Math.floor((list.clientHeight+8)/74));
+  const size=cols*rows;
+  const pages=Math.max(1,Math.ceil(list.children.length/size));
+  const current=Math.min(pages-1,Math.max(0,(review?reviewRolePage:setupRolePage)+delta));
+  if(review)reviewRolePage=current;else setupRolePage=current;
+  list.style.setProperty('--columns',cols);
+  Array.from(list.children).forEach((item,i)=>item.hidden=Math.floor(i/size)!==current);
+  pager.querySelector('b').textContent=(current+1)+' / '+pages;
+  pager.firstElementChild.disabled=!current;
+  pager.lastElementChild.disabled=current===pages-1;
+  pager.style.visibility=pages===1?'hidden':'visible';
+}
+function showSetupRules(){
+  openSheet(discussionText('مراجعة المباراة','Review match'),'<div class="studio-summary"></div>');
+  refreshStudio();
+}
+function refreshStudio(){
+  studioResize?.disconnect();
+  const list=document.querySelector('.studio-list');
+  if(list){pageStudio();studioResize=new ResizeObserver(()=>pageStudio());studioResize.observe(list);}
+  refreshNumbers();
+  const summary=document.querySelector('.studio-summary');
+  if(!summary)return;
+  if(game?.phase!=='lobby'||setupStep!==3||lobbyPane!=='setup'){closeSheet();return;}
+  const saved=localStorage.getItem('mafia-host-preferences-pending');
+  const status=saved?discussionText('محفوظة على هذا الجهاز','Saved on this device'):discussionText('الحفظ التلقائي مفعّل','Auto-save on');
+  const html=setupSummary(roleDistribution(),false)+'<p id="prefsStatus" role="status">'+status+'</p>';
+  if(summary.renderedRules===html)return;
+  summary.renderedRules=html;
+  summary.innerHTML=html;
+  summary.querySelector('details').open=true;
+}
+function setupPanel(roles){
+  const content=setupStep===1?playSettings():setupStep===4?ruleSettings():setupStep===5?timeSettings():studioCards(roles,setupStep===3);
+  return `${setupTabs()}<div class="studio-content" data-no-translate>${content}</div>`;
+}
+function lobbyDock(){
+  const t=discussionText,review=setupStep===3&&lobbyPane==='setup',roles=roleDistribution();
+  const dock=document.createElement('nav');
+  dock.className='host-progress setup-dock';
+  dock.setAttribute('data-no-translate','');
+  dock.setAttribute('aria-label',t('متابعة الإعداد','Setup actions'));
+  dock.innerHTML=`<div class="host-progress-info"><strong id="hostProgressTitle"></strong><span id="hostProgressStatus" role="status"></span></div>
+    <div class="host-progress-actions">${review?`<button class="btn host-progress-back" onclick="setSetupStep(${setupReturnTab})">${t('تعديل','Edit')}</button>`:''}
+    <button class="btn" data-progress-primary aria-describedby="hostProgressStatus" ${review?`onclick="startGame()" ${game.players.length<2||!roles.valid?'disabled':''}`:'onclick="setSetupStep(3)"'}>${review?t('توزيع الأدوار','Deal roles'):t('مراجعة المباراة','Review')}</button></div>`;
+  return dock;
+}
 function syncHistoryMatch() {
   if(!game?.matchId)return;
   const key=`mafia-history-match-${game.code}`;
@@ -1707,17 +1909,6 @@ function roleDistribution() {
   const selectedTotal = mafia + fixed + (enabledRoles.detective ? detectiveCount : 0);
   return { mafia, doctor, lawyer, jailer, detectives, vigilante, witch, serialKiller, jester, cupid, escort, revealer, tracker, survivor, judge, switcher, framedCitizen, selectedTotal, valid: selectedTotal <= count, citizens: Math.max(0, count - mafia - fixed - detectives) };
 }
-function roleCard(role, icon, label, count, locked = false) {
-  const active = Boolean(locked || enabledRoles[role]);
-  const state = locked ? discussionText('أساسي','Required') : active ? discussionText('مفعّل','Enabled') : discussionText('غير مفعّل','Disabled');
-  const art = role;
-  const note = role==='framed_citizen' && active && !count ? discussionText('يتطلب ٧ لاعبين ومحققًا ضمن التوزيع','Requires 7 players and a dealt detective') : state;
-  return `<button type="button" data-role="${role}" data-kids="${enabledRoles.kids_mode===true&&kidsCardRoles.has(art)}" class="role-toggle illustrated-role ${active ? 'active' : 'off'} ${locked ? 'locked' : ''}" ${locked ? 'disabled' : `onclick="toggleRole('${role}')"`} aria-label="${escapeHtml(label + ' — ' + note)}" aria-pressed="${active}"><img src="${roleCardAsset(art,true,enabledRoles.kids_mode===true)}" alt="${escapeHtml(label)}" width="512" height="768" loading="lazy" decoding="async"><span class="selection-mark" aria-hidden="true">${locked ? '◆' : active ? '✓' : '+'}</span><span class="selection-count" aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span><span class="selection-caption"><strong>${escapeHtml(label)}</strong><small>${note}</small></span></button>`;
-}
-function godfatherRevealCard() {
-  const disguised = enabledRoles.godfather_innocent;
-  return `<button type="button" class="role-toggle ${disguised ? 'active' : 'off'}" onclick="toggleGodfatherReveal()" aria-pressed="${disguised}"><span>🕵️ تمويه العرّاب / Godfather disguise</span><b>${disguised ? 'بريء' : 'مافيا'}</b><small>${disguised ? 'يظهر بريء / Appears innocent' : 'ينكشف مافيا / Revealed as Mafia'}</small></button>`;
-}
 function playerList(showConnection = true, allowKick = false, players = game.players) {
   return players.map((player) => `<div class="player ${player.alive ? '' : 'dead'}">${showConnection ? `<span title="${player.connected||player.isBot?discussionText('متصل','Online'):discussionText('غير متصل','Offline')}" class="dot ${player.connected||player.isBot ? 'on' : ''}"></span>` : ''}<span><b class="seat-id">${seatNumber(player.id)}</b> ${player.isBot?'🤖':player.alive?'👤':'☠️'} ${escapeHtml(player.name)}${showConnection&&player.connected===false&&!player.isBot&&player.alive?'<small>'+discussionText('غير متصل','Offline')+'</small>':''}${player.role?`<small>${roleLabel(player.role)}</small>`:''}${player.will?`<small>📜 ${escapeHtml(player.will)}</small>`:''}</span>${(hostToken||game.me?.isHost)&&player.alive&&!['lobby','finished'].includes(game.phase)?disciplineButtons(player):''}${allowKick?`<details class="player-management"><summary data-no-translate>${discussionText('إدارة','Manage')}</summary><button class="kick" aria-label="${discussionText('طرد','Remove')} ${escapeHtml(player.name)}" onclick="kickPlayer(${jsArg(player.id)})">${discussionText('طرد','Remove')}</button></details>`:''}${(hostToken||game.me?.isHost)&&game.phase!=='lobby'&&!player.isBot?`<button aria-label="${discussionText(player.muted?'إلغاء كتم':'كتم',player.muted?'Unmute':'Mute')} ${escapeHtml(player.name)}" aria-pressed="${!!player.muted}" class="mute-btn ${player.muted?'on':''}" onclick="mutePlayer(${jsArg(player.id)},${!player.muted})">${player.muted?'🔇':'🔊'}</button>`:''}</div>`).join('');
 }
@@ -1733,7 +1924,7 @@ function changeLobbyPlayerPage(amount) {
   renderHost();
 }
 function lobbyPlayers() {
-  const perPage = innerHeight >= 850 ? 12 : innerHeight >= 680 ? 8 : 4;
+  const perPage = rosterPageSize();
   const pages = Math.max(1, Math.ceil(game.players.length / perPage));
   lobbyPlayerPage = Math.min(lobbyPlayerPage, pages - 1);
   const players = game.players.slice(lobbyPlayerPage * perPage, (lobbyPlayerPage + 1) * perPage);
@@ -1766,20 +1957,10 @@ function applyPreset(kind) {
   enabledRoles = normalizeEnabledRoles({ ...enabledRoles, ...preset.roles, kids_mode: kind === 'kids' });
   schedulePreferenceSave(); setSetupStep(3);
 }
-function setSetupStep(step){setupStep=Math.min(3,Math.max(1,step));lobbyPane='setup';renderHost();focusLobbyStep()}
-function focusLobbyStep(){
-  const current=document.querySelector('.setup-tabs [aria-current="step"]');
-  if(lobbyPane==='setup'&&current?.offsetWidth){current.focus({preventScroll:true});current.closest('.setup-card').scrollIntoView({block:'start',behavior:'instant'});}
-  else window.scrollTo({top:0,behavior:'instant'});
-}
 function toggleOption(key){if(key==='kids_mode'&&!enabledRoles.kids_mode){applyPreset('kids');setupStep=3;return}enabledRoles[key]=!enabledRoles[key];schedulePreferenceSave();renderHost()}
 function changeMafiaKillStart(amount){const rounds=[0,2,3,4,5,6,7,8,9,10];const current=normalizeEnabledRoles(enabledRoles).mafia_kill_start_round;enabledRoles.mafia_kill_start_round=rounds[Math.max(0,Math.min(rounds.length-1,rounds.indexOf(current)+amount))];enabledRoles=normalizeEnabledRoles(enabledRoles);schedulePreferenceSave();renderHost()}
-function presetChoice([id,icon,ar,en,detail,detailEn]){return '<button class="preset-choice" onclick="applyPreset(\''+id+'\')" data-no-translate><span class="preset-icon" aria-hidden="true">'+icon+'</span><span><strong>'+discussionText(ar,en)+'</strong><small>'+discussionText(detail,detailEn)+'</small></span><span class="preset-arrow" aria-hidden="true">‹</span></button>'}
-function presetButtons(){const primary=[['quick','ϟ','سريعة','Quick','أفضل بداية · أدوار واضحة','Best start · Clear roles'],['balanced','⚖','كلاسيكية','Classic','للجولات المعتادة','For regular games']];const more=[['kids','✦','أطفال','Kids','بداية سهلة للصغار','A simple first game'],['pro','♛','احترافية','Expert','أدوار أكثر وتحدٍ أكبر','More roles, more challenge'],['chaos','◆','فوضوية','Chaos','قدرات ومفاجآت متنوعة','Unexpected combinations']];return '<div class="preset-grid preset-primary">'+primary.map(presetChoice).join('')+'</div><details class="advanced-settings preset-more" data-disclosure-key="setup-presets"><summary data-no-translate>'+discussionText('تشكيلات أخرى','More presets')+'</summary><div class="preset-grid">'+more.map(presetChoice).join('')+'</div></details>'}
-
-function setupTabs(){return `<div class="setup-tabs"><button class="${setupStep===1?'on':''}" onclick="setSetupStep(1)">1 الإعداد</button><button class="${setupStep===2?'on':''}" onclick="setSetupStep(2)">2 الأدوار</button><button class="${setupStep===3?'on':''}" onclick="setSetupStep(3)">3 المراجعة</button></div>`}
-function setupRoleCards(roles, review = false) {
-  const cards = [['mafia_boss','👑',enabledRoles.kids_mode?'قائد الفريق الغامض':'زعيم المافيا',Math.min(1,roles.mafia),true],
+function setupCards(roles) {
+  return [['mafia_boss','👑',enabledRoles.kids_mode?'قائد الفريق الغامض':'زعيم المافيا',Math.min(1,roles.mafia),true],
     ['mafia','◆',enabledRoles.kids_mode?'الفريق الغامض':'فرد المافيا',Math.max(0,roles.mafia-1),true],
     ['doctor','🩺','الطبيب',roles.doctor],
     ['detective','🕵️','المحقق',roles.detectives],
@@ -1798,24 +1979,6 @@ function setupRoleCards(roles, review = false) {
     ['cupid','💘','كيوبيد',roles.cupid],
     ['escort','🚫','المعطّل',roles.escort],
     ['citizen','🏘️','المواطن',roles.citizens,true]];
-  const visible = review ? cards.filter(card => card[3] > 0).sort((a,b) => b[3] - a[3]) : cards;
-  if(review)return '<div class="compact-role-review">' + visible.map(([role,,label,count]) => `<button type="button" class="review-role-tile" onclick="previewHomeRole('${role}')" aria-label="${escapeHtml(label)}، العدد ${count}، عرض التفاصيل"><img src="${roleCardAsset(role,true,enabledRoles.kids_mode)}" alt="" width="64" height="96"><span>${escapeHtml(label)}</span><b>× ${count}</b></button>`).join('') + '</div>';
-  const groups=[
-    [discussionText(enabledRoles.kids_mode?'الفريق الغامض':'المافيا','Mafia'),['mafia_boss','mafia']],
-    [discussionText('القرية','Village'),null],
-    [discussionText('المستقلون','Independents'),['jester','serial_killer','survivor']]
-  ];
-  return '<div class="role-preview team-catalog">'+groups.map(([title,keys])=>{
-    const members=visible.filter(([key])=>keys?keys.includes(key):!groups.some(([,ids])=>ids?.includes(key)));
-    return `<section class="team-picks"><h3>${title}</h3>${members.map(card=>`<div class="team-pick">${roleCard(...card)}<button class="inspect-role" type="button" aria-label="${discussionText('تكبير بطاقة','View card')} ${escapeHtml(card[2])}" onclick="previewHomeRole('${card[0]}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg></button></div>`).join('')}</section>`;
-  }).join('')+'</div>';
-}
-function setupPanel(roles){
-  if(setupStep===1)return `${setupTabs()}${automaticGameSettings()}<h2>${discussionText('اختر طريقة اللعب','Choose how to play')}</h2><p class="muted" data-no-translate>${discussionText('اختر تشكيلة جاهزة لتصل مباشرة إلى المراجعة، أو خصّص الأدوار يدويًا.','Choose a ready preset to review it immediately, or customize roles manually.')}</p>${presetButtons()}${discussionSettings()}<details class="advanced-settings" data-disclosure-key="setup-counts"><summary data-no-translate>${discussionText('خيارات متقدمة: الأعداد والتحقيق','Advanced: counts and investigations')}</summary><div class="settings">${settingRow('عدد المافيا / Mafia', 'mafiaCount', mafiaCount, 1, 8)}${settingRow('عدد المحققين / Detectives', 'detectiveCount', detectiveCount, 0, 8)}${settingRow('إجمالي أسئلة كل محقق / Total questions per detective', 'detectiveQuestions', detectiveQuestions, 1, 5)}<p data-no-translate>${discussionText('سؤال واحد في كل جولة حتى انتهاء العدد المحدد.','One question per round until the selected total is reached.')}</p></div></details><div class="actions setup-choice-actions"><button class="btn" onclick="setSetupStep(2)" data-no-translate>${discussionText('تخصيص الأدوار','Customize roles')}</button><button class="btn red" onclick="setSetupStep(3)" data-no-translate>${discussionText('مراجعة وبدء','Review and start')} ←</button></div>`;
-  if(setupStep===2)return `${setupTabs()}<div class="voting-setting" data-no-translate><h3>خصوصية التصويت</h3><div class="voting-mode-options"><button class="btn" aria-pressed="${!enabledRoles.public_voting}" onclick="setVotingVisibility(false)">🔒 سري</button><button class="btn" aria-pressed="${!!enabledRoles.public_voting}" onclick="setVotingVisibility(true)">👁 علني</button></div><p class="muted">${enabledRoles.public_voting?'بعد إعلان النتيجة اضغط على عدد الأصوات لعرض أسماء المصوّتين.':'تظهر الأعداد بعد إعلان النتيجة فقط، وأسماء المصوّتين مخفية.'}</p></div><h3 class="role-picker-title">اضغط للاختيار أو العدسة للتفاصيل</h3>${setupRoleCards(roles)}<div class="actions"><button class="btn" onclick="setSetupStep(1)">رجوع</button><button class="btn red" onclick="setSetupStep(3)">التالي</button></div>`;
-  const killStart=Number.isFinite(+enabledRoles.mafia_kill_start_round)?+enabledRoles.mafia_kill_start_round:1;
-  const killLabel=killStart===0?'مغلق':`من الليلة ${killStart}`;
-  return `${setupTabs()}<h3 class="role-picker-title" data-no-translate>${discussionText("الأدوار المختارة — من الأكثر عددًا للأقل","Selected roles — highest count first")}</h3><p class="muted" data-no-translate>${discussionText("اضغط الكرت لقلبه وقراءة خصائصه ومهامه.","Tap a card to flip it and read its abilities and tasks.")}</p>${setupRoleCards(roles,true)}<button class="btn" onclick="setSetupStep(2)" data-no-translate>${discussionText("تعديل الأدوار","Edit roles")}</button>${setupSummary(roles,false)}<details class="advanced-settings" data-disclosure-key="setup-rules"><summary data-no-translate>${discussionText('تعديل القواعد والمؤقت','Rules and timer')}</summary><div class="rule-grid"><button class="rule-chip ${enabledRoles.kids_mode?'on':''}" onclick="toggleOption('kids_mode')">🧒 وضع الأطفال: ${enabledRoles.kids_mode?'مفعّل':'ملغي'}</button><div class="rule-chip kill-range ${killStart>0?'on':''}"><button onclick="changeMafiaKillStart(-1)" aria-label="تقليل ليلة بدء الاغتيال">−</button><span>🌙 اغتيال المافيا<br><b>${killLabel}</b></span><button onclick="changeMafiaKillStart(1)" aria-label="زيادة ليلة بدء الاغتيال">+</button></div><button class="rule-chip ${enabledRoles.godfather_innocent?'on':''}" onclick="toggleGodfatherReveal()">🕵️ العرّاب: ${enabledRoles.godfather_innocent?'يظهر بريئًا':'ينكشف مافيا'}</button><button class="rule-chip ${enabledRoles.reveal_dead_roles?'on':''}" onclick="toggleOption('reveal_dead_roles')">🎭 كشف دور الميت: ${enabledRoles.reveal_dead_roles?'نعم':'لا'}</button><button class="rule-chip ${enabledRoles.allow_no_vote?'on':''}" onclick="toggleOption('allow_no_vote')">✋ عدم التصويت: ${enabledRoles.allow_no_vote?'مسموح':'ممنوع'}</button><button class="rule-chip ${enabledRoles.full_trial?'on':''}" onclick="toggleOption('full_trial')">⚖️ المحاكمة: ${enabledRoles.full_trial?'كاملة':'تصويت مباشر'}</button><button class="rule-chip on" onclick="cycleTimer()">⏱️ المؤقت: ${phaseDuration} ثانية</button><button class="rule-chip ${soundEnabled?'on':''}" onclick="toggleSound()">${soundEnabled?'🔊':'🔇'} الصوت</button><button class="rule-chip ${enabledRoles.mafia_no_repeat?'on':''}" onclick="toggleOption('mafia_no_repeat')" data-no-translate>🔪 منع تكرار اغتيال نفس الشخص ليلتين: ${enabledRoles.mafia_no_repeat?'نعم':'لا'}</button><button class="rule-chip ${enabledRoles.doctor_no_repeat?'on':''}" onclick="toggleOption('doctor_no_repeat')" data-no-translate>🩺 منع تكرار حماية نفس الشخص ليلتين: ${enabledRoles.doctor_no_repeat?'نعم':'لا'}</button></div></details><div class="preference-status" id="prefsStatus">تم حفظ الإعدادات تلقائيًا ✓</div>${enabledRoles.kids_mode?'<div class="status">🧒 لعب بسيط: الفريق الغامض، الحارس، المحقق والأصدقاء فقط.</div>':''}${roles.valid?`<div class="status" data-no-translate>${discussionText(game.players.length<2?'بانتظار لاعبين على الأقل لبدء المباراة.':'✓ عدد الأدوار مناسب للاعبين.',game.players.length<2?'Waiting for at least two players.':'✓ Role counts fit the players.')}</div>`:`<div class="status wait">⚠️ اخترت ${roles.selectedTotal} دورًا ويوجد ${game.players.length} لاعبين فقط</div>`}<button class="btn red wide" ${game.players.length<2||!roles.valid?'disabled':''} onclick="startGame()" data-no-translate>${discussionText("توزيع الأدوار وبدء اللعبة","Deal roles and start game")}</button>`;
 }
 
 // Keep the QR local and reuse it across lobby updates.
@@ -1902,9 +2065,7 @@ function renderHostContent() {
   if (game.phase === 'lobby') {
     const roles = roleDistribution();
     const joinUrl = `${location.origin}/game.html?room=${game.code}`;
-    $('#app').innerHTML = `${phaseBar()}<div class="lobby-invite-strip"><div><b>${discussionText("اجمع اللاعبين","Invite your players")}</b><span>${discussionText("أرسل رابط الغرفة لأصحابك","Share the room link with your friends")}</span></div><button class="btn" onclick="shareRoom()">${discussionText("مشاركة الدعوة","Share invite")} ↗</button></div>${lobbyPaneTabs()}<div class="grid host-lobby" data-pane="${lobbyPane}"><aside class="lobby-side"><div class="card hero lobby-join"><div class="lobby-join-details"><span class="resume-eyebrow">دعوة إلى المباراة</span><div class="code">${game.code}</div><p class="muted">امسح الباركود للدخول مباشرة</p></div><button class="room-qr-trigger" type="button" onclick="openRoomQr()" aria-label="${discussionText('تكبير باركود دخول الغرفة','Enlarge room join QR code')}"><img class="qr" width="240" height="240" src="${roomQrSource(joinUrl)}" alt="" aria-hidden="true"><span>${discussionText('اضغط لتكبير الباركود','Tap to enlarge the QR code')}</span></button><div class="actions center"><button class="btn" onclick="shareRoom()">↗ مشاركة الغرفة</button><button class="btn" onclick="joinHostSeat()">العب مع أصحابك</button><button class="btn" onclick="fillBots()">🤖 إضافة بوتات</button><button class="btn" onclick="showModeration()">🛡️ الإدارة</button>${delegatedHostMode?'<button class="btn" onclick="toggleDelegatedHost()">👤 العودة لدوري</button>':''}</div></div><div class="card lobby-players"><div class="toolbar"><h2>اللاعبون (${game.players.length})</h2><span class="connection-count">${game.players.filter((p)=>p.connected||p.isBot).length} جاهز</span></div>${lobbyPlayers()}</div></aside><section class="card setup-card" data-step="${setupStep}">${setupPanel(roles)}</section></div>`;
-    return;
-    $('#app').innerHTML = `<div class="grid host-lobby"><div><div class="card hero"><div class="code">${game.code}</div><img class="qr" src="${roomQrSource(joinUrl)}" alt="QR code"><p class="muted">امسح الباركود للدخول مباشرة / Scan to join</p></div><div class="card"><h2>اللاعبون / Players (${game.players.length})</h2><div class="players">${playerList()}</div></div></div><div class="card"><h2>إعداد القيم / Game setup</h2><div class="settings">${settingRow('عدد المافيا / Mafia', 'mafiaCount', mafiaCount, 1, 8)}${settingRow('عدد المحققين / Detectives', 'detectiveCount', detectiveCount, 0, 8)}${settingRow('إجمالي أسئلة كل محقق / Total questions per detective', 'detectiveQuestions', detectiveQuestions, 1, 5)}<p data-no-translate>${discussionText('سؤال واحد في كل جولة حتى انتهاء العدد المحدد.','One question per round until the selected total is reached.')}</p></div><h3 class="role-picker-title">كشف زعيم المافيا / Godfather investigation</h3><div class="role-preview boss-setting">${godfatherRevealCard()}</div><h3 class="role-picker-title">اضغط البطاقة لتفعيلها أو إلغائها</h3><div class="role-preview">${roleCard('mafia', '👑', 'المافيا والعرّاب', roles.mafia, true)}${roleCard('doctor', '🩺', 'الطبيب', roles.doctor)}${roleCard('detective', '🕵️', 'المحقق', roles.detectives)}${roleCard('framed_citizen', '🕶️', 'المواطن المشبوه', roles.framedCitizen)}${roleCard('tracker','🦉','المتعقّب',roles.tracker)}${roleCard('survivor','🛡️','الناجي',roles.survivor)}${roleCard('judge','⚖️','القاضي',roles.judge)}${roleCard('switcher','🔄','المبدّل',roles.switcher)}${roleCard('lawyer', '⚖️', 'المحامي', roles.lawyer)}${roleCard('jailer', '🔐', 'السجّان', roles.jailer)}${roleCard('vigilante', '🎯', 'القناص', roles.vigilante)}${roleCard('witch', '🧪', 'الساحرة', roles.witch)}${roleCard('serial_killer', '🩸', 'القاتل المتسلسل', roles.serialKiller)}${roleCard('jester', '🃏', 'المهرج', roles.jester)}${roleCard('revealer','📡','الكاشف',roles.revealer)}${roleCard('cupid', '💘', 'كيوبيد', roles.cupid)}${roleCard('escort', '🚫', 'المعطّل', roles.escort)}${roleCard('citizen', '🏘️', 'المواطن', roles.citizens, true)}</div>${roles.valid ? '<p class="muted">الأدوار الملغية تتحول تلقائياً إلى مواطنين.</p>' : `<div class="status wait">⚠️ اخترت ${roles.selectedTotal} كرتاً ويوجد ${game.players.length} لاعبين فقط. ألغِ بعض الكروت.</div>`}<button class="btn red wide" ${game.players.length < 2 || !roles.valid ? 'disabled' : ''} onclick="startGame()">توزيع الأدوار وبدء الليل / Start game</button></div></div>`;
+    $('#app').innerHTML = `${phaseBar()}${lobbyPaneTabs()}<div class="grid host-lobby" data-pane="${lobbyPane}"><aside class="lobby-side"><div class="card hero lobby-join"><div class="lobby-join-details"><span class="resume-eyebrow">دعوة إلى المباراة</span><div class="code">${game.code}</div><p class="muted">امسح الباركود للدخول مباشرة</p></div><button class="room-qr-trigger" type="button" onclick="openRoomQr()" aria-label="${discussionText('تكبير باركود دخول الغرفة','Enlarge room join QR code')}"><img class="qr" width="240" height="240" src="${roomQrSource(joinUrl)}" alt="" aria-hidden="true"><span>${discussionText('اضغط لتكبير الباركود','Tap to enlarge the QR code')}</span></button><div class="actions center"><button class="btn" onclick="shareRoom()">↗ مشاركة الغرفة</button><button class="btn" onclick="joinHostSeat()">العب مع أصحابك</button><button class="btn" onclick="fillBots()">🤖 إضافة بوتات</button><button class="btn" onclick="showModeration()">🛡️ الإدارة</button>${delegatedHostMode?'<button class="btn" onclick="toggleDelegatedHost()">👤 العودة لدوري</button>':''}</div></div><div class="card lobby-players"><div class="toolbar"><h2>اللاعبون (${game.players.length})</h2><span class="connection-count">${game.players.filter((p)=>p.connected||p.isBot).length} جاهز</span></div>${lobbyPlayers()}</div></aside><section class="studio" data-no-translate data-step="${setupStep}">${setupPanel(roles)}</section></div>`;
     return;
   }
   if (game.phase === 'paused') {
@@ -1992,9 +2153,6 @@ function winnerTitle() {
   if (game.winner === 'serial_killer') return '🩸 فاز القاتل المتسلسل';
   if (game.winner === 'survivor') return `🛡️ فاز الناجي${game.winnerPlayer ? `: ${escapeHtml(nameOf(game.winnerPlayer))}` : ''}`;
   return `🏘️ فازت القرية${game.survivorWinner?` · 🛡️ وفاز الناجي ${escapeHtml(nameOf(game.survivorWinner))} معها`:''}`;
-}
-function settingRow(label, key, value, min, max) {
-  return `<div class="setting"><h3>${label}</h3><div class="step"><button aria-label="تقليل" onclick="changeSetting('${key}',-1,${min},${max})">−</button><span class="number">${value}</span><button aria-label="زيادة" onclick="changeSetting('${key}',1,${min},${max})">+</button></div></div>`;
 }
 function changeSetting(key, amount, min, max) {
   if (key === 'mafiaCount') mafiaCount = Math.min(max, Math.max(min, mafiaCount + amount));
@@ -2314,9 +2472,13 @@ function renderVerdict(){
 }
 
 function recruitmentSettings(){
-  const active=enabledRoles.mafia_recruitment===true;
-  const all=enabledRoles.mafia_recruit_all_roles===true;
-  return `<section class="voting-setting" data-no-translate><h3>${discussionText('🤝 ليلة الخيانة','🤝 Betrayal Night')}</h3><button class="btn ${active?'gold':''}" aria-pressed="${active}" onclick="toggleOption('mafia_recruitment')">${discussionText(active?'مفعّلة':'مطفّية',active?'Enabled':'Disabled')}</button><p>${discussionText('الرئيس يختار التجنيد بدل الاغتيال مرة بالقيم. للمستهدف 30 ثانية يقبل أو يرفض، والمحاولة تستهلك الاغتيال حتى لو فشلت.','The boss may recruit once instead of killing. The target has 30 seconds to respond. The attempt replaces the kill even if it fails.')}</p>${active?`<h4>${discussionText('تجنيد كل الأدوار','Recruit all roles')}</h4><button class="btn ${all?'gold':''}" aria-pressed="${all}" onclick="toggleOption('mafia_recruit_all_roles')">${discussionText(all?'مفعّل':'ملغي',all?'Enabled':'Disabled')}</button><p>${discussionText(all?'يشمل كل الأدوار خارج المافيا. دور المتجنّد ينتقل بالقرعة لمواطن عادي حي ويبدأ استخدام قدرته الليلة التالية؛ إذا ما فيه مواطن يختفي الدور.':'المواطن العادي فقط يقدر ينضم.','Only ordinary citizens can join.')}</p><p class="muted">${discussionText('التجنيد يقوّي المافيا؛ راجع التشكيلة قبل البداية.','Recruitment strengthens the Mafia; review the lineup before starting.')}</p>`:''}</section>`;
+  const t=discussionText,e=enabledRoles,active=!!e.mafia_recruitment;
+  const note=e.mafia_kill_start_round===0?t('التجنيد يتطلب تفعيل الاغتيال.','Enable kills for recruitment.'):
+    e.mafia_recruit_all_roles?t('الدور ينتقل بالقرعة لمواطن حي من الليلة التالية.','Role passes to a random living citizen next night, or disappears if none remain.'):
+    t('المواطن العادي فقط.','Ordinary citizens only.');
+  return setupBox(setupSwitch('mafia_recruitment',t('ليلة الخيانة','Betrayal Night')),
+    active&&setupSwitch('mafia_recruit_all_roles',t('تجنيد كل الأدوار','Recruit all roles')),
+    active&&'<p>'+note+' '+t('عرض بدل الاغتيال لمرة، والرد خلال 30 ثانية.','One offer replaces a kill. Reply within 30 seconds.')+'</p>');
 }
 function recruitmentOfferCard(){
   const offer=game.me.recruitmentOffer;
@@ -2865,7 +3027,6 @@ function renderWithNotices(content,controller=false) {
   }
 }
 async function readyAutomaticPhase(){try{game=await api({action:'readyPhase',code:game.code,id:playerId,playerToken,hostToken});renderPlayer();}catch{alert('تعذر تأكيد الجاهزية، حاول مجددًا.');}}
-function automaticGameSettings(){return `<section class="voting-setting"><h3>إدارة المباراة</h3><div class="voting-mode-options"><button class="btn" aria-pressed="${!enabledRoles.automatic_game}" onclick="setAutomaticGame(false)">يدوي بالمضيف</button><button class="btn" aria-pressed="${!!enabledRoles.automatic_game}" onclick="setAutomaticGame(true)">تلقائي بدون مضيف</button></div>${enabledRoles.automatic_game?`<p>بعد آخر اختيار تنتقل المرحلة تلقائيًا. بالنهار يؤكد الجميع انتهاء النقاش.</p><div class="voting-mode-options"><button class="btn" aria-pressed="${enabledRoles.action_deadline!==false}" onclick="setActionDeadline(true)">بمهلة</button><button class="btn" aria-pressed="${enabledRoles.action_deadline===false}" onclick="setActionDeadline(false)">انتظار الجميع</button></div>`:''}</section>`;}
 let automaticSetupPending=false;
 async function setAutomaticGame(value){
  if(automaticSetupPending)return;
@@ -2991,7 +3152,6 @@ function enhanceJourney(controller){
     const statusHtml=playerStepStatus();
     if(statusHtml){const holder=document.createElement('div');holder.innerHTML=statusHtml;const status=holder.firstElementChild;status.id='playerStepStatus';document.querySelector('#app .phase-bar').insertAdjacentElement('afterend',status);}
   }
-  document.querySelectorAll('.setup-tabs button').forEach((button,index)=>{if(index+1===setupStep)button.setAttribute('aria-current','step');});
   paintActionFeedback();updatePhaseTimer();
   queueVoteResultPreview();
 }
@@ -3017,7 +3177,8 @@ function renderHost(){
   const lists=['.morning-roster .players','.morning-history .timeline','.morning-results','.grid>:nth-child(2)'];
   const offsets=sameRound?lists.map(selector=>app.querySelector(selector)?.scrollTop||0):[];
   renderWithNotices(renderHostContent,true);
-  enhanceJourney(true);setupTableView(app,true);if(game?.phase==='lobby'&&!enabledRoles.kids_mode)document.querySelector('#app button[onclick="startGame()"]')?.insertAdjacentHTML('beforebegin',recruitmentSettings());mountHostProgress();
+  enhanceJourney(true);setupTableView(app,true);mountHostProgress();
+  refreshStudio();
   app.dataset.hostRound=JSON.stringify([game.code,game.matchId,game.phase,game.round]);
   // Keep compact layout local to the rendered page, never to a later player view.
   if(app.querySelector(':scope > .host-progress')&&['night','reveal','vote','nomination','verdict','trial','paused'].includes(game.phase)){
@@ -3051,29 +3212,20 @@ function mountHostProgress() {
   hostProgressObserver?.disconnect();
   const app = document.querySelector('#app');
   const lobby = game?.phase === 'lobby';
+  if(lobby){
+    app.append(lobbyDock());updateHostProgress();
+    return;
+  }
   const actions = {reveal:'beginNight',night:'resolveNight',day:'startVote',nomination:'resolveVote',trial:'advanceVerdict',verdict:'resolveVote',vote:'resolveVote',paused:'togglePause'};
-  const handler = lobby ? (setupStep < 3 ? 'setSetupStep(' + (setupStep + 1) + ')' : 'startGame()') : actions[game?.phase] ? "hostAction('" + actions[game.phase] + "')" : '';
-  const scope = app.querySelector(lobby ? '.setup-card' : '.hero');
-  const primary = [...(scope?.querySelectorAll('button') || [])].find(button => !button.closest('.setup-tabs') && button.getAttribute('onclick') === handler);
+  const handler = actions[game?.phase] ? "hostAction('" + actions[game.phase] + "')" : '';
+  const scope = app.querySelector('.hero');
+  const primary = [...(scope?.querySelectorAll('button') || [])].find(button => button.getAttribute('onclick') === handler);
   if (!primary) return;
   const dock = document.createElement('nav');
   dock.className = 'host-progress';
-  if(lobby)dock.classList.add('setup-dock');
   dock.setAttribute('aria-label', discussionText('متابعة إعداد ومراحل المباراة','Game setup and phase controls'));
   dock.innerHTML = '<div class="host-progress-info" data-no-translate><strong id="hostProgressTitle"></strong><span id="hostProgressStatus" role="status"></span></div><div class="host-progress-actions"></div>';
   const controls = dock.querySelector('.host-progress-actions');
-  if (lobby && setupStep > 1) {
-    const back = document.createElement('button');
-    back.type = 'button';back.className = 'btn host-progress-back';
-    back.textContent = discussionText('رجوع','Back');
-    back.setAttribute('data-no-translate','');
-    back.setAttribute('onclick', 'setSetupStep(' + (setupStep - 1) + ')');
-    controls.append(back);
-    // The dock is the single place for setup navigation.
-    for (const button of scope.querySelectorAll('button')) {
-      if (button !== primary && !button.closest('.setup-tabs') && button.getAttribute('onclick') === 'setSetupStep(' + (setupStep - 1) + ')') button.remove();
-    }
-  }
   primary.dataset.progressPrimary = '';
   primary.setAttribute('aria-describedby','hostProgressStatus');
   controls.append(primary);
@@ -3089,9 +3241,10 @@ function updateHostProgress() {
   let title = phaseName(), status = '';
   if(game.phase==='day')title=discussionText('التصويت','Voting');
   if (game.phase === 'lobby') {
-    title = discussionText(['','١ من ٣ · إعداد المباراة','٢ من ٣ · اختيار الأدوار','٣ من ٣ · جاهزية المباراة'][setupStep],['','1 of 3 · Game setup','2 of 3 · Select roles','3 of 3 · Ready to play'][setupStep]);
-    const roles = roleDistribution();
-    status = game.players.length < 2 ? discussionText('بانتظار لاعبين — ' + game.players.length + ' من ٢', 'Waiting for players — ' + game.players.length + ' of 2') : !roles.valid ? discussionText('الأدوار أكثر من اللاعبين؛ قلّل الأدوار.','Too many roles; reduce the selection.') : discussionText(game.players.length + ' لاعبين · جاهزين لإعداد المباراة',game.players.length + ' players · Ready for setup');
+    const roles=roleDistribution(), count=game.players.length, t=discussionText;
+    title=t('اللاعبون','Players')+' · '+count;
+    status=count<2?t('بانتظار لاعبين','Need two players'):!roles.valid?t('قلّل الأدوار بمقدار ','Remove roles: ')+(roles.selectedTotal-count):
+      t('مافيا ','Mafia ')+roles.mafia+' · '+t('محقق ','Detective ')+roles.detectives;
   } else if (game.phase === 'reveal') {
     status = discussionText('أكد دوره ' + (game.roleReadyCount || 0) + ' من ' + game.players.length,(game.roleReadyCount || 0) + ' of ' + game.players.length + ' roles confirmed');
   } else if (game.phase === 'paused') {
