@@ -4,10 +4,6 @@ async function routeMessages(context:RoomRouteContext) {
       // Server-side authorization: only living Mafia members can read or write this channel.
       if (!me?.alive || !mafiaRole(me.role)) return out({ error: "UNAUTHORIZED" }, 403);
       if (!(room.phase === "day" || room.phase === "night" || (room.phase === "paused" && ["day", "night"].includes(room.enabled_roles?.paused_phase)))) return out({ error: "INVALID_ACTION" }, 400);
-      // Team identities stay sealed for a new recruit until the next night.
-      const phase=room.phase==='paused'?room.enabled_roles?.paused_phase:room.phase;
-      if(phase==='day' && roleState(me).recruited && roleState(me).recruitedRound===room.round)
-        return out({error:'UNAUTHORIZED'},403);
       const channel = "mafia";
       if (action === "sendMessage") {
         if (roleState(me).muted === true) return out({ error: "MUTED" }, 403);

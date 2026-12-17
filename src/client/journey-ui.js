@@ -230,15 +230,21 @@ function voteSummaryCard(expanded=false) {
 }
 let votePreviewTimer, voteFoldTimer, votePreviewKey='';
 const votePreviewsSeen=new Set();
-function queueVoteResultPreview(){
+function voteResultPreviewKey(){
  const summary=game?.voteSummary;
- if(!summary||['vote','nomination','verdict','finished','lobby','paused'].includes(game.phase))return;
- const key=[game.code,game.matchId,summary.round,summary.phase].join(':');
+ if(!summary||['vote','nomination','verdict','finished','lobby','paused'].includes(game.phase))return '';
+ // The previous vote stays available on demand at dawn without interrupting private results or chat.
+ if(game.phase==='day'&&summary.round<game.round)return '';
+ return [game.code,game.matchId,summary.round,summary.phase].join(':');
+}
+function queueVoteResultPreview(){
+ const key=voteResultPreviewKey();
+ if(!key)return;
  if(votePreviewsSeen.has(key)||votePreviewKey===key)return;
  votePreviewKey=key;clearTimeout(votePreviewTimer);
  const show=()=>{
   if(votePreviewKey!==key)return;
-  if(!game?.voteSummary||[game.code,game.matchId,game.voteSummary.round,game.voteSummary.phase].join(':')!==key||['vote','nomination','verdict','finished','lobby'].includes(game.phase)){votePreviewKey='';return;}
+  if(voteResultPreviewKey()!==key){votePreviewKey='';return;}
   if(document.getElementById('eliminationEffect')||document.getElementById('victoryEffect')||document.querySelector('.game-sheet')){votePreviewTimer=setTimeout(show,600);return;}
   votePreviewsSeen.add(key);votePreviewKey='';
   openSheet('نتائج التصويت',voteSummaryCard(true));

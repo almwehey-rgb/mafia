@@ -108,5 +108,36 @@ try {
       assert.equal((await call('resolveVote',host)).phase,'night');
     }
   }
+  // Use the real dawn payload and the same read-receipt route on both phones.
+  for(const seat of [citizen,boss]){
+    const phone=await browser.newPage({serviceWorkers:'block',viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+    await phone.route('**/*',handleRoute);
+    await phone.goto('https://mafia.test/game.html');
+    const state=await call('state',seat);
+    assert.equal(state.me.unreadNoticeIds.length,1);
+    await phone.evaluate(({state,seat})=>{playerId=seat.id;playerToken=seat.playerToken;game=state;renderPlayer();},{state,seat});
+    assert.equal(await phone.locator('.seat-chat-shortcut').count(),1);
+    assert.doesNotMatch(await phone.innerText('#app'),/انضممت للمافيا|انضمّ لاعب/);
+    const read=phone.waitForResponse(r=>r.url().includes('mafia-room')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='readNotices',{timeout:6000});
+    await phone.tap('.seat-private.new-result');
+    assert.ok((await read).ok());
+    const detail=await phone.innerText('.private-day');
+    if(seat===citizen){
+      assert.match(detail,/انضممت للمافيا/);
+      assert.ok(detail.includes('لاعب '+boss.id));
+      assert.ok(!detail.includes('لاعب '+detective.id));
+    }else assert.ok(detail.includes('انضمّ لاعب '+citizen.id+' لفريقكم'));
+    assert.deepEqual((await call('state',seat)).me.unreadNoticeIds,[]);
+    await phone.tap('.hide-private');
+    await phone.tap('.seat-chat-shortcut');
+    await phone.locator('#chatText').waitFor({timeout:5000});
+    if(seat===citizen){
+      await phone.fill('#chatText','رسالة من العضو الجديد');
+      await phone.tap('#chatSend');
+    }
+    await phone.getByText('رسالة من العضو الجديد',{exact:true}).waitFor({timeout:5000});
+    await phone.close();
+  }
+  console.log('PASS: immediate private roster, per-seat notices and recruit-to-boss chat at dawn');
   console.log('PASS: same citizen, two nights, immediate private receipt, conversion visible only at dawn');
 }finally{await browser.close();await db.close();}

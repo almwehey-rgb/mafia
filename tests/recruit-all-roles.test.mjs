@@ -8,7 +8,13 @@ async function offerAccept(f){let r=await f.call('offerRecruitment',{...auth('b'
 async function dawn(f){f.advance(30000);const r=await f.call('resolveNight',f.host);assert.equal(r.status,200,JSON.stringify(r.body));return r;}
 
 test('every non-mafia role may accept, becomes mafia and passes its card privately to one living citizen',async()=>{
- for(const role of roles){const f=setup(role);await offerAccept(f);await dawn(f);assert.equal(f.players[0].role,'mafia',role);const recipients=f.players.filter(p=>p.role===role);assert.equal(recipients.length,1,role);const recipient=recipients[0];assert.equal(recipient.role_state.roleReadyRound,3,role);assert.equal(recipient.role_state.inheritedRole.role,role);const view=(await f.call('state',auth(recipient.id))).body;assert.equal(view.me.roleAbilityReady,false);for(const p of f.players.filter(p=>p.id!==recipient.id)){const publicView=(await f.call('state',auth(p.id))).body;assert.equal(publicView.me?.inheritedRole,undefined,role);}}
+ for(const role of roles){const f=setup(role);await offerAccept(f);await dawn(f);assert.equal(f.players[0].role,'mafia',role);const recipients=f.players.filter(p=>p.role===role);assert.equal(recipients.length,1,role);const recipient=recipients[0];assert.equal(recipient.role_state.roleReadyRound,3,role);assert.equal(recipient.role_state.inheritedRole.role,role);const view=(await f.call('state',auth(recipient.id))).body;assert.equal(view.me.roleAbilityReady,false);
+ assert.equal(view.me.mafiaTeam,undefined,role);
+ const member=(await f.call('state',auth('a'))).body.me;
+ assert.deepEqual(member.mafiaTeam?.map(x=>x.id).sort(),['a','b'],role);
+ assert.equal(member.roleAbilityReady,true,role);
+ assert.equal((await f.call('messages',auth('a'))).status,200,role);
+ for(const p of f.players.filter(p=>p.id!==recipient.id)){const publicView=(await f.call('state',auth(p.id))).body;assert.equal(publicView.me?.inheritedRole,undefined,role);}}
 });
 
 test('only living citizens are drawn; no candidate safely removes the former role',async()=>{
@@ -18,6 +24,8 @@ test('only living citizens are drawn; no candidate safely removes the former rol
 
 test('spent card charges remain spent and the old player’s private results and moderation never transfer',async()=>{
  const f=setup('witch');f.players[0].role_state={ack:true,life:false,poison:true,warnings:[{reason:'private'}],muted:true,trackerResults:[{secret:'old'}]};f.players[2].role_state={ack:true,warnings:[{reason:'own'}],muted:false};await offerAccept(f);await dawn(f);const recipient=f.players.find(p=>p.role==='witch');assert.equal(recipient.role_state.life,false);assert.equal(recipient.role_state.poison,true);assert.equal(recipient.role_state.trackerResults,undefined);assert.deepEqual(recipient.role_state.warnings,[{reason:'own'}]);assert.equal(recipient.role_state.muted,false);assert.deepEqual(f.players[0].role_state.warnings,[{reason:'private'}]);assert.equal(f.players[0].role_state.muted,true);
+ assert.equal((await f.call('messages',auth('a'))).status,200);
+ assert.equal((await f.call('sendMessage',{...auth('a'),text:'hello'})).body.error,'MUTED');
  const g=setup('judge');g.players[0].role_state.judgeUsed=true;await offerAccept(g);await dawn(g);assert.equal(g.players.find(p=>p.role==='judge').role_state.judgeUsed,true);
  const h=setup('revealer');h.players[0].role_state.mafiaCountResult={count:2,round:1};await offerAccept(h);await dawn(h);const reveal=h.players.find(p=>p.role==='revealer');assert.equal(reveal.role_state.revealerUsed,true);assert.equal(reveal.role_state.mafiaCountResult,undefined);
 });

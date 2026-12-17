@@ -3223,8 +3223,16 @@ function privateDayContent(){
   if(me.inheritedRole)info+='<p>'+ (me.roleAbilityReady?t('انتقلت لك البطاقة بقدراتها المتبقية','You inherited the remaining abilities'):t('تبدأ قدرتك الليلة التالية بعد التأكيد','Available next night after confirmation'))+'</p>';
   if(!game.recruitmentReveal){
     const outcome=me.recruitment?.outcome;
-    if(outcome)info+='<p>'+escapeHtml(me.recruitment.targetName||'')+' · '+(outcome==='joined'?t('تم التجنيد','Recruited'):t('لم يتم التجنيد','Not recruited'))+'</p>';
-    else if(me.recruitmentResult)info+='<p>'+(me.recruitmentResult.joined?t('انضممت للمافيا','You joined the Mafia'):t('بقيت على دورك','You kept your role'))+'</p>';
+    if(mafiaRoleClient(role)&&(me.recruitmentResult?.joined||(me.recruited&&outcome==='joined'))){
+      info+='<p><strong>'+t('انضممت للمافيا','You joined the Mafia')+'</strong></p>';
+      const allies=(me.mafiaTeam||[]).filter(p=>p.id!==me.id).map(p=>
+        '<bdi>'+escapeHtml(p.name)+'</bdi>'+(p.alive===false?t(' (خارج المباراة)',' (out)'):''));
+      if(allies.length)info+='<p>'+t('فريقك','Your team')+' · '+allies.join(t('، ',', '))+'</p>';
+    }else if(outcome==='joined'){
+      const name='<bdi>'+escapeHtml(me.recruitment.targetName||'')+'</bdi>';
+      info+='<p><strong>'+t('انضمّ '+name+' لفريقكم',name+' joined your team')+'</strong></p>';
+    }else if(outcome)info+='<p>'+escapeHtml(me.recruitment.targetName||'')+' · '+t('لم يتم التجنيد','Not recruited')+'</p>';
+    else if(me.recruitmentResult)info+='<p>'+t('بقيت على دورك','You kept your role')+'</p>';
   }
   if(role==='judge'&&me.judgeUsed)info+='<p>'+t('استُخدمت قدرتك لحسم التعادل','Your tie break was used')+'</p>';
   if(role==='mafia_boss'&&me.promotedBoss)info+='<p>'+t('أصبحت زعيم المافيا','You are now Mafia Boss')+'</p>';
@@ -3614,15 +3622,21 @@ function voteSummaryCard(expanded=false) {
 }
 let votePreviewTimer, voteFoldTimer, votePreviewKey='';
 const votePreviewsSeen=new Set();
-function queueVoteResultPreview(){
+function voteResultPreviewKey(){
  const summary=game?.voteSummary;
- if(!summary||['vote','nomination','verdict','finished','lobby','paused'].includes(game.phase))return;
- const key=[game.code,game.matchId,summary.round,summary.phase].join(':');
+ if(!summary||['vote','nomination','verdict','finished','lobby','paused'].includes(game.phase))return '';
+ // The previous vote stays available on demand at dawn without interrupting private results or chat.
+ if(game.phase==='day'&&summary.round<game.round)return '';
+ return [game.code,game.matchId,summary.round,summary.phase].join(':');
+}
+function queueVoteResultPreview(){
+ const key=voteResultPreviewKey();
+ if(!key)return;
  if(votePreviewsSeen.has(key)||votePreviewKey===key)return;
  votePreviewKey=key;clearTimeout(votePreviewTimer);
  const show=()=>{
   if(votePreviewKey!==key)return;
-  if(!game?.voteSummary||[game.code,game.matchId,game.voteSummary.round,game.voteSummary.phase].join(':')!==key||['vote','nomination','verdict','finished','lobby'].includes(game.phase)){votePreviewKey='';return;}
+  if(voteResultPreviewKey()!==key){votePreviewKey='';return;}
   if(document.getElementById('eliminationEffect')||document.getElementById('victoryEffect')||document.querySelector('.game-sheet')){votePreviewTimer=setTimeout(show,600);return;}
   votePreviewsSeen.add(key);votePreviewKey='';
   openSheet('نتائج التصويت',voteSummaryCard(true));

@@ -853,8 +853,9 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
       charges: ["vigilante", "witch"].includes(me.role) ? roleState(me) : undefined,
       questionsUsed: me.role === "detective" ? selected(me).length : undefined,
       questionLimit: me.role === "detective" ? limit : undefined,
-      mafiaTeam: mafiaRole(me.role) && !["lobby", "reveal", "finished"].includes(room.phase) && !(room.phase === "paused" && settings.paused_phase === "reveal") && !((room.phase !== "night" && !(room.phase === "paused" && settings.paused_phase === "night")) && roleState(me).recruited === true && roleState(me).recruitedRound === room.round)
-        ? players.filter((x) => mafiaRole(x.role) && ((room.phase === "night" || (room.phase === "paused" && settings.paused_phase === "night")) || !(roleState(x).recruited === true && roleState(x).recruitedRound === room.round))).map((x) => ({ id: x.id, name: x.name, role: x.role, alive: x.alive })) : undefined,
+      // Recruitment only changes the stored role when dawn commits successfully.
+      mafiaTeam: mafiaRole(me.role) && !["lobby", "reveal", "finished"].includes(room.phase) && !(room.phase === "paused" && settings.paused_phase === "reveal")
+        ? players.filter((x) => mafiaRole(x.role)).map((x) => ({ id: x.id, name: x.name, role: x.role, alive: x.alive })) : undefined,
       leaderElection: mafiaRole(me.role) && room.enabled_roles?.leader_election?.pending === true,
       leaderVote: mafiaRole(me.role) ? (room.enabled_roles?.leader_election?.former ? room.enabled_roles.leader_election.votes?.[me.id] : roleState(me).leaderVote) || null : undefined,
       leaderFormer: mafiaRole(me.role) ? room.enabled_roles?.leader_election?.former : undefined,
@@ -1712,10 +1713,6 @@ async function routeMessages(context:RoomRouteContext) {
       // Server-side authorization: only living Mafia members can read or write this channel.
       if (!me?.alive || !mafiaRole(me.role)) return out({ error: "UNAUTHORIZED" }, 403);
       if (!(room.phase === "day" || room.phase === "night" || (room.phase === "paused" && ["day", "night"].includes(room.enabled_roles?.paused_phase)))) return out({ error: "INVALID_ACTION" }, 400);
-      // Team identities stay sealed for a new recruit until the next night.
-      const phase=room.phase==='paused'?room.enabled_roles?.paused_phase:room.phase;
-      if(phase==='day' && roleState(me).recruited && roleState(me).recruitedRound===room.round)
-        return out({error:'UNAUTHORIZED'},403);
       const channel = "mafia";
       if (action === "sendMessage") {
         if (roleState(me).muted === true) return out({ error: "MUTED" }, 403);

@@ -61,7 +61,7 @@ const cases=[
  ['judge',{judgeUsed:true},'حسم التعادل'],
  ['witch',{charges:{life:false,poison:true}},'جرعة الحياة'],
  ['mafia_boss',{promotedBoss:true},'أصبحت زعيم'],
- ['mafia',{recruitment:{outcome:'joined',targetName:'سالم'}},'تم التجنيد'],
+ ['mafia',{recruitment:{outcome:'joined',targetName:'سالم'}},'انضمّ سالم لفريقكم'],
  ['doctor',{recruitmentResult:{joined:false}},'بقيت على دورك'],
  ['switcher',{roleSwapNotice:{success:true,round:2}},'تم تبديل'],
  ['jester',{inheritedRole:{role:'jester',round:2,confirmed:true},roleAbilityReady:false},'بعد التأكيد']

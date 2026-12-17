@@ -72,6 +72,52 @@ for(const phase of ['day','night']){
 }
 await page.evaluate(()=>{make('day','mafia');delete game.me.mafiaTeam;game.me.recruited=true;renderPlayer()});
 assert.equal(await chat.count(),0);
+for(const [index,role] of ['mafia','mafia_boss','mafia'].entries()){
+ const recruit=index===0;
+ await page.evaluate(({index,role,recruit})=>{
+  make('day',role);
+  game.matchId='joined-'+index;
+  game.me.mafiaTeam=game.players.slice(0,3);
+  game.me.recruited=recruit;
+  game.me.recruitment={outcome:'joined',targetName:game.players[recruit?0:2].name};
+  game.me.recruitmentResult=recruit?{joined:true}:undefined;
+  renderPlayer();
+ },{index,role,recruit});
+ const inbox=page.locator('.seat-private.new-result');
+ assert.ok(await inbox.isVisible());
+ assert.ok(await chat.isVisible());
+ assert.doesNotMatch(await page.innerText('#app'),/انضممت للمافيا|انضمّ عمر|فريقك/);
+ await inbox.tap();
+ const sheet=await page.innerText('.private-day');
+ if(recruit){
+  assert.match(sheet,/انضممت للمافيا/);
+  assert.match(sheet,/نورة/);
+  assert.match(sheet,/عمر/);
+  assert.doesNotMatch(sheet,/فاطمة/);
+ }else assert.match(sheet,/انضمّ عمر لفريقكم/);
+ await page.tap('.hide-private');
+ await page.evaluate(()=>renderPlayer());
+ assert.equal(await inbox.count(),0);
+ await chat.tap();
+ await page.locator('#chatText').waitFor();
+ await page.click('.close-sheet');
+}
+await page.evaluate(()=>{
+ make('night','citizen');
+ game.matchId='previous-vote';
+ game.voteSummary={phase:'vote',round:1,counts:[]};
+ renderPlayer();
+ game.phase='day';
+ renderPlayer();
+});
+await page.waitForTimeout(600);
+assert.equal(await page.locator('.game-sheet').count(),0);
+await page.getByRole('button',{name:'نتائج التصويت',exact:true}).tap();
+assert.match(await page.innerText('.game-sheet'),/الجولة 1/);
+await page.click('.close-sheet');
+await page.evaluate(()=>{game.phase='night';game.round=3;game.voteSummary.round=2;renderPlayer()});
+await page.locator('.game-sheet').waitFor();
+assert.match(await page.innerText('.game-sheet'),/الجولة 2/);
 assert.deepEqual(errors,[]);
 console.log('PASS choice styles, day and night chat, independent unread state and role gating');
 }finally{await browser.close()}

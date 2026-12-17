@@ -55,6 +55,9 @@ test('Acceptance converts at dawn, updates investigation/team, suppresses all Ma
  assert.equal(target.me.recruitmentOffer.bossId,undefined);
  assert.equal((await f.call('answerRecruitment',{...auth('a'),target:'ACCEPT'})).status,200);
  assert.equal(f.players[0].role,'citizen');
+ assert.equal((await publicState(f,'a')).body.me.mafiaTeam,undefined);
+ for(const action of ['messages','sendMessage'])assert.equal((await f.call(action,{...auth('a'),text:'hello'})).status,403);
+ assert.ok((await publicState(f,'b')).body.me.mafiaTeam.every(p=>p.id!=='a'));
  for(const id of ['b','c','d',null]){
   const state=(await publicState(f,id)).body;
   assert.equal(state.me?.recruitmentOffer,undefined);assert.equal(state.recruitmentReveal,undefined);assert.equal(state.enabledRoles.recruitment_state,undefined);
@@ -64,11 +67,26 @@ test('Acceptance converts at dawn, updates investigation/team, suppresses all Ma
  assert.equal((await f.call('resolveNight',f.host)).status,409);
  const morning=await resolve(f);assert.equal(f.players[0].role,'mafia');assert.equal(f.players[0].role_state.recruited,true);assert.equal(morning.lastEvent,'recruitment_attempted');assert.deepEqual(morning.lastDeaths,[]);
  const detective=(await publicState(f,'c')).body;assert.equal(detective.me.investigationResults[0].result,'مافيا');
- const recruit=(await publicState(f,'a')).body;assert.equal(recruit.me.mafiaTeam,undefined);assert.equal(recruit.me.recruitment.outcome,'joined');
- for(const action of ['messages','sendMessage'])assert.equal((await f.call(action,{...auth('a'),text:'hello'})).status,403);
- const oldTeam=(await publicState(f,'b')).body;assert.ok(oldTeam.me.mafiaTeam.every(player=>player.id!=='a'));
- f.rooms[0].phase='night';assert.equal((await publicState(f,'a')).body.me.mafiaTeam.length,3);
+ const recruit=(await publicState(f,'a')).body;
+ assert.equal(recruit.me.recruitment.outcome,'joined');
+ assert.deepEqual(recruit.me.mafiaTeam?.map(p=>p.id).sort(),['a','b','bot']);
+ for(const id of ['b','bot'])assert.deepEqual((await publicState(f,id)).body.me.mafiaTeam,recruit.me.mafiaTeam);
+ for(const id of ['c','d',null])assert.equal((await publicState(f,id)).body.me?.mafiaTeam,undefined);
+ assert.equal((await f.call('sendMessage',{...auth('a'),text:'hello'})).status,200);
+ assert.ok((await f.call('messages',auth('b'))).body.messages.some(m=>m.author_id==='a'&&m.content==='hello'));
+ assert.equal((await f.call('sendMessage',{...auth('bot'),text:'welcome'})).status,200);
+ assert.ok((await f.call('messages',auth('a'))).body.messages.some(m=>m.content==='welcome'));
+ assert.equal((await f.call('messages',auth('d'))).status,403);
+ f.rooms[0].phase='paused';f.rooms[0].enabled_roles.paused_phase='day';
  assert.equal((await f.call('messages',auth('a'))).status,200);
+ f.rooms[0].phase='vote';
+ assert.deepEqual((await publicState(f,'a')).body.me.mafiaTeam,recruit.me.mafiaTeam);
+ for(const id of ['a','bot'])assert.equal((await f.call('messages',auth(id))).status,400);
+ f.rooms[0].phase='night';f.rooms[0].round++;
+ assert.deepEqual((await publicState(f,'a')).body.me.mafiaTeam,recruit.me.mafiaTeam);
+ assert.equal((await f.call('messages',auth('a'))).status,200);
+ assert.equal((await f.call('act',{...auth('a'),target:'bot'})).status,400);
+ assert.equal((await f.call('act',{...auth('a'),target:'d'})).status,200);
  f.rooms[0].phase='day';
  assert.equal((await publicState(f,'d')).body.me.recruitment,undefined);
  f.rooms[0].phase='finished';assert.equal((await publicState(f,'d')).body.recruitmentReveal.outcome,'joined');
@@ -86,6 +104,8 @@ test('Refusal, timeout and a special role consume the attempt without killing or
   f.advance(30001);const r=await f.call('resolveNight',f.host);assert.equal(r.status,200,JSON.stringify(r.body));
   assert.equal(f.players[0].role,kind==='special'?'doctor':'citizen');assert.deepEqual(r.body.lastDeaths,[]);
   assert.equal((await publicState(f,'b')).body.me.recruitment.outcome,'failed');
+  assert.equal((await publicState(f,'a')).body.me.mafiaTeam,undefined);
+  assert.equal((await f.call('messages',auth('a'))).status,403);
   assert.equal(r.body.lastEvent,'recruitment_attempted');
  }
  assert.deepEqual(views[0].me.recruitment,views[2].me.recruitment);
@@ -109,6 +129,8 @@ test('Other night effects can kill the target or block recruitment without resto
   if(effect==='block'){f.players[2].role='escort';f.players[2].action_target='b';}
   if(effect==='expel')f.players[0].alive=false;
   await resolve(f);assert.equal(f.players[0].role,'citizen');assert.equal(f.rooms[0].enabled_roles.recruitment_state.joined,false);
+  assert.equal((await publicState(f,'a')).body.me.mafiaTeam,undefined);
+  assert.equal((await f.call('messages',auth('a'))).status,403);
   assert.ok(!f.rooms[0].last_event.includes('mafia_kill'));
  }
 });
