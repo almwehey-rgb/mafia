@@ -1,10 +1,10 @@
 {
-  "release": "a9e94ee639e6a71b",
+  "release": "1fa0e0ea4ad88c0c",
   "versions": {
     "/admin-qr.js": "9bd94d9c74e96f3a",
     "/admin-remote.js": "11e25b39f8f6ecdd",
     "/admin.js": "06106f01722106e8",
-    "/app-v64.css": "db6f3d94df5e4211",
+    "/app-v64.css": "d2e23df55d745c7b",
     "/compact-live.css": "428059f3b9a120ee",
     "/controls.css": "b3fddddb218ed8fb",
     "/controls.js": "3f3652e34186ec11",
@@ -16,7 +16,7 @@
     "/experience.css": "6c79de8c32179d81",
     "/feature-loader.js": "99a0332c0b60b905",
     "/game.js": "c0cd0650135f652e",
-    "/host-morning.css": "604bfee112d7bd65",
+    "/host-morning.css": "154e3bb7a58be341",
     "/landscape.css": "aa8da94e569ac4a7",
     "/large-type.css": "198c9311172b22f6",
     "/layout-refresh.css": "184497c534c3e93a",

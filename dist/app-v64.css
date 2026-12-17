@@ -3549,6 +3549,60 @@ body main #app .morning-aside .timeline .timeline-item span{color:var(--desk-sub
 body #app .investigation-result .investigation-verdict{font-size:clamp(18px,4.7vw,28px)!important;line-height:1.65;text-wrap:balance}
 body #app .investigation-result .investigated-name{color:inherit!important}
 
+/* Expand the two host columns together on landscape tablets. Keep the TV layout independent. */
+@media (min-width:960px) and (min-height:720px) and (orientation:landscape){
+ body:has(#app:not(.table-view)>.morning-host) main.shell{
+   width:min(97vw,1680px)!important;max-width:none!important;
+   padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))!important;
+   padding-bottom:22px!important
+ }
+ body main #app:not(.table-view) .morning-host .morning-discussion:has(.discussion-panel:not(.draw-in-progress)){
+   flex:1 0 auto;display:flex;flex-direction:column
+ }
+ body main #app:not(.table-view) .morning-discussion>.discussion-panel:not(.draw-in-progress){
+   flex:1!important;display:grid!important;align-content:space-evenly;gap:clamp(8px,1.6dvh,20px) 16px;
+   padding:clamp(14px,2.3dvh,30px)!important
+ }
+ body main #app:not(.table-view) .morning-main .discussion-panel:has(.discussion-clock){
+   grid-template-rows:1fr 1fr;align-content:stretch
+ }
+ body main #app:not(.table-view) .morning-main .discussion-panel>.discussion-clock{
+   --diameter:clamp(110px,min(21dvh,14vw),220px);
+   width:var(--diameter)!important;height:var(--diameter)!important;
+   font-size:calc(var(--diameter)*.25)!important
+ }
+ body main #app:not(.table-view) .morning-main .discussion-panel:has(.discussion-clock)>:is(h2,.discussion-order){align-self:end;font-size:clamp(17px,2.4dvh,24px)!important}
+ body main #app:not(.table-view) .morning-main .discussion-panel>:is(.discussion-speaker,.turns-button){align-self:start}
+ body main #app:not(.table-view) .morning-main .discussion-panel>.discussion-speaker{font-size:clamp(26px,4.6dvh,48px)!important}
+ body main #app:not(.table-view) .morning-main .discussion-panel .bot-discussion-feed summary{font-size:clamp(16px,2.2dvh,22px)!important}
+ body main #app:not(.table-view) .morning-main .discussion-panel .actions button.btn,
+ body main #app:not(.table-view) .morning-aside #voteSummaryNotice button{font-size:clamp(15px,2dvh,20px)!important;min-height:clamp(46px,6.6dvh,70px)!important}
+ body main #app:not(.table-view) .morning-main .host-progress .btn{min-height:clamp(52px,7dvh,76px)!important}
+ body main #app:not(.table-view) .morning-aside:not(:has(.morning-history[open])) .morning-roster[open]{flex:1 1 auto!important}
+ body main #app:not(.table-view) .morning-aside .morning-roster[open] .players{
+   flex:1;align-content:stretch;grid-auto-rows:minmax(min-content,1fr);gap:clamp(8px,1.5dvh,18px)!important
+ }
+ body main #app:not(.table-view) .morning-seat{font-size:clamp(16px,2.3dvh,24px);gap:12px}
+ body main #app:not(.table-view) .morning-seat .seat-number{width:2.2em;height:2.2em}
+ body main #app:not(.table-view) .morning-aside details:is(.morning-roster,.morning-history){padding:clamp(10px,1.6dvh,18px)!important}
+}
+
+@media (min-width:960px) and (min-height:720px) and (orientation:landscape){
+ body main #app:not(.table-view) .morning-discussion .bot-discussion-feed{margin:0}
+ body main #app:not(.table-view) .morning-discussion .bot-discussion-lines{max-height:clamp(80px,calc(48dvh - 268px),230px);overflow:auto;overscroll-behavior:contain}
+ body main #app:not(.table-view) .morning-main .discussion-panel:has(.bot-discussion-feed[open]){
+   gap:6px 10px;padding:12px!important;grid-template-rows:1fr 1fr auto auto
+ }
+ body main #app:not(.table-view) .morning-main .discussion-panel:has(.bot-discussion-feed[open]) .discussion-clock{--diameter:clamp(88px,13dvh,150px)}
+ body main #app:not(.table-view) .morning-main .discussion-panel:has(.bot-discussion-feed[open]) .discussion-speaker{font-size:24px!important}
+}
+@media (min-width:960px) and (min-height:720px) and (orientation:landscape) and (max-height:820px), (min-width:960px) and (min-height:720px) and (orientation:landscape) and (max-width:1199px){
+ body main #app:not(.table-view) .morning-main .discussion-panel:has(.discussion-clock){gap:6px 10px;padding:12px!important}
+ body main #app:not(.table-view) .morning-main .discussion-panel>.discussion-speaker{font-size:25px!important}
+ body main #app:not(.table-view) .morning-main .discussion-panel .actions{margin-top:2px!important}
+ body main #app:not(.table-view) .morning-main .discussion-panel .actions button.btn{min-height:44px!important;font-size:14px!important}
+}
+
 /* Shared surfaces and controls for the room, ballot and review. */
 body{--night-paper:#17171c;--night-ink:#fff5df;--night-muted:#c7c0b7;--night-gold:#efc47e;--night-line:#3b3835;--night-soft:#211f20;--night-fill:linear-gradient(110deg,#cc9d59,#f4d392)}
 body.light{--night-paper:#fff;--night-ink:#22202a;--night-muted:#56515a;--night-gold:#794916;--night-line:#dcd4c8;--night-soft:#f8f4ee}
