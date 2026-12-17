@@ -170,6 +170,50 @@ function syncRoomUtilityActions(){
 }
 document.addEventListener('DOMContentLoaded',()=>{syncRoomUtilityActions();new MutationObserver(syncRoomUtilityActions).observe(document.body,{childList:true,subtree:true})});
 document.addEventListener('DOMContentLoaded',()=>{const style=document.createElement('style');style.textContent='.phase-bar .lobby-exit{display:none!important}';document.head.append(style)},{once:true});
-document.addEventListener('DOMContentLoaded',()=>{const menu=document.querySelector('.utility-menu');if(!menu)return;menu.open=false;document.addEventListener('pointerdown',event=>{if(!menu.contains(event.target))menu.open=false});document.addEventListener('keydown',event=>{if(event.key==='Escape'&&menu.open&&!event.defaultPrevented){menu.open=false;menu.querySelector('summary')?.focus()}})},{once:true});
+document.addEventListener('DOMContentLoaded',()=>{
+ const menu=document.querySelector('.utility-menu');
+ if(!menu)return;
+ const summary=menu.querySelector('summary'),options=menu.querySelector('.utility-options');
+ menu.open=false;
+ let dismissing=false;
+ const close=()=>{
+  menu.open=false;
+  if(menu.contains(document.activeElement))summary.focus({preventScroll:true});
+ };
+ // Touch hit testing may snap a tap just outside the panel to a nearby button.
+ const inside=event=>menu.contains(event.target)&&[summary,options].some(node=>{
+  const r=node.getBoundingClientRect();
+  return event.clientX>=r.left&&event.clientX<=r.right&&event.clientY>=r.top&&event.clientY<=r.bottom;
+ });
+ document.addEventListener('pointerdown',event=>{
+  dismissing=false;
+  if(!menu.open||inside(event))return;
+  dismissing=true;
+  event.preventDefault();
+  event.stopPropagation();
+  close();
+ },true);
+ document.addEventListener('pointercancel',()=>{dismissing=false},true);
+ // Consume the dismissal click, so it cannot select a target or leave the room.
+ document.addEventListener('click',event=>{
+  const swallow=dismissing&&event.detail>0;
+  dismissing=false;
+  if(!swallow&&(!menu.open||menu.contains(event.target)))return;
+  event.preventDefault();
+  event.stopPropagation();
+  close();
+ },true);
+ document.addEventListener('focusin',event=>{
+  if(menu.open&&!menu.contains(event.target))menu.open=false;
+ },true);
+ document.addEventListener('keydown',event=>{
+  dismissing=false;
+  if(!menu.open||event.defaultPrevented||!['Escape','ArrowLeft','ArrowRight'].includes(event.key))return;
+  event.preventDefault();
+  event.stopPropagation();
+  menu.open=false;
+  summary.focus({preventScroll:true});
+ },true);
+},{once:true});
 document.addEventListener('DOMContentLoaded',fitCompactHeaderControls,{once:true});
 })();

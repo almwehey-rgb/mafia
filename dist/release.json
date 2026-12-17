@@ -1,5 +1,5 @@
 {
-  "release": "9c0eb6668650fa2c",
+  "release": "ac61d551d4dd0293",
   "versions": {
     "/admin-qr.js": "9bd94d9c74e96f3a",
     "/admin-remote.js": "11e25b39f8f6ecdd",
@@ -7,7 +7,7 @@
     "/app-v64.css": "9b6a5d64682cbdfa",
     "/compact-live.css": "428059f3b9a120ee",
     "/controls.css": "b3fddddb218ed8fb",
-    "/controls.js": "f2e3c8cc1238fb06",
+    "/controls.js": "bc3594404b540762",
     "/device-link.js": "65a2e4a373439b87",
     "/device-tools.css": "9b49199408d190ef",
     "/device-tools.js": "d65ac172330045d1",
