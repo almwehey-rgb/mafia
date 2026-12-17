@@ -320,3 +320,22 @@ body main.shell #app:not(:has(>.seat-nav))>.discussion-panel:has(.seat-private) 
 body main.shell #app:not(:has(>.seat-nav))>.discussion-panel:has(.seat-private)~.player-day-status:not(.hero){display:none!important}
 body main.shell #app .personal-role-reveal:has(.role-swap-notice) .role-swap-notice{font-size:14px!important;margin:2px!important;padding:3px 6px!important}
 body main.shell #app .personal-role-reveal .role-presentation:has([data-view=details])~.role-acknowledge .seat-flip{visibility:hidden}
+
+/* Round labels stay attached to old findings, including on a night with no new result. */
+body .game-sheet .private-result .private-verdict[hidden]{display:none!important}
+body .game-sheet .private-result .private-verdict{padding:8px 12px;line-height:1.4}
+.private-verdict small{display:block;font-size:13px;color:var(--desk-sub)}
+.private-verdict .investigation-verdict{flex:none;font-size:16px!important;padding:5px 9px}
+body .game-sheet .private-result+.seat-pager{margin-top:8px}
+@media(max-height:500px) and (min-width:600px){
+ body main.shell #app:has(>.seat-nav)>.card.seat-ballot.seat-targets{
+  display:grid!important;grid-template-columns:minmax(146px,25%) 1fr;gap:10px;padding:6px!important;align-items:center
+ }
+ body main.shell #app:has(>.seat-nav) .seat-ballot .ballot-head{
+  display:flex;flex-direction:column;align-items:stretch;gap:6px;padding:0!important
+ }
+ body main.shell #app:has(>.seat-nav) .seat-ballot .seat-grid{
+  grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0!important
+ }
+}
+body main.shell #app:not(:has(>.seat-nav))>.seat-private{max-width:420px;margin:4px auto}

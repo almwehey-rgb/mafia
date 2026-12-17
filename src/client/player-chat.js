@@ -248,12 +248,17 @@ function investigationPanel(){
   const t=discussionText,me=game.me,tracker=me.role==='tracker';
   if(!tracker&&me.role!=='detective')return '';
   const entries=(tracker?me.trackerResults:me.investigationResults)||[];
-  const results=entries.filter(r=>r.round===game.round&&(tracker?typeof r.attacked==='boolean':['مافيا','بريء'].includes(r.result)));
-  return `<section class="private-result"><h3>${tracker?t('نتيجة التتبّع','Tracking'):t('نتيجة الفحص','Investigation')} · ${t('الجولة','Round')} ${game.round}</h3>${results.map(r=>{
+  // An open night can only show completed rounds, even with a stale payload.
+  const lastDawn=game.round-(game.phase==='night'?1:0);
+  const results=entries.filter(r=>Number.isInteger(r?.round)&&r.round>0&&r.round<=lastDawn&&
+    (tracker?typeof r.attacked==='boolean':['مافيا','بريء'].includes(r.result))).sort((a,b)=>b.round-a.round);
+  const empty=results[0]?.round===lastDawn?'':lastDawn<1?t('النتيجة عند إعلان الصباح','Results at dawn'):
+    t('لا توجد نتيجة للجولة','No result for round')+' '+lastDawn;
+  return `<section class="private-result"><h3>${tracker?t('نتيجة التتبّع','Tracking'):t('نتيجة الفحص','Investigation')}</h3>${empty?'<p>'+empty+'</p>':''}${results.map(r=>{
     const hit=tracker?r.attacked:r.result==='مافيا';
     const verdict=tracker?(hit?t('نفّذ هجومًا','Attacked'):t('لم ينفّذ هجومًا','No attack')):(hit?t('مافيا','Mafia'):t('بريء','Innocent'));
-    return `<article class="private-verdict ${hit?'hit':'clear'}"><bdi class="investigated-name">${escapeHtml(r.name)}</bdi><b class="investigation-verdict">${verdict}</b></article>`;
-  }).join('')||'<p>'+t('لا توجد نتيجة لهذه الجولة','No result this round')+'</p>'}</section>`;
+    return `<article class="private-verdict ${hit?'hit':'clear'}"><div><small>${t('الجولة','Round')} ${r.round}</small><bdi class="investigated-name">${escapeHtml(r.name)}</bdi></div><b class="investigation-verdict">${verdict}</b></article>`;
+  }).join('')}</section>`;
 }
 function privateDayContent(){
   const me=game.me,t=discussionText,role=me.role;
@@ -262,11 +267,11 @@ function privateDayContent(){
   if(swap?.round===game.round)info+='<p>'+ (swap.success?t('تم تبديل بطاقتك','Card swapped'):t('لم يتم التبديل. استُهلكت المحاولة.','Swap failed. Attempt used.'))+'</p>';
   if(me.inheritedRole)info+='<p>'+ (me.roleAbilityReady?t('انتقلت لك البطاقة بقدراتها المتبقية','You inherited the remaining abilities'):t('تبدأ قدرتك الليلة التالية بعد التأكيد','Available next night after confirmation'))+'</p>';
   if(!game.recruitmentReveal)info+=recruitmentNotice();
-  if(role==='revealer'&&me.mafiaCountResult){
+  if(role==='revealer'&&me.mafiaCountResult&&me.mafiaCountResult.round<=game.round-(game.phase==='night'?1:0)){
     const result=me.mafiaCountResult;
     info+='<p>'+t('المافيا الأحياء صباح الجولة','Mafia alive at dawn, round')+' '+escapeHtml(result.round)+' · <b>'+escapeHtml(result.count)+'</b></p>';
   }
-  if(role==='lawyer'||role==='jailer'){
+  if(game.phase==='day'&&(role==='lawyer'||role==='jailer')){
     const jail=role==='jailer';
     if(me.roleAbilityReady===false&&(!jail||me.inheritedRole&&!me.inheritedRole.confirmed)){
       if(!me.inheritedRole)info+='<p>'+t('قدرتك تبدأ الليلة التالية','Available next night')+'</p>';
@@ -280,7 +285,7 @@ function privateDayContent(){
   if(mafiaRoleClient(role)){
     if(mafiaTeamKey())info+='<button class="btn" onclick="viewSeatTeam()">'+t('فريقي والمحادثة','Team and chat')+'</button>';
     else if(chatAllowed())info+='<button class="btn" onclick="openChat()">'+t('محادثة الفريق','Team chat')+'</button>';
-    info+=leaderElectionCard();
+    if(game.phase==='day')info+=leaderElectionCard();
   }
   if(!info)info='<p>'+escapeHtml(roleBrief(role,true).action)+'</p>';
   return `<div class="private-identity"><strong>${escapeHtml(roleLabel(role).split(' / ')[0])}</strong><button class="btn" onclick="viewSeatCard()">${t('بطاقتي','My card')}</button></div><div class="private-status"></div>${info}`;

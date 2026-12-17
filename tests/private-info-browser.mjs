@@ -97,7 +97,8 @@ await page.evaluate(()=>{
  game.me.investigationResults=[{name:'x',round:1,result:'مافيا'},{name:'x',round:2,result:null}];
  openSeatPrivate();
 });
-assert.equal(await page.locator('.investigation-verdict').count(),0);
+assert.equal(await page.innerText('.investigation-verdict'),'مافيا');
+assert.match(await page.innerText('.private-result'),/لا توجد نتيجة للجولة 2/);
 await page.evaluate(()=>{game.me.investigationResults=[{name:'سالم',round:2,result:'بريء'}];renderPlayer()});
 assert.equal(await page.innerText('.investigation-verdict'),'بريء');
 await page.evaluate(()=>window.dispatchEvent(new Event('pagehide')));

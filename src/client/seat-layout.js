@@ -69,14 +69,19 @@ function fillPrivateInfo(box){
   box.limit=limit;
   box.innerHTML=html;
   pageSeatList(box.querySelector('.seat-grid'),'.pick',limit);
-  paintActionFeedback();
+  pageSeatList(box.querySelector('.private-result'),'.private-verdict',limit===4?1:limit===6?2:4);
+  if(swap||game.phase==='day')paintActionFeedback();
 }
 window.addEventListener('resize',()=>{
   const box=document.querySelector('.private-day');
   if(box)syncSeatSheet();
 });
+function canReadSeatInfo(){
+  return game?.me?.alive&&roleAcknowledged()&&!game.pendingShot&&
+    ['day','vote','nomination','trial','verdict','night'].includes(game.phase);
+}
 function openSeatPrivate(){
-  if(game?.phase!=='day'||!game.me?.alive||!roleAcknowledged()||game.pendingShot)return;
+  if(!canReadSeatInfo())return;
   seatSheet(discussionText('معلوماتي الخاصة','My private info'),'<div class="private-day" data-no-translate></div>');
   syncSeatSheet();
 }
@@ -118,10 +123,8 @@ function mountCompactSeat(){
   const team=mafiaTeamKey();
   const count=alivePlayers().length;
   tools.innerHTML=`<button type="button" class="seat-roster-button" onclick="showSeatRoster()">👤 ${t('اللاعبون','Players')} ${count}</button>
-    ${game.phase==='day'?'':`<button type="button" onclick="viewSeatCard()">🎴 ${t('بطاقتي','My card')}</button>`}
     ${game.phase!=='day'&&(team||chatAllowed())?`<button type="button" onclick="${team?'viewSeatTeam()':'openChat()'}">💬 ${team?t('فريقي','Team'):t('محادثة','Chat')}<i class="seat-unread" aria-label="${t('رسائل جديدة','New messages')}" hidden></i></button>`:''}
     <button type="button" onclick="viewSeatMenu()"><span aria-hidden="true">•••</span>${t('المزيد','More')}</button>`;
-  app.querySelector(':scope > .role-reference')?.remove();
   app.querySelector(':scope > .mafia-team-reference')?.remove();
   app.append(tools);
   updateSeatChat();

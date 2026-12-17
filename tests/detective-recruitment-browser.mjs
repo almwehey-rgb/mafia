@@ -66,6 +66,10 @@ try {
     assert.equal(saved.me.investigationResults.some(r=>r.round===round),false);
     assert.equal(await page.locator('.investigation-verdict').count(),0);
     if(round===2) {
+      await page.click('.seat-private');
+      assert.equal(await page.innerText('.investigation-verdict'),'بريء');
+      assert.match(await page.innerText('.private-verdict'),/الجولة 1/);
+      await page.click('.close-sheet');
       const {me}=await call('state',citizen);
       while(Date.now()<me.recruitmentOffer.deadline){
         await call('state',host);
@@ -76,11 +80,16 @@ try {
     await showDetective();
     assert.equal(await page.locator('.investigated-name').count(),0);
     await page.click('.seat-private');
-    assert.equal(await page.locator('.investigated-name').innerText(),'لاعب '+citizen.id);
-    assert.equal(await page.locator('.investigation-verdict').innerText(),round===2?'مافيا':'بريء');
+    assert.equal(await page.locator('.investigated-name').first().innerText(),'لاعب '+citizen.id);
+    assert.equal(await page.locator('.investigation-verdict').first().innerText(),round===2?'مافيا':'بريء');
     assert.equal((await call('state',citizen)).me.role,round===2?'mafia':'citizen');
+    if(round===2)assert.deepEqual(await page.locator('.investigation-verdict').allInnerTexts(),['مافيا','بريء']);
     if(round===1){
       await call('startVote',host);
+      await showDetective();
+      assert.equal(await page.locator('.private-result').count(),0);
+      await page.click('.seat-private');
+      assert.equal(await page.innerText('.investigation-verdict'),'بريء');
       for(const seat of seats)await call('vote',{...seat,target:'SKIP'});
       assert.equal((await call('resolveVote',host)).phase,'night');
     }

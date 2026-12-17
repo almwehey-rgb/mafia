@@ -245,10 +245,9 @@ function renderWithNotices(content,controller=false) {
     const privateDay=!controller&&game?.phase==='day'&&game.me?.alive;
     if((!privateDay||game?.recruitmentReveal)&&!document.getElementById('recruitmentNotice'))app.insertAdjacentHTML('afterbegin',recruitmentNotice());
     if(!controller&&game?.phase==='night'&&game.me?.role!=='citizen'&&game.me?.recruitmentOffer)app.insertAdjacentHTML('afterbegin',recruitmentOfferCard());
-    if(!privateDay&&!controller&&game?.me?.alive&&game.me.inheritedRole)app.insertAdjacentHTML('afterbegin',`<section class="card" role="status" data-no-translate><h2>🎭 ${discussionText('وصلك دور جديد','You received a new role')}</h2><p>${discussionText('بطاقتك الآن','Your card is now')}: <b>${escapeHtml(roleNames[game.me.role]||game.me.role)}</b>. ${game.me.roleAbilityReady?discussionText('قدرتك متاحة حسب قواعد دورك.','Your ability follows your role rules.'):discussionText('تبدأ قدرتك من الليلة التالية بعد تأكيد البطاقة؛ القدرات المستهلكة لا تتجدد.','Your ability starts next night after confirming the card; spent abilities remain spent.')}</p>${game.me.role==='jester'&&!game.me.roleAbilityReady?`<p>${discussionText('إذا خرجت بالتصويت قبل تأكيد البطاقة وبدء الليلة التالية، ما تفوز كمهرّج.','If you are voted out before confirming and the next night starts, you do not win as the Jester.')}</p>`:''}<p>${discussionText('راجع بطاقتك لمعرفة فريقك وشرط الفوز.','Review your card for your team and win condition.')}</p>${game.me.inheritedRole.confirmed?'':`<button class="btn gold" type="button" onclick="acknowledgeRole()">${discussionText('فهمت دوري الجديد','I understand my new role')}</button>`}</section>`);
+    if(!privateDay&&!controller&&game?.phase==='night'&&game.me?.alive&&game.me.inheritedRole)app.insertAdjacentHTML('afterbegin',`<section class="card" role="status" data-no-translate><h2>🎭 ${discussionText('وصلك دور جديد','You received a new role')}</h2><p>${discussionText('بطاقتك الآن','Your card is now')}: <b>${escapeHtml(roleNames[game.me.role]||game.me.role)}</b>. ${game.me.roleAbilityReady?discussionText('قدرتك متاحة حسب قواعد دورك.','Your ability follows your role rules.'):discussionText('تبدأ قدرتك من الليلة التالية بعد تأكيد البطاقة؛ القدرات المستهلكة لا تتجدد.','Your ability starts next night after confirming the card; spent abilities remain spent.')}</p>${game.me.role==='jester'&&!game.me.roleAbilityReady?`<p>${discussionText('إذا خرجت بالتصويت قبل تأكيد البطاقة وبدء الليلة التالية، ما تفوز كمهرّج.','If you are voted out before confirming and the next night starts, you do not win as the Jester.')}</p>`:''}<p>${discussionText('راجع بطاقتك لمعرفة فريقك وشرط الفوز.','Review your card for your team and win condition.')}</p>${game.me.inheritedRole.confirmed?'':`<button class="btn gold" type="button" onclick="acknowledgeRole()">${discussionText('فهمت دوري الجديد','I understand my new role')}</button>`}</section>`);
     updateRecruitmentClock();
     if(!privateDay&&!document.getElementById('leaderElectionCard'))$('#app').insertAdjacentHTML('afterbegin',leaderElectionCard());
-    if(!privateDay&&game?.me?.alive&&game.me.mafiaCountResult&&!document.getElementById('revealerResult')){const result=game.me.mafiaCountResult;$('#app').insertAdjacentHTML('afterbegin',`<section id="revealerResult" class="card" data-no-translate><h3>${discussionText('📡 نتيجة كشف الجولة','📡 Reveal result, round')} ${escapeHtml(result.round)}</h3><p>${discussionText('عدد المافيا الباقين عند إعلان الصباح','Mafia alive at dawn')}: <strong>${escapeHtml(result.count)}</strong></p></section>`);}
     if(!document.getElementById('voteSummaryNotice'))$('#app').insertAdjacentHTML('afterbegin',voteSummaryCard());
     if(!document.getElementById('publicVotesNotice'))$('#app').insertAdjacentHTML('beforeend',publicVotesCard());
     for(const element of app.querySelectorAll('.vote-count-details[data-disclosure-key]'))if(disclosures.has(element.dataset.disclosureKey))element.open=disclosures.get(element.dataset.disclosureKey);
@@ -343,11 +342,8 @@ function renderPlayer(){
   enhanceJourney(false);
   const teamPanels=game?.phase==='day'?'':mafiaTeamPanels();
   if(teamPanels)$('#app').insertAdjacentHTML('afterbegin',teamPanels);
-  if(game?.me?.alive&&roleAcknowledged()&&!['lobby','finished','day'].includes(game.phase)&&!document.querySelector('.personal-role-card')){
-    const bar=document.querySelector('#app .phase-bar');
-    const reference=`<details class="role-reference"><summary>🎴 ${discussionText('مراجعة دوري','Review my role')}</summary>${personalRoleCard(true)}</details>`;
-    if(bar)bar.insertAdjacentHTML('afterend',reference);
-    else $('#app').insertAdjacentHTML('afterbegin',reference);
+  if(game?.phase!=='day'&&canReadSeatInfo()){
+    $('#app .seat-phase')?.insertAdjacentHTML('afterend',privateDayButton());
   }
   if(game?.me?.alive&&!game.pendingShot)mountPlayerTools();
 }

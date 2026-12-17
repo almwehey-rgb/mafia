@@ -77,6 +77,7 @@ for(const [width,height] of [[390,844],[320,568],[430,932],[844,390]]){
  await page.evaluate(()=>{window.api=window.okApi;actionFeedback=null;renderPlayer()});
  assert.equal(await pick('p1').getAttribute('aria-pressed'),'true');
  assert.equal(await page.locator('.personal-role-card').count(),0);
+ await page.click('.seat-private');
  await page.click('[onclick="viewSeatCard()"]');
  assert.equal(await page.locator('.personal-role-card').count(),1);
  await page.click('.close-sheet');

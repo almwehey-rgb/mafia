@@ -48,6 +48,7 @@ try{
   await page.evaluate(()=>{game.me.acknowledged=true;game.me.doctorAvailable=true;game.phase='night';game.round=2;renderPlayer();});
   assert.equal(await page.locator('.personal-role-card.compact').count(),0);
   assert.ok(await page.getByText('من ستحمي الليلة؟').isVisible());
+  await page.click('.seat-private');
   await page.locator('[onclick="viewSeatCard()"]').click();
   assert.equal(await page.locator('.personal-role-card.compact').count(),1);
   await page.locator('.personal-role-card').focus();
@@ -57,6 +58,7 @@ try{
   await page.evaluate(()=>{game.me.role='mafia_boss';renderPlayer();});
   assert.equal(await page.locator('.personal-role-card').count(),0);
   if(await page.locator('#mafiaTeamIntro').count())await page.locator('#mafiaTeamIntro button').click();
+  await page.click('.seat-private');
   await page.locator('[onclick="viewSeatCard()"]').click();
   assert.equal(await page.locator('.personal-role-card img').getAttribute('src'),'/assets/role-cards-v3/mafia_boss-thumb.webp');
   await page.locator('.personal-role-card img').evaluate(img=>img.decode());
