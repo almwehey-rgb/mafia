@@ -148,7 +148,14 @@ async function joinRoom() {
   renderPlayer();
   startPolling(false);
 }
-async function resumeGame(code='') {
+async function resumeGame(code='',button=null) {
+  if(button){
+    const card=button.closest('.return-home');
+    if(!card || card.getAttribute('aria-busy')==='true')return;
+    card.setAttribute('aria-busy','true');
+    for(const action of card.querySelectorAll('.return-options button'))action.disabled=true;
+    button.querySelector('span').textContent=discussionText('جاري الاتصال…','Connecting…');
+  }
   const session=readSavedSession(code);
   const epoch=++pollingEpoch;
   try {

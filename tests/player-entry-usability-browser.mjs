@@ -38,6 +38,7 @@ try{
  await page.goto('https://mafia.test/?room=4242');
  const field=page.locator('#playerName');
  const badge=await page.locator('.join-card .role-badge').innerText();
+ const invitationCode=await page.locator('.join-card input[type=hidden]#roomCode').inputValue();
  await field.fill('نورة');
  const first=page.waitForRequest(r=>r.method()==='POST'&&r.postDataJSON()?.action==='join');
  await field.press('Enter');await first;
@@ -75,7 +76,7 @@ try{
  console.log(result);
  await writeFile(new URL(stage+'.json',dir),JSON.stringify(result,null,2));
  assert.equal(count,1);assert.equal(busy,1);assert.match(error,/الاتصال|اتصالك/);assert.ok(canGoBack&&canResume&&resumed&&result.sameSeat);
- assert.match(badge,/كود الغرفة/);
+ assert.match(badge,/دعوة للعب/);assert.equal(invitationCode,'4242');
  assert.ok(locked);assert.match(missingRoom,/لم نجد الغرفة/);assert.equal(previousRoom,'4242');
  assert.ok(layout.every(v=>v.overflow<=1&&v.targets&&v.gap>=0));assert.deepEqual(errors,[]);
 }finally{release();await browser.close();}
