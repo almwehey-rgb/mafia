@@ -15,14 +15,19 @@ function seatSheetKey(){
 }
 function syncSeatSheet(){
   const sheet=document.querySelector('.game-sheet[data-seat-context]');
-  if(sheet&&sheet.dataset.seatContext!==seatSheetKey())closeSheet();
+  if(!sheet)return;
+  if(sheet.seatContext!==seatSheetKey()||game?.pendingShot){closeSheet();return;}
+  const box=sheet.querySelector('.private-day');
+  if(box)fillPrivateInfo(box);
 }
 function seatSheet(title,contents){
   openSheet(title,contents);
-  document.querySelector('.game-sheet').dataset.seatContext=seatSheetKey();
+  const sheet=document.querySelector('.game-sheet');
+  sheet.dataset.seatContext='';
+  sheet.seatContext=seatSheetKey();
 }
 function pageSeatList(list,selector,limit){
-  if(!compactSeat.matches||!list)return;
+  if(!list||!compactSeat.matches&&!list.closest('.private-day'))return;
   const rows=[...list.querySelectorAll(selector)];
   if(rows.length<=limit)return;
   const t=discussionText,pager=document.createElement('nav');
@@ -42,6 +47,43 @@ function pageSeatList(list,selector,limit){
   pager.firstElementChild.onclick=()=>select(page-1);
   pager.lastElementChild.onclick=()=>select(page+1);
   select(0);
+}
+function hideSeatSecrets(){
+  if(document.querySelector('.game-sheet[data-seat-context]'))closeSheet();
+  if(disclosedCard&&document.querySelector('.personal-role-reveal .personal-role-card')){
+    disclosedCard='';
+    renderPlayer();
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)hideSeatSecrets()});
+window.addEventListener('pagehide',hideSeatSecrets);
+function privateDayButton(){
+  return `<button class="seat-private" type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${discussionText('معلوماتي الخاصة','My private info')}</button>`;
+}
+function fillPrivateInfo(box){
+  const swap=game.phase==='reveal';
+  const html=swap?'<div class="private-status"></div>'+choiceButtons(alivePlayers().filter(p=>p.id!==game.me.id),'switchRoleDuringReveal'):privateDayContent();
+  const limit=innerHeight<=500?4:innerHeight<700?6:10;
+  if(box.html===html&&box.limit===limit)return;
+  box.html=html;
+  box.limit=limit;
+  box.innerHTML=html;
+  pageSeatList(box.querySelector('.seat-grid'),'.pick',limit);
+  paintActionFeedback();
+}
+window.addEventListener('resize',()=>{
+  const box=document.querySelector('.private-day');
+  if(box)syncSeatSheet();
+});
+function openSeatPrivate(){
+  if(game?.phase!=='day'||!game.me?.alive||!roleAcknowledged()||game.pendingShot)return;
+  seatSheet(discussionText('معلوماتي الخاصة','My private info'),'<div class="private-day" data-no-translate></div>');
+  syncSeatSheet();
+}
+function openSwapTargets(){
+  if(game?.phase!=='reveal'||game.me?.role!=='switcher'||game.me.switcherUsed||disclosedCard!==cardAssignment())return;
+  seatSheet(discussionText('تبديل البطاقة مرة واحدة','One-time swap'),'<div class="private-day" data-no-translate></div>');
+  syncSeatSheet();
 }
 function viewSeatCard(){
   if(!game?.me?.alive||!roleAcknowledged())return;
@@ -76,8 +118,8 @@ function mountCompactSeat(){
   const team=mafiaTeamKey();
   const count=alivePlayers().length;
   tools.innerHTML=`<button type="button" class="seat-roster-button" onclick="showSeatRoster()">👤 ${t('اللاعبون','Players')} ${count}</button>
-    <button type="button" onclick="viewSeatCard()">🎴 ${t('بطاقتي','My card')}</button>
-    ${team||chatAllowed()?`<button type="button" onclick="${team?'viewSeatTeam()':'openChat()'}">💬 ${team?t('فريقي','Team'):t('محادثة','Chat')}<i class="seat-unread" aria-label="${t('رسائل جديدة','New messages')}" hidden></i></button>`:''}
+    ${game.phase==='day'?'':`<button type="button" onclick="viewSeatCard()">🎴 ${t('بطاقتي','My card')}</button>`}
+    ${game.phase!=='day'&&(team||chatAllowed())?`<button type="button" onclick="${team?'viewSeatTeam()':'openChat()'}">💬 ${team?t('فريقي','Team'):t('محادثة','Chat')}<i class="seat-unread" aria-label="${t('رسائل جديدة','New messages')}" hidden></i></button>`:''}
     <button type="button" onclick="viewSeatMenu()"><span aria-hidden="true">•••</span>${t('المزيد','More')}</button>`;
   app.querySelector(':scope > .role-reference')?.remove();
   app.querySelector(':scope > .mafia-team-reference')?.remove();
@@ -105,13 +147,6 @@ function mountCompactSeat(){
     if(grids.length>1)seatTabs(main,grids,grids.map(grid=>grid.previousElementSibling.textContent),true);
     for(const grid of grids)installSeatPager(grid);
   }
-  const panel=app.querySelector(':scope > .discussion-panel');
-  if(panel&&main){
-    const label=game.me.role==='lawyer'?t('اختر الحماية','Protect'):t('اختر السجين','Jail');
-    seatTabs(app,[panel,main],[t('النقاش','Discussion'),label]);
-  }
-  const results=app.querySelector(':scope > :is(.investigation-results,.tracker-results)');
-  if(panel&&results)seatTabs(app,[panel,results],[t('النقاش','Discussion'),t('نتيجتي الخاصة','My result')]);
   collectSeatNotes(app);
   app.scrollTop=0;
   scheduleSeatLayout();

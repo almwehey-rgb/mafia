@@ -31,15 +31,14 @@ function personalRoleCard(compact=false) {
 }
 function switcherRevealControls() {
   if (game?.phase !== 'reveal' || game.me?.role !== 'switcher' || game.me?.switcherUsed) return '';
-  const targets=(game.players||[]).filter(player=>player.alive&&player.id!==game.me.id);
-  return `<section class="switcher-reveal"><h2>${discussionText('تبديل قبل بداية اللعب','Switch before the game starts')}</h2><p>${discussionText('اختر لاعبًا حيًا لتبديل بطاقتكما. إذا اخترت لاعبًا من المافيا، تتبدل البطاقتان قبل ظهور أسماء الفريق.','Choose a living player to exchange cards with. If you choose a Mafia player, the exchange happens before the team names appear.')}</p><div class="actions">${targets.map(player=>`<button class="btn" type="button" onclick='switchRoleDuringReveal(${JSON.stringify(player.id)})'>${discussionText('تبديل مع','Swap with')} ${escapeHtml(player.name)}</button>`).join('')}</div><p class="muted">${discussionText('أو اضغط «أبقي دوري» لتثبيت بطاقتك الحالية واستهلاك القدرة.','Or choose “Keep my role” to lock your current card and use up the ability.')}</p></section>`;
+  return `<section class="switcher-reveal"><button type="button" class="btn gold wide" aria-haspopup="dialog" onclick="openSwapTargets()">${discussionText('اختيار لاعب للتبديل','Choose a player to swap with')}</button></section>`;
 }
 function switchRoleDuringReveal(targetId) { return playerAction('act',targetId); }
 function roleReveal() {
   document.querySelector('.player-tools')?.remove();
-  const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. هذه بطاقتك الجديدة؛ أكدها قبل بدء الليل.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
-  const acknowledgeLabel=game.me?.role==='switcher'?discussionText('أبقي دوري بدون تبديل','Keep my role'):discussionText('فهمت دوري','I understand my role');
-  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><small class="seat-flip" data-no-translate>${discussionText('اضغط البطاقة لقلبها وقراءة دورك','Tap your card to flip it and read your role')}</small><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
+  const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. أكّد بطاقتك الجديدة.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
+  const acknowledgeLabel=game.me?.role==='switcher'&&!game.me.switcherUsed?discussionText('أبقي بطاقتي','Keep my role'):discussionText('فهمت دوري','I understand my role');
+  $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><small class="seat-flip" data-no-translate>${discussionText('اضغط البطاقة لقلبها','Tap your card to flip it and read your role')}</small><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
 }
 function mafiaRoleClient(role){return role==='mafia'||role==='mafia_boss'}
 function renderPlayerContent() {
@@ -63,7 +62,7 @@ function renderPlayerContent() {
   if (game.phase === 'reveal') { if (!roleAcknowledged()) roleReveal(); else $('#app').innerHTML = `${phaseBar()}<div class="card hero"><div class="role-title">✅ جاهز</div><p>انتظر بقية اللاعبين ثم يبدأ الليل.</p><div class="counter">${game.roleReadyCount} / ${game.players.length}</div></div>`; return; }
   if (!roleAcknowledged()) { roleReveal(); return; }
   if (game.phase === 'night') renderNight();
-  else if (game.phase === 'day') { renderDay(); $('#app').insertAdjacentHTML('afterbegin', discussionPanel(false)+(['detective','tracker'].includes(me.role)?investigationPanel():'')); }
+  else if (game.phase === 'day') renderDay();
   else if (game.phase === 'trial') renderTrialPlayer();
   else if (game.phase === 'verdict') renderVerdict();
   else renderVote();

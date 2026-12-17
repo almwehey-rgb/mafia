@@ -12,7 +12,8 @@ try{
  await page.locator('#mafiaTeamIntro button').click();assert.equal(await page.locator('#mafiaTeamIntro').count(),0);
  await page.locator('.mafia-team-reference summary').click();assert.ok(await page.locator('.mafia-team-reference').getByText('خالد').isVisible());
  await page.evaluate(()=>renderPlayer());assert.equal(await page.locator('.mafia-team-reference').getAttribute('open'),'');assert.equal(await page.locator('#mafiaTeamIntro').count(),0);
- await page.evaluate(()=>{game.phase='day';renderPlayer();});assert.ok(await page.locator('.mafia-team-reference').getByText('خالد').isVisible());
+ await page.evaluate(()=>{game.phase='day';renderPlayer();});assert.equal(await page.locator('.mafia-team-reference').count(),0);
+ await page.click('.seat-private');await page.click('[onclick="viewSeatTeam()"]');assert.ok(await page.locator('.seat-menu').getByText('خالد').isVisible());
  await page.evaluate(()=>{game.me.role='citizen';delete game.me.mafiaTeam;renderPlayer();});assert.equal(await page.locator('.mafia-team-reference').count(),0);
  await page.evaluate(()=>{game.matchId='match-2';game.phase='night';game.me.role='mafia_boss';game.me.mafiaTeam=[{id:'me',name:'أنا',alive:true},{id:'mate',name:'خالد',alive:true}];renderPlayer();});
  assert.ok(await page.locator('#mafiaTeamIntro').getByText('خالد').isVisible());assert.ok(await page.locator('.mafia-team-reference').count());

@@ -16,7 +16,7 @@ function mountPlayerTools(){
     mountCompactSeat();
     return;
   }
-  const canChat=chatAllowed();
+  const canChat=game.phase!=='day'&&chatAllowed();
   const tools=document.createElement('div');tools.className='player-tools';tools.innerHTML=`${game.me.isHost?'<button type="button" onclick="toggleDelegatedHost()">👑 إدارة الغرفة / Host controls</button>':''}<button type="button" class="seat-roster-button" onclick="showSeatRoster()">👤 اللاعبون / Players</button><button type="button" onclick="openWill()">📜 وصيتي / My will</button>${canChat?`<button type="button" data-chat-button onclick="openChat()">💬 محادثة / Chat ${chatHasUnread()?' 🔴':''}</button>`:''}<button type="button" onclick="openReport()">🚩 إبلاغ المضيف / Report to host</button>`;document.querySelector('#app').appendChild(tools);
 }
 function showSeatRoster(){

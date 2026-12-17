@@ -74,8 +74,10 @@ try {
     }
     assert.equal((await call('resolveNight',host)).phase,'day');
     await showDetective();
+    assert.equal(await page.locator('.investigated-name').count(),0);
+    await page.click('.seat-private');
     assert.equal(await page.locator('.investigated-name').innerText(),'لاعب '+citizen.id);
-    assert.equal(await page.locator('.investigation-verdict').innerText(),round===2?'✕ الفحص كشف صلة بالمافيا':'✓ الفحص ما كشف أي صلة بالمافيا');
+    assert.equal(await page.locator('.investigation-verdict').innerText(),round===2?'مافيا':'بريء');
     assert.equal((await call('state',citizen)).me.role,round===2?'mafia':'citizen');
     if(round===1){
       await call('startVote',host);

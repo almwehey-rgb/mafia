@@ -85,18 +85,18 @@ for(const [width,height] of [[320,568],[390,844],[430,932],[844,390]]){
    await check(name+'paused');
   }
   if(role==='detective'){
-    assert.equal(await page.locator('.investigation-results').isVisible(),false);
-    await page.locator('.seat-switch button').last().click();
+    assert.equal(await page.locator('.investigation-verdict').count(),0);
+    await page.click('.seat-private');
     assert.ok(await page.locator('.investigation-verdict').isVisible());
     await check(name+'result');
-    await page.locator('.seat-switch button').first().click();
+    await page.locator('.close-sheet').click();
   }
   if(role==='lawyer'||role==='jailer'){
-    await page.locator('.seat-switch button').last().click();
+    await page.click('.seat-private');
     await check(name+role+'-targets');
     await page.evaluate(()=>{game.discussion.turnStartedAt=Date.now()-31000;updatePhaseTimer()});
     assert.ok(await page.locator('.seat-grid').isVisible());
-    await page.locator('.seat-switch button').first().click();
+    await page.locator('.close-sheet').click();
     assert.ok(await page.locator('.discussion-clock').isVisible());
   }
  }

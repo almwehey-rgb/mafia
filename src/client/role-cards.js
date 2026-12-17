@@ -10,14 +10,12 @@ function selectRoleView(card,open){
  card.querySelector('.role-details-view').setAttribute('aria-hidden',String(!open));
  if(card.classList.contains('personal-role-card'))personalCardState.open=open;
  if(card.dataset.reviewRole)reviewCardViews.set(card.dataset.reviewRole,open);
- if(open)requestAnimationFrame(()=>syncRoleScrollHint(card));
 }
-function syncRoleScrollHint(card){
- const content=card.querySelector('.personal-card-properties');if(!content)return;
- let hint=card.querySelector('.role-scroll-hint');
- if(!hint){hint=document.createElement('span');hint.className='role-scroll-hint';hint.textContent='مرّر داخل الكرت لبقية الخصائص ↓';card.querySelector('.role-details-view').append(hint);}
- const update=()=>{hint.hidden=content.scrollHeight<=content.clientHeight+3||content.scrollTop+content.clientHeight>=content.scrollHeight-4;};
- content.onscroll=update;update();
+function showRoleGuide(role,personal){
+ if(!Object.hasOwn(roleNames,role)||personal&&game?.me?.role!==role)return;
+ const title=escapeHtml(roleLabel(role).split(' / ')[0]);
+ const body='<div class="role-guide">'+detailedRoleProperties(role,personal)+'</div>';
+ if(personal)seatSheet(title,body);else openSheet(title,body);
 }
 function cardsUseKidsMode(){
  return game?.phase==='lobby' ? enabledRoles.kids_mode===true : game?.enabledRoles?.kids_mode===true;
@@ -59,11 +57,14 @@ function interactiveRoleCard(role, {personal=false, compact=false, image='', ope
  const title=kids?({mafia_boss:'قائد الفريق الغامض',mafia:'الفريق الغامض',doctor:'الطبيب',detective:'المحقق',citizen:'المواطن'}[role]):role==='mafia_boss'?'زعيم المافيا':roleLabel(role).split(' / ')[0];
  const teammates=personal&&mafiaRoleClient(role)?(game.me.mafiaTeam||[]).filter(p=>p.id!==game.me.id):[];
  const teamKey=escapeHtml(`mafia-team-${game?.code}-${game?.matchId}-${game?.me?.id}`);
- const team=personal&&mafiaRoleClient(role)&&Array.isArray(game.me.mafiaTeam)?`<details class="role-allies" data-disclosure-key="${teamKey}" ${mafiaTeamViews.get(teamKey)!==false?'open':''} ontoggle="mafiaTeamViews.set(this.dataset.disclosureKey,this.open)"><summary>زملاؤك في المافيا <small>خاص بفريقك · إظهار / إخفاء</small></summary><div>${teammates.map(p=>`<span>${escapeHtml(p.name)}</span>`).join('')||'<p>أنت عضو المافيا الوحيد</p>'}</div></details>`:'';
+ const team=personal&&game?.phase!=='reveal'&&game?.phase!=='day'&&mafiaRoleClient(role)&&Array.isArray(game.me.mafiaTeam)?`<details class="role-allies" data-disclosure-key="${teamKey}" ${mafiaTeamViews.get(teamKey)!==false?'open':''} ontoggle="mafiaTeamViews.set(this.dataset.disclosureKey,this.open)"><summary>زملاؤك في المافيا <small>خاص بفريقك · إظهار / إخفاء</small></summary><div>${teammates.map(p=>`<span>${escapeHtml(p.name)}</span>`).join('')||'<p>أنت عضو المافيا الوحيد</p>'}</div></details>`:'';
  const teamName=role==='serial_killer'||role==='jester'?'الفريق المستقل':detailedRoleRules[role]?.[0]||'';
  const teamCapsule=personal?`<span class="personal-team-capsule">${escapeHtml(teamName)}</span>`:'';
  const identity=`<header class="role-identity"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(detailedRoleRules[role]?.[0]||'')}</span>${review?`<span class="review-role-count" data-no-translate aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span>`:''}</header>`;
- const article=`<article class="role-reader turning-role ${kids?'kids-role-card':''} ${personal?'personal-role-card':''} ${compact?'compact':''}" ${review?`data-review-role="${role}"`:''} data-view="${open?'details':'image'}" style="--role-art:none" role="button" tabindex="0" aria-label="${label}، اضغط لقلب الكرت" aria-pressed="${open}" onclick="selectRoleView(this,this.dataset.view!=='details')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectRoleView(this,this.dataset.view!=='details')}"><div class="role-turn-inner"><div class="role-image-view" aria-hidden="${open}"><img src="${preview}" ${preview===image?'':`data-full="${image}"`} alt="${label}" width="512" height="768" loading="${reveal?'eager':'lazy'}" fetchpriority="${reveal?'high':'auto'}" decoding="async" onload="roleArtReady(this)" onerror="retryRoleArt(this)"><span class="role-art-label" aria-hidden="true">${escapeHtml(title)}</span>${teamCapsule}${personal?'':'<span class="role-turn-hint">اضغط الكرت لقراءة الدور ↻</span>'}</div><div class="role-details-view" aria-hidden="${!open}">${teamCapsule}<div class="personal-card-properties">${detailedRoleProperties(role,personal)}</div>${personal?'':'<span class="role-turn-hint">مرّر لقراءة المزيد · اضغط للعودة ↻</span>'}</div></div></article>`;
+ const {timing,action,win}=roleBrief(role,personal);
+ const brief=`<div class="personal-card-properties role-brief"><div class="brief-portrait" style="background-image:url('${roleCardAsset(role,!kids,kids)}')"></div><div class="brief-identity"><strong>${escapeHtml(title.replace(/^[^\p{L}]+/u,''))}</strong><span>${escapeHtml(kids&&mafiaRoleClient(role)?'الفريق الغامض':teamName)}</span></div><div class="brief-action"><b>${escapeHtml(timing)}</b><span>${escapeHtml(action)}</span></div><div class="brief-win"><b>الفوز</b><span>${escapeHtml(win)}</span></div></div>`;
+ const guide=`<button type="button" class="brief-guide" aria-haspopup="dialog" onclick="showRoleGuide('${role}',${personal})">التفاصيل</button>`;
+ const article=`<article class="role-reader turning-role ${kids?'kids-role-card':''} ${personal?'personal-role-card':''} ${compact?'compact':''}" ${review?`data-review-role="${role}"`:''} data-view="${open?'details':'image'}" style="--role-art:none" role="button" tabindex="0" aria-label="${label}، اضغط لقلب الكرت" aria-pressed="${open}" onclick="selectRoleView(this,this.dataset.view!=='details')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectRoleView(this,this.dataset.view!=='details')}"><div class="role-turn-inner"><div class="role-image-view" aria-hidden="${open}"><img src="${preview}" ${preview===image?'':`data-full="${image}"`} alt="${label}" width="512" height="768" loading="${reveal?'eager':'lazy'}" fetchpriority="${reveal?'high':'auto'}" decoding="async" onload="roleArtReady(this)" onerror="retryRoleArt(this)"><span class="role-art-label" aria-hidden="true">${escapeHtml(title)}</span>${teamCapsule}${personal?'':'<span class="role-turn-hint">اضغط الكرت لقراءة الدور ↻</span>'}</div><div class="role-details-view" aria-hidden="${!open}">${brief}</div></div></article>${guide}`;
  return `<section class="role-presentation ${review?'review-role-presentation':''}">${personal?article+team:identity+team+article}</section>`;
 }
 let homeGalleryObserver;

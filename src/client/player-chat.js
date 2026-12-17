@@ -68,7 +68,7 @@ async function openChat(){
 function renderChatSheet(result){
  chatCache=[];chatOlderCursor=null;chatHasOlder=false;
  const label=discussionText('🔪 محادثة المافيا الخاصة','🔪 Private Mafia chat');
- openSheet(label,`<div class="chat-toolbar"><button class="btn" data-chat-older data-no-translate onclick="loadOlderChat()">${discussionText('رسائل أقدم','Older messages')}</button><button class="btn" type="button" onclick="stopChatSpeech()">🔇 ${discussionText('إيقاف الصوت','Stop voice')}</button></div><div class="chat-list" tabindex="0" role="region" aria-label="${discussionText('رسائل المحادثة','Chat messages')}" aria-live="polite"></div><p class="chat-status" data-no-translate role="status"></p>${game.me.muted?`<div class="status wait">${discussionText('تم كتمك بواسطة المضيف','You were muted by the host')}</div>`:`<div class="chat-compose"><input class="input" id="chatText" maxlength="240" placeholder="${discussionText('اكتب رسالة','Write a message')}"><button class="btn red" id="chatSend" onclick="sendChat()">${discussionText('إرسال','Send')}</button></div>`}`);
+ seatSheet(label,`<div class="chat-toolbar"><button class="btn" data-chat-older data-no-translate onclick="loadOlderChat()">${discussionText('رسائل أقدم','Older messages')}</button><button class="btn" type="button" onclick="stopChatSpeech()">🔇 ${discussionText('إيقاف الصوت','Stop voice')}</button></div><div class="chat-list" tabindex="0" role="region" aria-label="${discussionText('رسائل المحادثة','Chat messages')}" aria-live="polite"></div><p class="chat-status" data-no-translate role="status"></p>${game.me.muted?`<div class="status wait">${discussionText('تم كتمك بواسطة المضيف','You were muted by the host')}</div>`:`<div class="chat-compose"><input class="input" id="chatText" maxlength="240" placeholder="${discussionText('اكتب رسالة','Write a message')}"><button class="btn red" id="chatSend" onclick="sendChat()">${discussionText('إرسال','Send')}</button></div>`}`);
  updateChatMessages(result);const list=document.querySelector('.chat-list');list.scrollTop=list.scrollHeight;
  document.querySelector('#chatText')?.addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.isComposing){event.preventDefault();sendChat();}});
  startChatPolling();
@@ -244,33 +244,50 @@ function renderNight() {
   $('#app').innerHTML = `<div class="card hero"><div class="role-title">${roleNames[me.role]}</div><p>أغمض عينك وانتظر الصباح.</p></div>`;
 }
 
-function investigationPanel() {
-  if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card tracker-results"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
-  if(game.me?.role!=='detective')return '';
-  const results=(game.me?.investigationResults||[]).filter(r=>r.round===game.round);
-  return `<section class="card investigation-results" data-no-translate aria-label="نتائج التحقيق الخاصة"><header><h2>${discussionText('نتيجة تحقيقك','Your investigation')}</h2><span>${discussionText('خاص بك فقط','Only you can see this')} · ${discussionText('الجولة','Round')} ${game.round}</span></header>${results.map(r=>`<article class="investigation-result ${r.result==='مافيا'?'result-mafia':'result-innocent'}"><strong class="investigated-name">${escapeHtml(r.name)}</strong><b class="investigation-verdict">${r.result==='مافيا'?'✕':'✓'} ${(r.result==='مافيا'?discussionText('الفحص كشف صلة بالمافيا','Appears to be Mafia'):discussionText('الفحص ما كشف أي صلة بالمافيا','Does not appear to be Mafia'))}</b><small>${discussionText('نتيجة الفحص حسب قواعد الغرفة','Investigation result under room rules')}</small></article>`).join('')||`<p class="investigation-empty">${(game.round>detectiveQuestionCount(game.detectiveQuestions)?discussionText('انتهت فرص التحقيق المحددة.','Your investigation rounds are over.'):discussionText('ما عندك نتيجة فحص لهالليلة. قد تكون القدرة معطّلة أو ما تسجّل اختيار.','No result tonight; your ability may have been blocked or no choice was recorded.'))}</p>`}</section>`;
+function investigationPanel(){
+  const t=discussionText,me=game.me,tracker=me.role==='tracker';
+  if(!tracker&&me.role!=='detective')return '';
+  const entries=(tracker?me.trackerResults:me.investigationResults)||[];
+  const results=entries.filter(r=>r.round===game.round&&(tracker?typeof r.attacked==='boolean':['مافيا','بريء'].includes(r.result)));
+  return `<section class="private-result"><h3>${tracker?t('نتيجة التتبّع','Tracking'):t('نتيجة الفحص','Investigation')} · ${t('الجولة','Round')} ${game.round}</h3>${results.map(r=>{
+    const hit=tracker?r.attacked:r.result==='مافيا';
+    const verdict=tracker?(hit?t('نفّذ هجومًا','Attacked'):t('لم ينفّذ هجومًا','No attack')):(hit?t('مافيا','Mafia'):t('بريء','Innocent'));
+    return `<article class="private-verdict ${hit?'hit':'clear'}"><bdi class="investigated-name">${escapeHtml(r.name)}</bdi><b class="investigation-verdict">${verdict}</b></article>`;
+  }).join('')||'<p>'+t('لا توجد نتيجة لهذه الجولة','No result this round')+'</p>'}</section>`;
 }
-function roleSwapBanner(){
-  const notice=game.me?.roleSwapNotice;if(!notice||notice.round!==game.round)return '';
-  return notice.success?`<section class="card role-swap-notice"><h2>🔄 تم تبديل الأدوار</h2><p>بطاقتك الجديدة: <b>${escapeHtml(roleNames[game.me.role]||game.me.role)}</b></p>${notice.leftMafia?'<p>خرجت من فريق المافيا؛ حافظ على سرية المعلومات التي عرفتها عنه.</p>':''}${personalRoleCard(true)}</section>`:`<section class="card role-swap-notice"><h2>🔄 لم يتم التبديل</h2><p>ما تم تبديل الأدوار، وقدرتك استُهلكت.</p></section>`;
+function privateDayContent(){
+  const me=game.me,t=discussionText,role=me.role;
+  let info=investigationPanel();
+  const swap=me.roleSwapNotice;
+  if(swap?.round===game.round)info+='<p>'+ (swap.success?t('تم تبديل بطاقتك','Card swapped'):t('لم يتم التبديل. استُهلكت المحاولة.','Swap failed. Attempt used.'))+'</p>';
+  if(me.inheritedRole)info+='<p>'+ (me.roleAbilityReady?t('انتقلت لك البطاقة بقدراتها المتبقية','You inherited the remaining abilities'):t('تبدأ قدرتك الليلة التالية بعد التأكيد','Available next night after confirmation'))+'</p>';
+  if(!game.recruitmentReveal)info+=recruitmentNotice();
+  if(role==='revealer'&&me.mafiaCountResult){
+    const result=me.mafiaCountResult;
+    info+='<p>'+t('المافيا الأحياء صباح الجولة','Mafia alive at dawn, round')+' '+escapeHtml(result.round)+' · <b>'+escapeHtml(result.count)+'</b></p>';
+  }
+  if(role==='lawyer'||role==='jailer'){
+    const jail=role==='jailer';
+    if(me.roleAbilityReady===false&&(!jail||me.inheritedRole&&!me.inheritedRole.confirmed)){
+      if(!me.inheritedRole)info+='<p>'+t('قدرتك تبدأ الليلة التالية','Available next night')+'</p>';
+    }else if(jail?me.jailerSelected:me.acted){
+      info+='<p>'+(jail?t('سجين الليلة','Tonight’s prisoner')+' · '+escapeHtml(nameOf(me.jailerSelected)):t('تم تسجيل الحماية','Protection recorded'))+'</p>';
+    }else{
+      info+='<h3>'+(jail?t('من تسجن الليلة؟','Who will you jail?'):t('من تحمي من التصويت؟','Who will you protect?'))+'</h3>'+
+        choiceButtons(alivePlayers().filter(p=>!jail||p.id!==playerId),jail?'jailPlayer':'lawyerProtect');
+    }
+  }
+  if(mafiaRoleClient(role)){
+    if(mafiaTeamKey())info+='<button class="btn" onclick="viewSeatTeam()">'+t('فريقي والمحادثة','Team and chat')+'</button>';
+    else if(chatAllowed())info+='<button class="btn" onclick="openChat()">'+t('محادثة الفريق','Team chat')+'</button>';
+    info+=leaderElectionCard();
+  }
+  if(!info)info='<p>'+escapeHtml(roleBrief(role,true).action)+'</p>';
+  return `<div class="private-identity"><strong>${escapeHtml(roleLabel(role).split(' / ')[0])}</strong><button class="btn" onclick="viewSeatCard()">${t('بطاقتي','My card')}</button></div><div class="private-status"></div>${info}`;
 }
 function renderDay() {
-  const me = game.me;
-  if(me.roleAbilityReady===false&&(me.role==='lawyer'||(me.role==='jailer'&&me.inheritedRole&&!me.inheritedRole.confirmed))){
-    $('#app').innerHTML=`<div class="card"><h2>${escapeHtml(roleNames[me.role])}</h2><p>${discussionText('قدرتك تبدأ من الليلة التالية.','Your ability starts next night.')}</p></div>`;
-    return;
-  }
-  if (me.role === 'jailer') {
-    const targets = alivePlayers().filter((player) => player.id !== playerId);
-    $('#app').innerHTML = `${roleSwapBanner()}<div class="card"><div class="role-title">${roleNames.jailer}</div>${me.jailerSelected ? `<h2 class="ok">السجين الليلة: ${escapeHtml(nameOf(me.jailerSelected))} ✅</h2>` : `<h2>من ستسجن الليلة؟</h2>${choiceButtons(targets, 'jailPlayer', { icon: '🔐' })}`}<p class="muted">المسجون لا يستخدم قدرته. إذا كان من المافيا يتوقف اغتيال الفريق.</p></div>`;
-    return;
-  }
-  if (me.role === 'lawyer') {
-    $('#app').innerHTML = `${roleSwapBanner()}<div class="card"><div class="role-title">${roleNames.lawyer}</div>${me.acted ? '<h2 class="ok">تم تسجيل الحماية ✅</h2>' : `<h2>من ستحمي من التصويت؟</h2>${choiceButtons(alivePlayers(), 'lawyerProtect', { icon: '⚖️' })}`}</div>`;
-    return;
-  }
   const events=eventCards();
-  $('#app').innerHTML = `${roleSwapBanner()}${events?`<div class="card hero player-day-status">${events}</div>`:''}${game.enabledRoles?.automatic_game?'':`<div class="card player-day-status"><p>${discussionText('انتظر المضيف لبدء التصويت.','Wait for the host to start voting.')}</p></div>`}`;
+  $('#app').innerHTML=discussionPanel(false)+(events?`<div class="card hero player-day-status">${events}</div>`:'')+(game.enabledRoles?.automatic_game?'':`<div class="card player-day-status"><p>${discussionText('انتظر المضيف لبدء التصويت.','Wait for the host to start voting.')}</p></div>`);
 }
 function renderVote() {
   const me = game.me;
@@ -300,6 +317,13 @@ function paintActionFeedback(){
   const label=game.players.find(p=>p.id===displayTarget)?.name || ({SKIP:discussionText('تخطي','Skip'),GUILTY:discussionText('مذنب','Guilty'),INNOCENT:discussionText('بريء','Innocent')})[target] || '';
   const message=state==='pending'?discussionText('جاري إرسال الاختيار…','Sending choice…'):state==='success'?discussionText('✓ تم تسجيل اختيارك','✓ Choice recorded'):state==='recovered'?discussionText('تمت مزامنة الحالة من الخادم. راجع خطوتك الحالية قبل أي محاولة جديدة.','State synced from the server. Review your current step before trying again.'):discussionText('تعذر تأكيد الإرسال. تحقق من الاتصال والحالة قبل المحاولة مجددًا.','Could not confirm delivery. Check your connection and current state before trying again.');
   const card=document.createElement('p');card.id='actionFeedback';card.className='status action-feedback '+state;card.setAttribute('role',state==='error'?'alert':'status');card.setAttribute('data-no-translate','');card.textContent=message+(label?' — '+label:'');
+  if(game.phase==='day'||game.phase==='reveal'){
+    const box=document.querySelector('.private-day');
+    if(!box)return;
+    box.querySelector('.private-status')?.replaceChildren(card);
+    for(const button of box.querySelectorAll('.pick'))button.disabled=state==='pending';
+    return;
+  }
   const ballot=document.querySelector('#app .seat-ballot');
   if(ballot){
     if(state==='success'&&game.me.voteTarget===target)card.textContent=discussionText('✓ تم تسجيل صوتك','✓ Your vote is recorded')+(label?' · '+label:'');

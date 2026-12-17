@@ -4594,3 +4594,107 @@ body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies p{fon
  body main.shell #app:has(>.seat-nav) .seat-notes button{padding:4px!important}
 }
 
+/* The same disclosure for every seat, independent of private state. */
+body main.shell #app button.seat-private{
+ display:flex;align-items:center;justify-content:center;gap:8px;grid-column:1/-1;
+ min-height:44px;width:100%;margin:0;padding:6px 12px;cursor:pointer;
+ line-height:1.5;font-family:inherit;font-size:15px;font-weight:700;
+ border-radius:12px;border:1px solid var(--desk-line,#9f854e);color:var(--desk-gold,#eeca87);background:var(--desk-soft,#24211b)
+}
+body .game-sheet .sheet-card:has(:is(.private-day,.seat-card-view)){padding:14px!important;width:min(96vw,470px)!important;max-height:96dvh!important}
+body .game-sheet .sheet-card:has(:is(.private-day,.seat-card-view)) .toolbar{margin:0 0 8px!important;min-height:44px;display:flex;align-items:center;justify-content:space-between}
+body .game-sheet .sheet-card:has(:is(.private-day,.seat-card-view)) .toolbar h2{margin:0!important;font-size:19px!important}
+body .game-sheet .private-day{display:grid;gap:10px;text-align:start;min-width:0;grid-template-columns:minmax(0,1fr)}
+body .game-sheet .private-day :is(p,h2,h3,.card){margin:0!important;line-height:1.55!important;font-size:16px!important}
+body .game-sheet .private-day .private-status:empty{display:none}
+.private-identity,.private-verdict{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.private-identity{border-bottom:1px solid var(--desk-line);padding-bottom:9px}
+.private-verdict{border-radius:12px;padding:14px;margin-top:8px;background:var(--desk-soft);font-size:18px;overflow-wrap:anywhere}
+.private-verdict b{font-size:20px!important;padding:4px 14px;border-radius:12px;color:white!important;background:#9e2034}
+.private-verdict.clear b{background:#116450}
+body .game-sheet .private-day .seat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0!important}
+body .game-sheet .private-day :is(.pick,.btn){margin:0!important;padding:5px 8px!important;min-height:44px!important;min-width:0;line-height:1.4!important;font-size:14px!important;overflow-wrap:anywhere}
+body .game-sheet .private-day .pick{white-space:normal!important}
+body .game-sheet .private-day .seat-pager{margin:0}
+body .game-sheet .private-day .seat-pager bdi{font-size:13px}
+body .game-sheet .private-day .private-status p{font-size:13px!important;padding:3px!important}
+body .game-sheet .private-day .actions{margin:5px 0!important}
+body .game-sheet .private-day #leaderElectionCard{padding:8px!important}
+@media(max-height:500px){
+ body .game-sheet .sheet-card:has(:is(.private-day,.seat-card-view)){padding:6px 12px!important;max-height:98dvh!important}
+ body .game-sheet .private-day{gap:4px}
+ .private-identity{padding-bottom:4px}
+}
+/* Preserve the original face. The reverse is a short, readable role summary. */
+body .role-presentation .brief-guide{display:none}
+body .role-presentation .turning-role[data-view=details]+.brief-guide{
+ display:block;grid-row:2;align-self:center;justify-self:center;margin:0 auto;min-height:44px;
+ padding:5px 20px;font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;
+ color:var(--desk-gold,#ecca87);background:var(--desk-soft,#21211e);border:1px solid var(--desk-line,#95784a);border-radius:12px
+}
+body .personal-role-reveal .role-presentation:has(.role-allies){grid-template-rows:minmax(0,1fr) auto auto!important}
+body .personal-role-reveal .role-presentation>.role-allies{grid-row:3!important}
+body .turning-role .role-details-view:has(.role-brief){
+ container-type:size;display:grid!important;grid-template-rows:minmax(0,1fr);padding:0!important;
+ background:radial-gradient(ellipse at top,#352c21,#16171a 55%,#0e1012)!important;
+ color:#fff7e7!important;--brief-gold:#f5ce87;--brief-line:#bb94534d
+}
+body.light :is(#app,.game-sheet) .role-reader.turning-role .role-details-view:has(.role-brief){background:linear-gradient(#fff5de,#fffcf5 50%,#f9eedb)!important;color:#27201a!important;--brief-gold:#81531a;--brief-line:#936b354d}
+body .role-reader.turning-role .role-details-view .personal-card-properties.role-brief{
+ margin:3.5cqw!important;padding:4cqw 5cqw!important;border:1px solid var(--brief-line)!important;border-radius:12px;
+ display:flex;flex-direction:column;justify-content:space-evenly;align-items:center;gap:1cqh;
+ font-family:inherit!important;font-size:clamp(13px,min(5.9cqw,3.9cqh),20px)!important;
+ text-align:center;line-height:1.55!important;color:inherit!important;text-wrap:pretty
+}
+.role-brief .brief-portrait{width:min(23cqh,34cqw);aspect-ratio:1;flex:none;border-radius:50%;border:2px solid var(--brief-gold);background-size:125%;background-position:50% 22%;box-shadow:0 0 0 4px var(--brief-line)}
+.role-brief :is(.brief-action,.brief-win){width:100%;border-top:1px solid var(--brief-line);padding-top:2cqh}
+.role-brief :is(b,strong,span){display:block;color:inherit!important;line-height:inherit!important;font-size:inherit!important}
+.role-brief :is(b,.brief-identity span){font-size:.88em!important;font-weight:700;color:var(--brief-gold)!important}
+.role-brief .brief-identity strong{font-size:1.35em!important}
+.role-guide .private-role-heading{display:none}
+.role-guide .role-rule-item h3{font-size:16px;margin:12px 0 2px;color:var(--desk-gold)}
+.role-guide .role-rule-item p{font-size:15px;margin:0;line-height:1.7}
+@container (max-height:385px){.role-brief .brief-portrait{display:none}}
+body main.shell #app .personal-role-reveal .switcher-reveal{display:block!important;width:min(100%,440px);margin:4px auto 0!important;padding:0!important;border:0!important;background:none!important;flex:none}
+body main.shell #app .personal-role-reveal .switcher-reveal .btn{min-height:44px;margin:0!important}
+body main.shell #app .personal-role-reveal:has(.switcher-reveal) .seat-flip{display:none!important}
+body main.shell #app .personal-role-reveal .switcher-reveal .btn{background:var(--desk-soft)!important;color:var(--desk-gold)!important;border:1px solid var(--desk-gold)!important;border-radius:14px!important}
+body .personal-role-reveal .role-acknowledge .btn{min-height:44px!important;line-height:1.4!important}
+body .personal-role-reveal .role-presentation:has([data-view=details]){gap:9px!important}
+@container (max-height:300px){
+ body .role-reader.turning-role .role-details-view .personal-card-properties.role-brief{padding:6px 10px!important;margin:6px!important;gap:2px}
+ .role-brief :is(.brief-action,.brief-win){padding-top:3px}
+}
+@media(max-height:500px) and (min-width:540px){
+ body main.shell #app .personal-role-reveal:not(:has(.switcher-reveal,.role-swap-notice)) .role-acknowledge{grid-row:1/3}
+}
+@media(max-height:500px) and (min-width:540px){
+ body main.shell #app .personal-role-reveal:not(.seat-secret){display:grid!important;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);grid-template-rows:1fr 1fr;gap:4px 12px;align-items:center}
+ body .personal-role-reveal:not(.seat-secret) .role-presentation{grid-row:1/3;grid-column:1;height:100%;min-height:0}
+ body main.shell #app .personal-role-reveal .switcher-reveal{align-self:end}
+ body .personal-role-reveal:has(.switcher-reveal) .role-acknowledge{align-self:start}
+ body .personal-role-reveal .turning-role[data-view=details],body .seat-card-view .turning-role[data-view=details]{width:100%!important;aspect-ratio:auto!important}
+ body .personal-role-reveal .turning-role[data-view=details]{min-width:100%}
+}
+
+body main.shell #app .personal-role-reveal:has(.switcher-reveal) .role-presentation{flex:1;min-height:0;height:auto}
+body main.shell #app .personal-role-reveal .role-presentation{gap:8px!important}
+body main.shell #app .personal-role-reveal .role-presentation .turning-role[data-view=image]+.brief-guide{display:block;visibility:hidden;height:44px;grid-row:2}
+body main.shell #app .personal-role-reveal .role-presentation .brief-guide{height:44px}
+body .seat-card-view .role-presentation .brief-guide{margin-top:6px}
+body .seat-card-view .role-presentation .role-reader.turning-role.compact{height:min(59dvh,410px)!important}
+@media(max-height:500px) and (min-width:540px){
+ body main.shell #app .personal-role-reveal:has(.switcher-reveal) .role-presentation{height:100%}
+ body main.shell #app .personal-role-reveal .role-reader.turning-role{width:100%!important}
+}
+
+/* The desktop discussion clock used to inherit the full row width. */
+body main.shell #app>.seat-phase:has(~.discussion-panel .discussion-clock) #phaseTimer{display:none!important}
+body main.shell #app:not(:has(>.seat-nav))>.discussion-panel:has(.seat-private) .discussion-clock{
+ width:84px!important;min-width:84px!important;max-width:84px!important;height:84px!important;min-height:84px!important;margin:0 auto!important
+}
+body main.shell #app:not(:has(>.seat-nav))>.discussion-panel:has(.seat-private) .seat-private{max-width:390px;margin:6px auto!important}
+body main.shell #app:not(:has(>.seat-nav))>.discussion-panel:has(.seat-private)~.player-day-status:not(.hero){display:none!important}
+body main.shell #app .personal-role-reveal:has(.role-swap-notice) .role-swap-notice{font-size:14px!important;margin:2px!important;padding:3px 6px!important}
+body main.shell #app .personal-role-reveal .role-presentation:has([data-view=details])~.role-acknowledge .seat-flip{visibility:hidden}
+

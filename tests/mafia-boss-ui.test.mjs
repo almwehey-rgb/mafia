@@ -51,7 +51,7 @@ test('New Mafia boss gets a private role card before any leadership controls ren
  const app={innerHTML:''};
  const game={...bossGame(),phase:'reveal',matchId:'new-match',players:[],me:{...bossGame().me,acknowledged:false}};
  let enhanced=0;
- const context={game,Map,presentationMatch:'',$:()=>app,document:{querySelector:()=>null},escapeHtml:value=>String(value),discussionText:arabic=>arabic,
+ const context={game,Map,syncSeatSheet:()=>{},presentationMatch:'',$:()=>app,document:{querySelector:()=>null},escapeHtml:value=>String(value),discussionText:arabic=>arabic,
   renderWithNotices:()=>assert.fail('Post-reveal controls must not run before role acknowledgement'),
   enhanceJourney:()=>{enhanced++;}};
  vm.createContext(context);
@@ -64,12 +64,9 @@ test('New Mafia boss gets a private role card before any leadership controls ren
  assert.match(app.innerHTML,/mafia_boss\.webp/);
  assert.match(app.innerHTML,/زعيم المافيا/);
  assert.match(app.innerHTML,/فهمت دوري/);
- assert.match(app.innerHTML,/زميل/);
- assert.match(app.innerHTML,/<details class="role-allies"[^>]*\sopen\s/);
- vm.runInContext("mafiaTeamViews.set('mafia-team-1234-new-match-boss',false);renderPlayer()",context);
- assert.doesNotMatch(app.innerHTML,/<details class="role-allies"[^>]*\sopen\s/);
+ assert.doesNotMatch(app.innerHTML,/زميل|role-allies/);
  assert.doesNotMatch(app.innerHTML,/تنازل عن الزعامة|محقق مزيف/);
- assert.equal(enhanced,3);
+ assert.equal(enhanced,2);
 });
 
 test('Boss utility menu does not loop when its crown becomes an icon',()=>{
@@ -99,6 +96,10 @@ test('Boss utility menu does not loop when its crown becomes an icon',()=>{
  const firstWrites=writes;
  for(let i=0;i<10;i++)vm.runInContext('testSyncRoomUtilityActions()',context);
  assert.equal(writes,firstWrites);
+ context.game.phase='day';
+ vm.runInContext('testSyncRoomUtilityActions()',context);
+ assert.equal(options.querySelector('.resign-mafia-leader-option'),null);
+ context.game.phase='night';
  context.game.me.mafiaTeam=[{id:'boss'}];
  vm.runInContext('testSyncRoomUtilityActions()',context);
  assert.equal(options.querySelector('.resign-mafia-leader-option'),null);

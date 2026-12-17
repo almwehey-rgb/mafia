@@ -67,12 +67,15 @@ try{
   await page.getByRole('button',{name:'اكشف دوري'}).click();
   await page.locator('.personal-role-card').click();
   await page.waitForTimeout(700);
-  assert.equal(await page.locator('.personal-role-card .role-rule-item').count(),5);
+  assert.equal(await page.locator('.role-brief').count(),1);
+  await page.click('.brief-guide');
+  assert.equal(await page.locator('.role-guide .role-rule-item').count(),5);
   assert.ok(await page.getByText('تكرار الحماية',{exact:true}).isVisible());
   await page.screenshot({path:'artifacts/detailed-doctor.png',fullPage:true});
   await page.evaluate(()=>document.body.classList.add('light'));
   await page.screenshot({path:'artifacts/detailed-doctor-light.png',fullPage:true});
   await page.evaluate(()=>document.body.classList.remove('light'));
+  await page.click('.close-sheet');
   await page.evaluate(()=>showGuide());
   assert.equal(await page.locator('.role-gallery .role-reader').count(),await page.evaluate(()=>Object.keys(roleNames).length));
   for (const card of await page.locator('.role-gallery .role-reader').all()) {

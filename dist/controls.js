@@ -89,7 +89,7 @@ function syncRoomUtilityActions(){
  const options=document.querySelector('.utility-options');if(!options)return;
  const active=typeof game!=='undefined'&&Boolean(game?.code);
  const spectator=typeof spectatorMode!=='undefined'&&spectatorMode;
- const boss=active&&!spectator&&game?.me?.alive&&game?.me?.role==='mafia_boss'&&game.me.acknowledged===true&&!game?.me?.leaderElection&&(game.me.mafiaTeam||[]).some(player=>player.id!==game.me.id&&player.alive!==false);
+ const boss=active&&game?.phase!=='day'&&!spectator&&game?.me?.alive&&game?.me?.role==='mafia_boss'&&game.me.acknowledged===true&&!game?.me?.leaderElection&&(game.me.mafiaTeam||[]).some(player=>player.id!==game.me.id&&player.alive!==false);
  const english=(localStorage.getItem('mafia-lang')||'ar')==='en';
  const summary=document.querySelector('.utility-menu>summary');if(summary)summary.setAttribute('aria-label',english?'Options':'الخيارات');
  let leave=options.querySelector('.leave-room-option');

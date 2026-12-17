@@ -22,7 +22,8 @@ for(const role of await page.locator('[data-card]').evaluateAll(cards=>cards.map
  const card=page.locator('.game-sheet .role-reader');
  assert.equal(await card.getAttribute('data-view'),'details');
  assert.equal(await card.locator('.role-details-view').getAttribute('aria-hidden'),'false');
- assert.ok((await card.locator('.role-rule-sections section').count())>=3);
+ assert.equal(await card.locator('.role-brief > :is(.brief-identity,.brief-action,.brief-win)').count(),3);
+ assert.ok(await page.locator('.game-sheet .brief-guide').isVisible());
  await page.evaluate(()=>renderHost());assert.equal(await card.getAttribute('data-view'),'details');
  const after=await tile.boundingBox();assert.equal(size.height,after.height);assert.equal(size.width,after.width);
  await card.press('Enter');assert.equal(await card.getAttribute('data-view'),'image');
