@@ -1715,11 +1715,19 @@ function focusLobbyStep(){
 function rosterPageSize(){
   return innerHeight>=950?12:innerHeight>=745?8:innerHeight>=660?6:4;
 }
+function setupIcon(path){
+  return `<svg class="studio-icon" aria-hidden="true" width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`;
+}
 function setupTabs(){
   const t=discussionText;
-  const tabs=[[1,t('اللعب','Play')],[2,t('التشكيلة','Roles')],[4,t('القواعد','Rules')],[5,t('التوقيت','Time')]];
-  return `<nav class="studio-tabs" aria-label="${t('إعداد المباراة','Game settings')}">${tabs.map(([n,label])=>
-    `<button type="button" aria-pressed="${setupStep===n}" onclick="setSetupStep(${n})">${label}</button>`).join('')}</nav>`;
+  const tabs=[
+    [1,t('اللعب','Play'),'M3 7h4m4 0h10M3 17h10m4 0h4M7 4v6h4V4zM13 14v6h4v-6z'],
+    [2,t('التشكيلة','Roles'),'M8 3h12v15H8zM5 7H3v14h13M14 7l2.5 3.5L14 14l-2.5-3.5z'],
+    [4,t('القواعد','Rules'),'M4 5h5l3 2 3-2h5v14h-5l-3 2-3-2H4zM12 7v14'],
+    [5,t('التوقيت','Time'),'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2']
+  ];
+  return `<nav class="studio-tabs" aria-label="${t('إعداد المباراة','Game settings')}">${tabs.map(([n,label,icon])=>
+    `<button type="button" aria-pressed="${setupStep===n}" onclick="setSetupStep(${n})">${setupIcon(icon)}${label}</button>`).join('')}</nav>`;
 }
 function setupSwitch(key,label,value=enabledRoles[key],action="toggleOption('"+key+"')"){
   const t=discussionText;
@@ -1750,9 +1758,9 @@ function playSettings(){
     ${e.kids_mode?setupBox('<p>'+t('تشكيلة مبسطة للأطفال. التجنيد مغلق.','Simplified lineup. Recruitment is off.')+'</p>'):recruitmentSettings()}
     <section class="studio-box studio-wide">
       <div class="studio-options"><b>${t('تشكيلة جاهزة','Quick presets')}</b><div>
-       <button onclick="applyPreset('quick')">${t('سريعة','Quick')}</button>
-       <button onclick="applyPreset('balanced')">${t('كلاسيكية','Classic')}</button>
-       <button onclick="moreLineups()">${t('المزيد','More')} ‹</button>
+       <button onclick="applyPreset('quick')">${setupIcon('M14 2 4 14h7l-1 8 10-12h-7z')}${t('سريعة','Quick')}</button>
+       <button onclick="applyPreset('balanced')">${setupIcon('M12 3 4 12l8 9 8-9zM12 8l-3 4 3 4 3-4z')}${t('كلاسيكية','Classic')}</button>
+       <button onclick="moreLineups()">${t('المزيد','More')}${setupIcon('m15 6-6 6 6 6')}</button>
       </div></div>
     </section>
   </div>`;
@@ -2513,6 +2521,7 @@ function recruitmentSettings(){
     t('المواطن العادي فقط.','Ordinary citizens only.');
   return setupBox(setupSwitch('mafia_recruitment',t('ليلة الخيانة','Betrayal Night')),
     active&&setupSwitch('mafia_recruit_all_roles',t('تجنيد كل الأدوار','Recruit all roles')),
+    !active&&'<p>'+t('فعّلها ليقدر زعيم المافيا يعرض التجنيد بدل الاغتيال مرة واحدة في المباراة.','Allow the Mafia boss to offer recruitment instead of a kill once per match.')+'</p>',
     active&&'<p>'+note+' '+t('عرض بدل الاغتيال لمرة، والرد خلال 30 ثانية.','One offer replaces a kill. Reply within 30 seconds.')+'</p>');
 }
 function recruitmentOfferCard(){

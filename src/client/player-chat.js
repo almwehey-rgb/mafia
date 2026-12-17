@@ -112,6 +112,7 @@ function recruitmentSettings(){
     t('المواطن العادي فقط.','Ordinary citizens only.');
   return setupBox(setupSwitch('mafia_recruitment',t('ليلة الخيانة','Betrayal Night')),
     active&&setupSwitch('mafia_recruit_all_roles',t('تجنيد كل الأدوار','Recruit all roles')),
+    !active&&'<p>'+t('فعّلها ليقدر زعيم المافيا يعرض التجنيد بدل الاغتيال مرة واحدة في المباراة.','Allow the Mafia boss to offer recruitment instead of a kill once per match.')+'</p>',
     active&&'<p>'+note+' '+t('عرض بدل الاغتيال لمرة، والرد خلال 30 ثانية.','One offer replaces a kill. Reply within 30 seconds.')+'</p>');
 }
 function recruitmentOfferCard(){

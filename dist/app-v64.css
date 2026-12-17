@@ -4208,3 +4208,70 @@ body #app .return-home .resume-offline{margin:0;font-size:14px;line-height:1.4;c
  body #app .return-home .return-options .resume-secondary .btn{min-height:58px;gap:2px;font-size:13px}
 }
 
+/* Let the setup grid use the space between the navigation and the review dock. */
+#app .studio-icon{display:none;flex:none}
+html[dir=ltr] #app .studio-wide button:last-child .studio-icon{transform:scaleX(-1)}
+body main.shell #app .studio .studio-options button[aria-pressed=true]::before{margin-inline-end:4px}
+@media(min-width:680px) and (min-height:560px){
+ body:has(#app .studio) main.shell{
+  max-width:1280px!important;padding-left:max(min(3vw,46px),env(safe-area-inset-left))!important;padding-right:max(min(3vw,46px),env(safe-area-inset-right))!important;
+  --st-font:clamp(15px,1.35vw,19px);--st-small:clamp(14px,1.1vw,16px);
+ }
+ body main.shell #app:has(.studio)>.lobby-pane-tabs{gap:10px!important}
+ body main.shell #app:has(.studio)>.lobby-pane-tabs button,
+ body main.shell #app .studio .studio-tabs button{font-size:var(--st-font)!important;min-height:clamp(44px,6.5dvh,58px)!important}
+ body main.shell #app .studio .studio-tabs button,body main.shell #app .studio .studio-wide button{display:flex;align-items:center;justify-content:center;gap:9px}
+ #app .studio-icon{display:block}
+ body main.shell #app .studio .studio-grid{
+  min-height:min(100%,690px);gap:clamp(10px,1.9dvh,22px);align-content:stretch;align-items:stretch;
+  grid-template-columns:repeat(2,minmax(0,1fr))
+ }
+ #app .studio-grid:has(.studio-wide){grid-template-rows:minmax(min-content,1.65fr) minmax(min-content,1fr)}
+ body main.shell #app .studio .studio-box{
+  display:flex;flex-direction:column;justify-content:center;padding:4px clamp(14px,1.65vw,28px);
+ }
+ body main.shell #app .studio .studio-box>*{flex:1 0 auto}
+ body main.shell #app .studio .studio-box>:only-child:not(.studio-options){flex:0 0 auto}
+ body main.shell #app .studio .studio-box p{display:flex;align-items:center;font-size:var(--st-small)!important;line-height:1.6}
+ body main.shell #app .studio .studio-options{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:clamp(5px,1dvh,12px);padding:6px 0}
+ body main.shell #app .studio .studio-options>div{flex:none;margin:0;padding:4px;gap:6px}
+ body main.shell #app .studio .studio-options>b{display:block;max-width:none}
+ body main.shell #app .studio .studio-options>div button{min-height:clamp(44px,6.9dvh,68px)}
+ body main.shell #app .studio :is(.studio-switch span,.studio-counter,.studio-options>b,.studio-options>div button,.discussion-settings label,.studio-switch){font-size:var(--st-font)!important}
+ body main.shell #app .studio :is(.studio-switch small,.discussion-settings select,.studio-counter button,.studio-heading button,.studio-pages button){font-size:var(--st-small)!important}
+ body main.shell #app .studio .studio-switch{min-height:48px;gap:12px}
+ body main.shell #app .studio .studio-switch i{width:50px;padding:4px}
+ #app .studio-switch i:after{width:21px;height:21px}
+ body main.shell #app .studio .studio-grid .discussion-settings{padding:10px 0!important;gap:10px!important;border-radius:0!important}
+ body main.shell #app .studio .studio-counter button{min-height:clamp(44px,7dvh,60px);min-width:clamp(44px,7dvh,60px)}
+ body main.shell #app .studio .studio-counter>div{gap:12px}
+ body main.shell #app .studio .studio-grid:has(.studio-counter) .studio-box>:first-child{flex:0 0 auto;min-height:42%}
+ body main.shell #app .studio .studio-grid:has(.studio-counter) .studio-box>.studio-options:only-child{min-height:auto}
+ body main.shell #app .studio .studio-grid .discussion-settings select{min-height:clamp(44px,7dvh,62px)!important}
+ body main.shell #app:has(.studio) .setup-dock :is(.btn,#hostProgressTitle){font-size:var(--st-font)!important}
+ body main.shell #app:has(.studio) .setup-dock #hostProgressStatus{font-size:var(--st-small)!important}
+ body main.shell #app:has(.studio) .setup-dock .btn{min-height:clamp(48px,7dvh,64px)!important;padding:6px clamp(14px,2vw,32px)!important;border-radius:14px!important}
+}
+@media(min-width:680px) and (min-height:700px){
+ body main.shell #app:has(.studio){gap:12px!important}
+ body main.shell #app .host-lobby[data-pane=setup]>.studio{gap:14px}
+ body main.shell #app .studio .studio-box{padding-block:10px}
+ body main.shell #app .studio .studio-options{padding-block:10px}
+}
+@media(max-width:679px) and (min-height:621px){
+ #app .studio-grid{min-height:min(100%,690px);align-content:stretch;align-items:stretch}
+ body main.shell #app .studio .studio-box{display:flex;flex-direction:column;justify-content:center}
+ body main.shell #app .studio .studio-box>*{flex:1 0 auto}
+ body main.shell #app .studio .studio-options{display:flex;flex-direction:column;justify-content:center}
+ body main.shell #app .studio .studio-box p{display:flex;align-items:center}
+}
+@media(max-width:679px) and (min-height:736px) and (max-height:790px){
+ body main.shell #app .studio .studio-switch{min-height:48px;padding:2px 0}
+ body main.shell #app .studio .studio-options{padding:6px 0}
+}
+@media(max-width:679px) and (min-height:810px){
+ body main.shell #app .studio .studio-options>div button,body main.shell #app .studio .studio-switch,body main.shell #app .studio .studio-options>b{font-size:15px!important}
+ body main.shell #app .studio .studio-options>div button{min-height:48px}
+ body main.shell #app:has(.studio) .setup-dock .btn{min-height:50px!important;padding-inline:18px!important}
+}
+
