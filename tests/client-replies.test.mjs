@@ -14,7 +14,7 @@ test('Player sees allowance, queued confirmation, reply heading, and PASS',async
  assert.match(html,/طلب تعقيب/);assert.match(html,/2 \/ 2/);
  const request=await f.call('requestDiscussionReply',{id:'c',playerToken:'token-c',discussionId:f.view().id});assert.equal(request.status,200);
  c=await client(f);html=c.discussionPanel(false);assert.match(html,/طلبك بالطابور/);assert.match(html,/1 \/ 2/);assert.doesNotMatch(html,/onclick="discussionAction\('requestDiscussionReply'\)/);
- f.advance(30000);c=await client(f);html=c.discussionPanel(false);assert.match(html,/تعقيب — 15 ثانية/);assert.match(html,/0:15/);assert.match(html,/passDiscussion/);
+ f.advance(30000);c=await client(f);html=c.discussionPanel(false);assert.match(html,/دورك للتعقيب/);assert.match(html,/١٥ ثانية/);assert.match(html,/0:15/);assert.match(html,/passDiscussion/);
  assert.doesNotMatch(html,/حقيقي|مزيف|mafia_boss|detective/);
 });
 test('Client and server clocks agree at regular, reply, closing and complete boundaries',async()=>{

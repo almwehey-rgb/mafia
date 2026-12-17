@@ -57,7 +57,9 @@ function hideSeatSecrets(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideSeatSecrets()});
 window.addEventListener('pagehide',hideSeatSecrets);
-// Keep the notification generic. Persist only opaque read markers in this tab.
+// The server owns read status. Keep only opaque pending IDs while offline.
+const pendingPrivateReceipts=new Map();
+const sendingPrivateReceipts=new Set();
 const seenPrivateNotices=new Set();
 function privateNoticeKeys(){
   const me=game.me, keys=[], last=game.round-(game.phase==='night'?1:0);
@@ -84,10 +86,43 @@ function privateNoticeKeys(){
   return keys;
 }
 function hasNewPrivateNotice(){
+  if(Array.isArray(game.me.unreadNoticeIds))
+    return game.me.unreadNoticeIds.some(id=>!seenPrivateNotices.has(id)&&!pendingPrivateReceipts.has(id));
   return privateNoticeKeys().some(key=>{
     if(seenPrivateNotices.has(key))return false;
     try{return !sessionStorage.getItem(key)}catch{return true}
   });
+}
+function confirmPrivateReceipt(id){
+  if(seenPrivateNotices.has(id))return;
+  seenPrivateNotices.add(id);
+  pendingPrivateReceipts.delete(id);
+  try{localStorage.removeItem('mafia-pending-read-'+id)}catch{}
+}
+function syncReadReceipts(opened){
+  const {code,matchId,me}=game;
+  if(!Array.isArray(me.unreadNoticeIds)||me.id!==playerId||!matchId)return;
+  for(const id of me.noticeIds||[]){
+    if(!me.unreadNoticeIds.includes(id))confirmPrivateReceipt(id);
+  }
+  const now=Date.now(),ids=[];
+  for(const id of me.unreadNoticeIds){
+    if(seenPrivateNotices.has(id)||sendingPrivateReceipts.has(id))continue;
+    const key='mafia-pending-read-'+id;
+    let queued=pendingPrivateReceipts.has(id);
+    try{queued=queued||localStorage.getItem(key)==='1'}catch{}
+    if(!opened&&!queued)continue;
+    if(now<(pendingPrivateReceipts.get(id)||0))continue;
+    pendingPrivateReceipts.set(id,now+3000);
+    try{localStorage.setItem(key,'1')}catch{}
+    ids.push(id);
+  }
+  if(!ids.length)return;
+  ids.forEach(id=>sendingPrivateReceipts.add(id));
+  api({action:'readNotices',code,matchId,id:playerId,playerToken,noticeIds:ids}).then(reply=>{
+    if(reply?.ok!==true)return;
+    ids.forEach(confirmPrivateReceipt);
+  }).catch(()=>{}).finally(()=>ids.forEach(id=>sendingPrivateReceipts.delete(id)));
 }
 function markPrivateNoticesRead(){
   for(const key of privateNoticeKeys()){
@@ -98,14 +133,19 @@ function markPrivateNoticesRead(){
 function syncPrivateNotice(){
   const button=document.querySelector('#app .seat-private');
   if(!button)return;
-  if(document.querySelector('.game-sheet .private-day'))markPrivateNoticesRead();
+  const opened=!document.hidden&&!!document.querySelector('.game-sheet .private-day');
+  syncReadReceipts(opened);
+  if(opened)markPrivateNoticesRead();
+  updateSeatChat();
   const unread=hasNewPrivateNotice();
-  if(unread!==button.classList.contains('new-result'))button.outerHTML=privateDayButton();
+  if(unread!==button.classList.contains('new-result'))button.outerHTML=privateDayButton(false);
 }
-function privateDayButton(){
+function privateDayButton(withChat=true){
   const unread=hasNewPrivateNotice();
   const label=unread?discussionText('وصلتك نتيجة · عرض','New result · View'):discussionText('معلوماتي الخاصة','My private info');
-  return `<button class="seat-private${unread?' new-result':''}" data-no-translate type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${label}</button>`;
+  const info=`<button class="seat-private${unread?' new-result':''}" data-no-translate type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${label}</button>`;
+  if(!withChat||!chatAllowed())return info;
+  return `<div class="seat-inbox">${info}<button class="seat-chat-shortcut" type="button" data-no-translate aria-haspopup="dialog" aria-label="${discussionText('المحادثة','Chat')}" onclick="openChat()"><svg width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 19H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7l-5 3Z"/><path d="M7 9h10M7 13h6"/></svg><i hidden></i></button></div>`;
 }
 function fillPrivateInfo(box){
   const swap=game.phase==='reveal';
@@ -165,6 +205,13 @@ function viewSeatMenu(){
   </div>`);
 }
 function updateSeatChat(){
+  const chat=document.querySelector('.seat-chat-shortcut');
+  if(chat){
+    const unread=chatHasUnread();
+    chat.classList.toggle('new-message',unread);
+    chat.querySelector('i').hidden=!unread;
+    chat.setAttribute('aria-label',unread?discussionText('رسالة جديدة · فتح المحادثة','New message · Open chat'):discussionText('المحادثة','Chat'));
+  }
   const dot=document.querySelector('.seat-unread');
   if(dot)dot.hidden=!chatHasUnread();
 }
@@ -242,7 +289,8 @@ function collectSeatNotes(app){
     actions.append(button);
     node.remove();
   }
-  add(app.querySelector(':scope > #eliminationNotice'),t('المستبعدون','Eliminations'));
+  const events=app.querySelector(':scope > #eliminationNotice');
+  if(events)pageSeatList(events,':scope > .elimination-row',innerHeight<740?1:2);
   add(app.querySelector('.player-day-status.hero'),t('أحداث الصباح','Morning events'));
   const leader=app.querySelector('#leaderElectionCard');
   if(leader&&!game.me.leaderElection&&!leader.querySelector('[onclick="setBossDiscussionClaim()"]'))add(leader,t('الزعامة','Leadership'));
@@ -291,6 +339,11 @@ function scheduleSeatLayout(){
     seatFrame=0;
     const app=document.querySelector('#app:has(>.seat-nav)');
     if(!app)return;
+    const preview=app.querySelector('.discussion-panel:not(.seat-inactive) .turn-preview');
+    if(preview){
+      preview.hidden=false;
+      if(app.scrollHeight>app.clientHeight+1)preview.hidden=true;
+    }
     const grid=[...app.querySelectorAll('.seat-targets .seat-grid')].find(g=>g.offsetWidth);
     if(!grid)return;
     const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length;

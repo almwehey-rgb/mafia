@@ -72,7 +72,7 @@ function lobbyPaneTabs() {
   return `<nav class="lobby-pane-tabs" aria-label="${en ? 'Lobby sections' : 'أقسام الغرفة'}" data-no-translate>${[['room', en ? 'Room' : 'الغرفة'], ['setup', en ? 'Setup' : 'الإعداد'], ['players', en ? 'Players' : 'اللاعبون']].map(([pane, label]) => `<button type="button" aria-pressed="${lobbyPane === pane}" onclick="setLobbyPane('${pane}')">${label}${pane === 'players' ? ` (${game.players.length})` : ''}</button>`).join('')}</nav>`;
 }
 function eventCards() {
-  const detailedCauses=new Set(visibleEliminations().map(player=>player.reason));
+  const detailedCauses=new Set([...publicExits().map(player=>player.reason),...publicSaves().map(save=>save.key)]);
   const events = String(game.lastEvent || '').split(',').filter(event=>event&&event!=='detective_only_night'&&!detailedCauses.has(event));
   const kids={mafia_kill:'🌙 اختار الفريق الغامض لاعبًا للخروج.',mafia_skipped:'🌙 لم يختر الفريق الغامض أحدًا.',mafia_disabled:'🌙 هذه اللعبة بدون اختيار ليلي للفريق الغامض.',mafia_delayed:'🌙 تبدأ اختيارات الفريق الغامض من الليلة الثانية.',doctor_saved:'🛡️ حمى الحارس اللاعب.',vote_eliminated:'🗳️ خرج اللاعب باختيار المجموعة.'};
   return events.map((event) => { const delayed = event === 'mafia_delayed' ? `🌙 لا يوجد اغتيال مافيا هذه الليلة. يبدأ من الليلة ${game.enabledRoles?.mafia_kill_start_round || 1}.` : null; return `<div class="event announcement-event ${event.endsWith('saved')?'announcement-saved':''}" role="status">${delayed || (game.enabledRoles?.kids_mode&&(kids[event])?kids[event]:(eventText[event] || escapeHtml(event)))}</div>`; }).join('');
@@ -227,7 +227,7 @@ function renderHostContent() {
     const jailerState=hasJailer?`<div class="status ${game.jailerReady ? '' : 'wait'}">${game.jailerReady ? 'السجّان اختار السجين ✅' : 'بانتظار اختيار السجّان…'}</div>`:'';
     const living=alivePlayers(), t=discussionText;
     const key=escapeHtml(JSON.stringify([game.code,game.matchId,game.round]));
-    const calm=!listed.size&&!deaths?'<div class="status calm-night">🛡️ '+t('لم يُستبعد أحد هذه الليلة','No one was eliminated tonight')+'</div>':'';
+    const calm=!listed.size&&!deaths&&!publicSaves().length?'<div class="status calm-night">🛡️ '+t('لم يُستبعد أحد هذه الليلة','No one was eliminated tonight')+'</div>':'';
     $('#app').innerHTML = `${phaseBar()}<section class="card hero morning-host">
       <div class="morning-content">
         <div class="morning-main">

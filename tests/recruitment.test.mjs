@@ -65,8 +65,10 @@ test('Acceptance converts at dawn, updates investigation/team, suppresses all Ma
  const morning=await resolve(f);assert.equal(f.players[0].role,'mafia');assert.equal(f.players[0].role_state.recruited,true);assert.equal(morning.lastEvent,'recruitment_attempted');assert.deepEqual(morning.lastDeaths,[]);
  const detective=(await publicState(f,'c')).body;assert.equal(detective.me.investigationResults[0].result,'مافيا');
  const recruit=(await publicState(f,'a')).body;assert.equal(recruit.me.mafiaTeam,undefined);assert.equal(recruit.me.recruitment.outcome,'joined');
+ for(const action of ['messages','sendMessage'])assert.equal((await f.call(action,{...auth('a'),text:'hello'})).status,403);
  const oldTeam=(await publicState(f,'b')).body;assert.ok(oldTeam.me.mafiaTeam.every(player=>player.id!=='a'));
  f.rooms[0].phase='night';assert.equal((await publicState(f,'a')).body.me.mafiaTeam.length,3);
+ assert.equal((await f.call('messages',auth('a'))).status,200);
  f.rooms[0].phase='day';
  assert.equal((await publicState(f,'d')).body.me.recruitment,undefined);
  f.rooms[0].phase='finished';assert.equal((await publicState(f,'d')).body.recruitmentReveal.outcome,'joined');

@@ -84,6 +84,69 @@ body main.shell #app:has(>.seat-nav)>.discussion-panel:not(:has(.discussion-cloc
  body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies button.btn{max-width:45%;margin:0!important}
 }
 
+@media(max-width:370px){
+ body main.shell #app:has(>.seat-nav)>.seat-phase:has(.alive-counter){padding-inline:5px!important;gap:3px!important}
+ body main.shell #app:has(>.seat-nav)>.seat-phase:has(.alive-counter) .phase-symbol{display:none!important}
+ body main.shell #app .phase-bar .alive-counter svg{display:block;width:14px;height:14px}
+}
+@media(min-width:951px){
+ body main.shell #app>.seat-phase~.seat-ballot>.seat-grid:has(>.pick:nth-child(16)){
+  grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:5px!important
+ }
+ body main.shell #app>.seat-phase~.seat-ballot>.seat-grid:has(>.pick:nth-child(16)) .pick{
+  min-height:48px!important;padding-block:6px!important
+ }
+}
+
+/* Public roster count. Keep the score in reading order even on RTL screens. */
+body main.shell #app .phase-bar .alive-counter{
+ display:inline-flex!important;align-items:center;justify-content:center;gap:5px;flex:none;
+ min-width:44px;min-height:44px;margin:-5px 0;padding:0 6px;position:relative;
+ background:none;border:0;box-shadow:none;cursor:pointer;color:#95e3c1;
+ font:600 13px/1.3 Alexandria,system-ui;white-space:nowrap;font-variant-numeric:tabular-nums
+}
+body.light main.shell #app .phase-bar .alive-counter{color:#146047}
+body main.shell #app .alive-counter:before{content:"";position:absolute;inset:7px 0;border-radius:10px;background:currentColor;opacity:.09}
+body main.shell #app .alive-counter svg{width:17px;height:17px}
+body main.shell #app .alive-counter bdi{font:700 15px/1.25 system-ui}
+body main.shell #app .alive-counter:focus-visible{outline:2px solid currentColor;outline-offset:-2px;border-radius:10px}
+body main.shell #app:has(>.seat-nav)>.seat-phase .alive-counter{margin-inline-start:auto}
+body main.shell #app:has(>.seat-nav)>.seat-phase .alive-counter+#phaseTimer{margin-inline-start:0!important}
+@media(max-width:510px),(max-height:500px) and (max-width:950px){
+ body main.shell #app .phase-bar:has(.alive-counter){gap:5px!important}
+ body main.shell #app .phase-bar:has(.alive-counter) .phase-label{min-width:0;white-space:nowrap}
+ body main.shell #app .phase-bar .alive-counter{gap:3px;padding-inline:5px}
+ body main.shell #app .phase-bar .alive-counter span{display:none}
+ body main.shell #app .phase-bar .alive-counter bdi{font-size:14px}
+}
+@media(max-width:370px){
+ body main.shell #app .phase-bar:has(.alive-counter) .phase-label{font-size:14px!important}
+ body main.shell #app .phase-bar:has(.alive-counter) small{font-size:12px!important}
+}
+@media(min-width:371px) and (max-width:510px){
+ body main.shell #app:has(>.discussion-panel .discussion-clock)>.seat-phase .alive-counter span{display:inline}
+}
+
+/* Public round headlines share the exit artwork, without any private seat data. */
+.elimination-save{--tone:#95edce;--ink:#0d2725;--wash:#196859;--etch:repeating-linear-gradient(120deg,transparent 0 20px,#8ffad51c 21px 22px)}
+body main #app #eliminationNotice .elimination-save strong{color:#d0ffef!important;font:750 clamp(17px,2.4vw,24px)/1.5 Alexandria,system-ui}
+body main #app:has(>.seat-nav)>#eliminationNotice{grid-template-columns:minmax(0,1fr);gap:5px}
+body main #app:has(>.seat-nav)>#eliminationNotice .elimination-row{
+ padding:7px 12px!important;min-height:58px;gap:10px;border-radius:13px
+}
+body main #app:has(>.seat-nav)>#eliminationNotice .elimination-row[hidden]{display:none!important}
+body main #app:has(>.seat-nav)>#eliminationNotice .elimination-mark{flex:none;width:38px;height:38px;border-radius:11px}
+body main #app:has(>.seat-nav)>#eliminationNotice .elimination-mark svg{width:26px;height:26px}
+body main #app:has(>.seat-nav)>#eliminationNotice .elimination-row>div{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+body main #app:has(>.seat-nav)>#eliminationNotice .elimination-cause{font:700 clamp(14px,4.2vw,18px)/1.45 Alexandria,system-ui!important;margin:0!important}
+body main #app:has(>.seat-nav)>#eliminationNotice .eliminated-name{font-size:18px!important;min-width:0;gap:6px}
+body main #app:has(>.seat-nav)>#eliminationNotice .elimination-row small{width:100%}
+@media(max-height:700px){
+ body main #app:has(>.seat-nav)>#eliminationNotice .elimination-row{min-height:44px;padding:4px 8px!important;gap:6px}
+ body main #app:has(>.seat-nav)>#eliminationNotice .elimination-mark{width:32px;height:32px}
+ body main #app:has(>.seat-nav)>#eliminationNotice .eliminated-name{font-size:15px!important}
+}
+
 body main.shell #app:has(>.seat-nav)>.card.seat-inactive{display:none!important}
 @media(min-width:600px) and (max-width:950px) and (max-height:500px){
  body:has(#app>.seat-nav) main.shell{position:relative}
@@ -347,4 +410,99 @@ body main.shell #app button.seat-private.new-result{
 body .game-sheet .sheet-card:has(.private-day) .close-sheet.hide-private{
  width:auto!important;min-width:68px;min-height:44px;padding:4px 10px!important;font:600 14px/1.4 Alexandria,system-ui!important;
  color:var(--desk-gold)!important;background:var(--desk-soft)!important;border-radius:12px!important
+}
+
+/* Keep chat a single tap away. No private author, team or text on the button. */
+body main.shell #app .seat-inbox{display:flex;align-items:stretch;grid-column:1/-1;gap:7px;min-width:0;width:100%}
+body main.shell #app .seat-inbox button.seat-private{flex:1;min-width:0;padding-inline:5px!important;margin:0!important}
+body main.shell #app:not(:has(>.seat-nav)) .seat-inbox{max-width:460px;margin:5px auto}
+body main.shell #app .seat-inbox button.seat-chat-shortcut{
+ position:relative;display:grid;place-items:center;flex:0 0 50px;min-height:44px;margin:0!important;padding:0!important;cursor:pointer;
+ border:1px solid var(--desk-line);border-radius:12px;background:var(--desk-soft);color:var(--desk-gold)
+}
+body main.shell #app .seat-inbox button.seat-chat-shortcut.new-message{background:#f1c67e;color:#261706;border-color:#ba8033}
+body main.shell #app .seat-chat-shortcut i:not([hidden]){position:absolute;inset:3px 4px auto auto;width:12px;height:12px;border-radius:50%;background:#bb1539;border:2px solid white}
+body main.shell #app .seat-inbox button:focus-visible{outline:3px solid var(--desk-gold);outline-offset:2px}
+
+/* Distinguish the decision at its prompt and on the numbered targets. */
+body main.shell #app [data-choice=vote]{--choice:#f5c978;--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round'%3E%3Cpath d='M2 14h20v7H2zM4 10H2v4m18-4h2v4M5 7l10-5 4 8-7 4H9zM9 7l3 1 2-3'/%3E%3C/svg%3E")}
+body main.shell #app [data-choice=kill]{--choice:#ff8e91;--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9'%3E%3Ccircle cx='12' cy='12' r='8'/%3E%3Ccircle cx='12' cy='12' r='2'/%3E%3Cpath d='M12 1v6m0 10v6M1 12h6m10 0h6'/%3E%3C/svg%3E")}
+body main.shell #app [data-choice=protect]{--choice:#74e1bd;--mark:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.9' stroke-linejoin='round'%3E%3Cpath d='M12 2l9 3v6q0 7-9 11-9-4-9-11V5zM8 11h8m-4-4v8'/%3E%3C/svg%3E")}
+body.light main.shell #app [data-choice=vote]{--choice:#855104}
+body.light main.shell #app [data-choice=kill]{--choice:#a51637}
+body.light main.shell #app [data-choice=protect]{--choice:#006449}
+body main.shell #app .card[data-choice]:not(.seat-inactive){
+ background:linear-gradient(150deg,color-mix(in srgb,var(--choice) 10%,var(--desk-panel)),var(--desk-panel) 58%)!important;
+ border-color:color-mix(in srgb,var(--choice) 48%,var(--desk-line))!important
+}
+body main.shell #app .card[data-choice] :is(.ballot-head strong,h2)::before{
+ content:"";display:inline-block;width:1.2em;height:1.2em;vertical-align:-.26em;margin-inline-end:.4em;
+ background:var(--choice);mask:var(--mark) center/contain no-repeat
+}
+body main.shell #app .card[data-choice] :is(.ballot-head strong,h2,h2 .ui-label){color:var(--choice)!important}
+body main.shell #app .card[data-choice] .seat-grid button.pick[data-target]:not([aria-pressed=true]){
+ background:color-mix(in srgb,var(--choice) 5%,var(--desk-panel))!important;
+ border-color:color-mix(in srgb,var(--choice) 32%,var(--desk-line))!important
+}
+body main.shell #app .card[data-choice] .seat-grid button.pick[data-target]::before{
+ background:color-mix(in srgb,var(--choice) 15%,var(--desk-panel))!important;color:var(--choice)!important
+}
+body main.shell #app .card[data-choice] .seat-grid button.pick[data-target]:is(:active,:focus-visible,[aria-pressed=true]){
+ outline:2px solid var(--choice)!important;outline-offset:-2px;
+ background:color-mix(in srgb,var(--choice) 19%,var(--desk-panel))!important;color:var(--desk-ink)!important
+}
+body main.shell #app .card[data-choice] .seat-grid button.pick[data-target][aria-pressed=true] .ui-label{color:var(--desk-ink)!important}
+
+/* Keep the timer and private controls in their usual place on compact screens. */
+.turn-preview{display:none}
+@media (max-width:760px) and (min-height:680px){
+ body:has(#app>.seat-nav) main.shell #app:has(>.seat-nav)>.discussion-panel:not(.seat-inactive):has(.turn-preview:not([hidden])){
+  padding:clamp(12px,2.8dvh,26px) 14px!important;gap:clamp(9px,2.6dvh,26px) 8px!important;
+  background:linear-gradient(165deg,var(--seat-tint),transparent 44%),var(--desk-panel)!important
+ }
+ body main.shell #app:has(>.seat-nav) .turn-preview:not([hidden]){
+  grid-column:1/-1;grid-row:3;display:flex;gap:7px;width:100%;min-width:0;padding:0;
+  font:inherit;background:none;color:var(--desk-ink);border:none;cursor:pointer
+ }
+ .turn-slot{display:grid;justify-items:center;gap:3px;flex:1;min-width:0;align-content:center;
+  background:var(--desk-soft);border:1px solid var(--seat-line);border-radius:13px;padding:clamp(6px,1.5dvh,16px) 4px;line-height:1.5}
+ .turn-slot small,.turn-slot em{font-size:12px;font-style:normal;color:var(--desk-sub)}
+ .turn-slot bdi{max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:16px;font-weight:800}
+ .turn-slot[aria-current]{background:var(--seat-tint);border-color:var(--desk-gold)}
+ .turn-slot[aria-current] small,.turn-slot[aria-current] bdi,.turn-slot[aria-current] em{color:var(--desk-gold);font-weight:800}
+ .turn-slot[aria-current] small:before{content:'◆';font-size:9px;margin-inline-end:5px}
+ body main.shell #app:has(>.seat-nav) .discussion-panel:has(.turn-preview:not([hidden])) .up-next{display:none!important}
+}
+body main.shell #app .compact-opening-draw.fair-draw{
+ border:1px solid #ac8147!important;background:radial-gradient(ellipse at 50% 42%,#463320,#1b1819 59%,#121216)!important;
+ box-shadow:inset 0 0 0 4px #151316,inset 0 0 0 5px #d9ac6154;color:#ffedce!important;
+ padding:14px!important;text-align:center
+}
+body main.shell #app .compact-opening-draw.fair-draw :is(h2,p,summary,li){color:#f5d59e!important}
+body main.shell #app .compact-opening-draw.fair-draw .fair-draw-wheel{width:min(85%,32dvh,278px);margin:22px auto 16px}
+body main.shell #app .compact-opening-draw .fair-draw-disc{border:4px solid #ecbf7b;box-shadow:0 0 0 3px #271709,0 0 0 4px #a77a3c,0 8px 22px #0008}
+.fair-draw-disc:before{content:"";position:absolute;inset:0;border-radius:50%;box-shadow:inset 0 0 0 5px #171413,inset 0 0 0 6px #dfb877;
+ background:repeating-conic-gradient(#dbb878b0 0deg 0.65deg,transparent 0.65deg var(--sector-step))}
+body main.shell #app .compact-opening-draw .fair-draw-sector{color:#fff3d9!important;min-width:0;width:26%}
+body main.shell #app .compact-opening-draw .fair-draw-sector bdi{min-width:0;line-height:1.55;font-size:clamp(11px,1.9dvh,16px);text-shadow:0 1px 3px #000;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+body main.shell #app .compact-opening-draw .fair-draw-pointer{width:24px;height:26px;left:calc(50% - 12px);background:linear-gradient(90deg,#ffe7ad 50%,#cb9444 50%);filter:drop-shadow(0 2px 2px #000)}
+body main.shell #app .compact-opening-draw .fair-draw-hub{inset:39%;color:#281b10;background:linear-gradient(135deg,#ffecbb,#b77e34);border:2px solid #f5d396;font:clamp(18px,3dvh,30px)/1 Georgia,serif;box-shadow:0 0 0 3px #141217,0 6px 12px #0006}
+body main.shell #app .compact-opening-draw .draw-participants{border-top:1px solid #ffffff24;text-align:center}
+body main.shell #app .compact-opening-draw .draw-participants ol{list-style:none;padding:0}
+body:has(#app>.seat-nav) main.shell #app:has(>.seat-nav)>.discussion-panel.draw-in-progress{
+ margin-block:auto!important;background:transparent!important;border:none!important;padding:0!important;box-shadow:none!important
+}
+@media(max-height:700px){
+ body main.shell #app .compact-opening-draw.fair-draw .fair-draw-wheel{width:min(70%,24dvh);margin:15px auto 8px}
+ body main.shell #app .compact-opening-draw.fair-draw{padding:8px!important}
+ body main.shell #app .compact-opening-draw.fair-draw p{font-size:14px!important;margin:0!important}
+ body main.shell #app .draw-in-progress .draw-wait-note{display:none}
+}
+
+@media(max-height:500px) and (min-width:560px){
+ body:has(#app>.seat-nav) main.shell #app>.discussion-panel.draw-in-progress{display:grid!important;grid-template-columns:1.45fr 1fr;align-items:center;gap:10px!important}
+ body main.shell #app>.draw-in-progress .seat-inbox,body main.shell #app>.draw-in-progress button.seat-private{grid-column:2}
+ body main.shell #app>.draw-in-progress .compact-opening-draw.fair-draw{display:grid;grid-template-columns:1fr 1fr;align-items:center;column-gap:6px}
+ body main.shell #app>.draw-in-progress .compact-opening-draw.fair-draw .fair-draw-wheel{grid-column:2;grid-row:1/4;width:min(90%,35dvh);margin:13px auto 6px}
+ body main.shell #app>.draw-in-progress .compact-opening-draw.fair-draw :is(h2,summary){font-size:14px!important}
 }

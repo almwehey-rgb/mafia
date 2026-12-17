@@ -42,7 +42,12 @@ async function routeAct(context:RoomRouteContext) {
       } else if (me.role === "doctor") {
         if (!doctorAvailable(room)) return out({ error: "DOCTOR_UNAVAILABLE" }, 409);
         if (!target?.alive || (enabledRoles(room.enabled_roles).doctor_no_repeat && target.id === room.doctor_last_target)) return out({ error: "INVALID_ACTION" }, 400);
-        await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));
+        // A late click from a second screen must not replace a confirmed protection.
+        const protection=db.from('mafia_players').update({action_target:target.id})
+          .eq('room_code',code).eq('id',me.id).is('action_target',null);
+        const {data:written,error}=await protection.select('id');
+        if(error)throw error;
+        if(!written?.length)return out({error:'STALE_ACTION'},409);
       } else if (me.role === "detective") {
         const picked = selected(me), limit = detectiveLimit(room, players);
         if (!target?.alive || target.id === me.id || picked.includes(target.id) || picked.length >= limit) return out({ error: "INVALID_ACTION" }, 400);

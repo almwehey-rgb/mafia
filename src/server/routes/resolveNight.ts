@@ -72,7 +72,7 @@ async function routeResolveNight(context:RoomRouteContext) {
         if (protectedIds.has(attack.id)) {
           if (attack.id === room.jailed_player) events.push("jail_saved");
           else if (witchKind === "SAVE" && attack.id === witchTarget) events.push("witch_saved");
-          else events.push("doctor_saved");
+          else if(!events.includes("doctor_saved"))events.push("doctor_saved");
         } else if (!deaths.includes(attack.id) && players.some((x) => x.id === attack.id && x.alive)) {
           deaths.push(attack.id); causes[attack.id] = attack.event; events.push(attack.event);
         }

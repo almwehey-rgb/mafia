@@ -33,6 +33,7 @@ function startPolling(host) {
       if (host) rememberEvent();
       if(!game.me?.isHost)delegatedHostMode=false;
       if (changed) (host || delegatedHostMode) ? renderHost() : renderPlayer();
+      if(!changed&&!host&&!delegatedHostMode&&canReadSeatInfo())syncReadReceipts(false);
       pollChatNotification();
     } catch (error) {
       if(!current())return;

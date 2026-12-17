@@ -53,6 +53,7 @@ async function handleRequest(request:Request) {
     const actorKey = authenticatedSpectator ? `spectator:${code}:${authenticatedSpectator.id}` : me ? `player:${code}:${me.id}` : host ? `host:${code}` : `guest:${ip}`;
     if(actorRateLimited(actorKey,now))return out({error:'RATE_LIMITED'},429);
 
+    if (action === 'readNotices') return await readNotices(room,players,me,body);
     if (["createAdminInvite", "revokeAdminAccess"].includes(action)) return await routeCreateAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "redeemAdminInvite") return await routeRedeemAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "adminState") return await routeAdminState({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});

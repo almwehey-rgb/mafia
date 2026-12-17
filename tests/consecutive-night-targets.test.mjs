@@ -32,9 +32,13 @@ test('Mafia and Doctor consecutive-target rules are independent and keep the Maf
     assert.equal((await call('act',{...auth(2),target:'p3'})).status,400);
     assert.equal((await call('act',{...auth(0),target:'p4'})).status,200);
     assert.equal((await call('act',{...auth(2),target:'p4'})).status,200);
+    // Test the alternative configuration with a fresh choice, independent of the previous protection.
+    assert.equal((await call('act',{...auth(2),target:'p5'})).status,409);
+    await db.exec("update mafia_players set action_target=null where room_code='8126' and id='p2'");
     await db.exec("update mafia_rooms set enabled_roles=jsonb_set(enabled_roles,'{doctor_no_repeat}','false'::jsonb) where code='8126'");
     assert.equal((await call('act',{...auth(0),target:'p3'})).status,400);
     assert.equal((await call('act',{...auth(2),target:'p3'})).status,200);
+    await db.exec("update mafia_players set action_target=null where room_code='8126' and id='p2'");
     await db.exec("update mafia_rooms set enabled_roles=jsonb_set(jsonb_set(enabled_roles,'{doctor_no_repeat}','true'::jsonb),'{mafia_no_repeat}','false'::jsonb) where code='8126'");
     assert.equal((await call('act',{...auth(0),target:'p3'})).status,200);
     assert.equal((await call('act',{...auth(2),target:'p3'})).status,400);

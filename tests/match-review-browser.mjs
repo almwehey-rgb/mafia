@@ -144,6 +144,7 @@ try {
   const fit=()=>page.evaluate(()=>document.documentElement.scrollHeight<=innerHeight&&document.documentElement.scrollWidth<=innerWidth);
   assert.ok(await fit());
   assert.equal(await page.locator('#eliminationNotice:visible,.timeline-item:visible').count(),0);
+  assert.match(await page.innerText('.recap-kicker'),/الاستبعاد بالتصويت · يوسف/);
   await page.locator('[onclick="recapControls()"]').click();
   await page.locator('.recap-menu [onclick*="openRecapDisplay"]').click();
   await display.waitFor({state:'visible'});

@@ -55,6 +55,7 @@ function exitSymbol(theme) {
     execution:'<rect x="8" y="20" width="32" height="23" rx="5"/><path d="M15 20v-6a9 9 0 0 1 18 0v6m-9 9v6"/>',
     expelled:'<circle cx="24" cy="24" r="18"/><path d="M11 11l26 26"/>',
     left:'<path d="M22 6H7v36h15M16 24h27M33 14l10 10-10 10"/>',
+    save:'<path d="M24 4 7 10v12q0 14 17 22 17-8 17-22V10Z M24 14v17M15.5 22.5h17"/>',
     other:'<path d="m24 4 16 20-16 20L8 24zM19 24h10"/>'
   };
   return `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[theme]}</svg>`;
@@ -122,8 +123,32 @@ function publicExitLabel(reason) {
   };
   return Object.hasOwn(causes,reason)?causes[reason]:causes.eliminated;
 }
+function publicSaves(){
+  const labels={
+    doctor_saved:game.enabledRoles?.kids_mode?['حمى الحارس لاعبًا','The guardian protected a player']:['أنقذ الطبيب لاعبًا','The doctor saved a player'],
+    witch_saved:['أنقذت الساحرة لاعبًا','The witch saved a player'],
+    jail_saved:['نجا لاعب داخل السجن','A jailed player was safe'],
+    lawyer_saved:['أنقذ المحامي لاعبًا','The lawyer saved a player'],
+    judge_tiebreak_saved:['حسم القاضي التعادل ومنعت الحماية الخروج','Protection prevented elimination after a tie-break']
+  };
+  return [...new Set(String(game.lastEvent||'').split(','))].filter(key=>Object.hasOwn(labels,key)).map(key=>({key,title:discussionText(...labels[key])}));
+}
+function publicExits(){
+  const visible=visibleEliminations();
+  // Keep the vote result for the following night without replaying the exit effect.
+  if(game.phase==='night'&&game.lastDeaths?.length){
+    for(const p of game.eliminations||[]){
+      if(game.lastDeaths.includes(p.id)&&!visible.includes(p)&&p.round===game.round-1)visible.push(p);
+    }
+  }
+  return visible;
+}
 function eliminationNotice(excludeId=null) {
-  const rows=visibleEliminations().filter(p=>!excludeId||p.id!==excludeId).map(p=>{
+  if(['lobby','reveal'].includes(game.phase))return '';
+  const saves=publicSaves().map(({title})=>`<article class="elimination-row elimination-save">
+    <span class="elimination-mark" aria-hidden="true">${exitSymbol('save')}</span><div><strong>${title}</strong></div>
+  </article>`).join('');
+  const rows=saves+publicExits().filter(p=>!excludeId||p.id!==excludeId).map(p=>{
     const theme=exitTheme(p.reason);
     const label=publicExitLabel(p.reason);
     const number=typeof seatNumber==='function'?seatNumber(p.id):'';
@@ -135,7 +160,7 @@ function eliminationNotice(excludeId=null) {
       </div>
     </article>`;
   }).join('');
-  return rows?`<section id="eliminationNotice" class="card elimination-notice elimination-card" role="status" aria-label="${discussionText('المستبعدون','Eliminated players')}" data-no-translate>${rows}</section>`:'';
+  return rows?`<section id="eliminationNotice" class="card elimination-notice elimination-card" role="status" aria-label="${discussionText('أحداث الجولة','Round events')}" data-no-translate>${rows}</section>`:'';
 }
 function renderPendingShot(controller=false) {
   const shot=game?.pendingShot;
@@ -253,10 +278,19 @@ function renderWithNotices(content,controller=false) {
     if(!document.getElementById('eliminationNotice'))$('#app').insertAdjacentHTML('afterbegin',eliminationNotice(app.querySelector('.watch-seat')?game.me?.id:null));
     const menu=document.querySelector('.recap-menu');
     if(menu&&(!controller||game?.phase!=='finished'||!game.matchReview||menu.dataset.match!==recapKey()))closeSheet();
+    const publicNotice=app.querySelector(':scope > #eliminationNotice');
+    const phase=app.querySelector(':scope > .phase-bar');
+    if(publicNotice&&phase)phase.after(publicNotice);
     const events=game?.phase==='finished'&&game.matchReview&&app.querySelector('.recap [data-pane-review="events"]');
     if(events){
       const notices=app.querySelectorAll(':scope > #eliminationNotice,:scope > #voteSummaryNotice,:scope > #publicVotesNotice');
       events.prepend(...notices);
+      const kicker=app.querySelector('.recap-kicker');
+      if(kicker&&publicNotice){
+        const headlines=publicExits().map(p=>discussionText(...publicExitLabel(p.reason))+' · '+p.name);
+        headlines.push(...publicSaves().map(save=>save.title));
+        if(headlines.length)kicker.textContent=headlines[0]+(headlines.length>1?discussionText(' وأحداث أخرى',' and more'):'');
+      }
     }
     if(document.getElementById('recapDisplay') || document.getElementById('reviewDetail'))syncRecapDisplay();
     if(!showVictoryEffect())showEliminationEffect();

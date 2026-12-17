@@ -83,7 +83,7 @@ type RoomRouteContext = RouteContext & {code:string;room:any;players:any[];me:an
 // Host-code operations are authenticated independently of room controllers.
 const REQUEST_ACTIONS=["persuasionVote","acknowledgeRole","act","addBot","adminState","advanceVerdict","beginNight","claimSeat","controlDiscussion","create","createAdminInvite","createReplacement","electMafiaLeader","endGame","expelPlayer","finishDiscussion","health","hostLogin","hostLogout","hostPreferences","id","jail","join","joinSpectator","kick","lastShot","lawyerProtect","leaderboard","leave","listSnapshots","messages","moderationLog","mute","ok","operationsStatus","passDiscussion","requestDiscussionReply","profile","recoverProfile","redeemAdminInvite","report","resolveNight","resolveVote","restart","restoreSnapshot","returnToLobby","revokeAdminAccess","saveWill","sendMessage","setDiscussionClaim","spectatorState","start","startDiscussion","startVote","state","systemStatus","togglePause","transferHost","vote","warnPlayer","operationsStatus"];
 REQUEST_ACTIONS.push('hostCodes');
-REQUEST_ACTIONS.push('readyPhase');
+REQUEST_ACTIONS.push('readyPhase','readNotices');
 REQUEST_ACTIONS.push('offerRecruitment','answerRecruitment');
 // Allowlisted operational fields only. Never record headers, request bodies,
 // credentials, player names, role assignments or action targets.
@@ -111,7 +111,73 @@ async function operationsStatus(body:any) {
 }
 const rateBuckets = new Map<string, { count: number; reset: number }>();
 const loginBuckets = new Map<string, { count: number; reset: number }>();
-const out = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const jsonResponse = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+// Only the authenticated seat gets its read markers. Never embed them in players,
+// role_state or snapshots. Invalidating a receipt must not invalidate a turn.
+async function privateNoticeIds(view:any):Promise<string[]> {
+  const me=view.me;
+  if(!view.matchId || !me?.alive || !me.acknowledged || me.inheritedRole?.confirmed===false ||
+     !['night','day','vote','trial','verdict','nomination'].includes(view.phase))return [];
+  const last=view.round-(view.phase==='night'?1:0);
+  const events:string[]=[];
+  const add=(kind:string,round=0)=>{
+    if(Number.isSafeInteger(round)&&round>=0&&round<=last)events.push(kind+':'+round);
+  };
+  if(me.role==='detective')for(const r of me.investigationResults||[]){
+    if(r?.round>0&&['مافيا','بريء'].includes(r.result))add('investigation',r.round);
+  }
+  if(me.role==='tracker')for(const r of me.trackerResults||[]){
+    if(r?.round>0&&typeof r.attacked==='boolean')add('tracking',r.round);
+  }
+  if(me.mafiaCountResult?.round>0)add('count',me.mafiaCountResult.round);
+  if(me.judgeUsed)add('judge');
+  if(me.role==='witch'){
+    if(me.charges?.life===false)add('life');
+    if(me.charges?.poison===false)add('poison');
+  }
+  if(me.roleSwapNotice)add('swap',me.roleSwapNotice.round);
+  if(me.inheritedRole?.confirmed)add('inherit',me.inheritedRole.round);
+  if(me.recruitment?.outcome||me.recruitmentResult)add('recruitment');
+  if(me.promotedBoss)add('promoted');
+  return Promise.all([...new Set(events)].map(event=>sha256(JSON.stringify([
+    view.code,view.matchId,me.id,me.inheritedRole?.round,event
+  ]))));
+}
+async function withReceiptStatus(view:any) {
+  const ids=await privateNoticeIds(view);
+  if(ids.length){
+    // Use the committed receipt store even if gameplay has an active TransitionPlan.
+    const {data,error}=await currentDatabase().from('mafia_notice_receipts').select('notice_id')
+      .eq('room_code',view.code).eq('match_id',view.matchId).eq('player_id',view.me.id);
+    if(!error){
+      const read=new Set(data.map((r:any)=>r.notice_id));
+      view.me.noticeIds=ids;
+      view.me.unreadNoticeIds=ids.filter(id=>!read.has(id));
+    }
+  }
+  return jsonResponse(view);
+}
+function out(body:any,status=200) {
+  if(status===200&&body?.me?.alive&&body.matchId&&!body.me.noticeIds){
+    // An unavailable receipt store must never block play.
+    return withReceiptStatus(body).catch(()=>jsonResponse(body));
+  }
+  return jsonResponse(body,status);
+}
+async function readNotices(room:any,players:any[],me:any,body:RoomRequest) {
+  if(!me?.alive||me.left_at)return out({error:'UNAUTHORIZED'},403);
+  if(!room.match_id||room.match_id!==body.matchId)return out({error:'STALE_GAME'},409);
+  const ids=body.noticeIds;
+  if(!Array.isArray(ids)||!ids.length||ids.length>100)return out({error:'BAD_REQUEST'},400);
+  const available=new Set(await privateNoticeIds(publicView(room,players,me.id)));
+  if(!ids.every(id=>available.has(id)))return out({error:'STALE_ACTION'},409);
+  const rows=[...new Set(ids)].map(notice_id=>({
+    room_code:room.code,match_id:room.match_id,player_id:me.id,notice_id,read_at:new Date().toISOString()
+  }));
+  await persist(db.from('mafia_notice_receipts').upsert(rows,{onConflict:'room_code,match_id,player_id,notice_id',ignoreDuplicates:true}));
+  return out({ok:true});
+}
 const shuffle = <T>(items: T[]) => { for (let i = items.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [items[i], items[j]] = [items[j], items[i]]; } return items; };
 const mafiaRole = (role: string | null) => role === "mafia" || role === "mafia_boss";
 const selected = (player: any) => String(player.action_target || "").split(",").filter(Boolean);
@@ -1646,6 +1712,10 @@ async function routeMessages(context:RoomRouteContext) {
       // Server-side authorization: only living Mafia members can read or write this channel.
       if (!me?.alive || !mafiaRole(me.role)) return out({ error: "UNAUTHORIZED" }, 403);
       if (!(room.phase === "day" || room.phase === "night" || (room.phase === "paused" && ["day", "night"].includes(room.enabled_roles?.paused_phase)))) return out({ error: "INVALID_ACTION" }, 400);
+      // Team identities stay sealed for a new recruit until the next night.
+      const phase=room.phase==='paused'?room.enabled_roles?.paused_phase:room.phase;
+      if(phase==='day' && roleState(me).recruited && roleState(me).recruitedRound===room.round)
+        return out({error:'UNAUTHORIZED'},403);
       const channel = "mafia";
       if (action === "sendMessage") {
         if (roleState(me).muted === true) return out({ error: "MUTED" }, 403);
@@ -1874,7 +1944,12 @@ async function routeAct(context:RoomRouteContext) {
       } else if (me.role === "doctor") {
         if (!doctorAvailable(room)) return out({ error: "DOCTOR_UNAVAILABLE" }, 409);
         if (!target?.alive || (enabledRoles(room.enabled_roles).doctor_no_repeat && target.id === room.doctor_last_target)) return out({ error: "INVALID_ACTION" }, 400);
-        await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));
+        // A late click from a second screen must not replace a confirmed protection.
+        const protection=db.from('mafia_players').update({action_target:target.id})
+          .eq('room_code',code).eq('id',me.id).is('action_target',null);
+        const {data:written,error}=await protection.select('id');
+        if(error)throw error;
+        if(!written?.length)return out({error:'STALE_ACTION'},409);
       } else if (me.role === "detective") {
         const picked = selected(me), limit = detectiveLimit(room, players);
         if (!target?.alive || target.id === me.id || picked.includes(target.id) || picked.length >= limit) return out({ error: "INVALID_ACTION" }, 400);
@@ -2007,7 +2082,7 @@ async function routeResolveNight(context:RoomRouteContext) {
         if (protectedIds.has(attack.id)) {
           if (attack.id === room.jailed_player) events.push("jail_saved");
           else if (witchKind === "SAVE" && attack.id === witchTarget) events.push("witch_saved");
-          else events.push("doctor_saved");
+          else if(!events.includes("doctor_saved"))events.push("doctor_saved");
         } else if (!deaths.includes(attack.id) && players.some((x) => x.id === attack.id && x.alive)) {
           deaths.push(attack.id); causes[attack.id] = attack.event; events.push(attack.event);
         }
@@ -2553,6 +2628,7 @@ async function handleRequest(request:Request) {
     const actorKey = authenticatedSpectator ? `spectator:${code}:${authenticatedSpectator.id}` : me ? `player:${code}:${me.id}` : host ? `host:${code}` : `guest:${ip}`;
     if(actorRateLimited(actorKey,now))return out({error:'RATE_LIMITED'},429);
 
+    if (action === 'readNotices') return await readNotices(room,players,me,body);
     if (["createAdminInvite", "revokeAdminAccess"].includes(action)) return await routeCreateAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "redeemAdminInvite") return await routeRedeemAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "adminState") return await routeAdminState({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});

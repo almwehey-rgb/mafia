@@ -17,7 +17,7 @@ try {
     version=result.lifecycleVersion??version;
     return result;
   }
-  await page.route('**/*',async route=>{
+  const handleRoute=async route=>{
     const url=new URL(route.request().url());
     if(url.pathname.endsWith('/functions/v1/mafia-room')){
       const args=route.request().postDataJSON();
@@ -28,7 +28,8 @@ try {
       const body=await readFile(new URL('../dist'+url.pathname,import.meta.url));
       return route.fulfill({body,contentType:({html:'text/html',js:'text/javascript',css:'text/css'})[url.pathname.split('.').pop()]||'application/octet-stream'});
     } catch {return route.fulfill({status:404});}
-  });
+  };
+  await page.route('**/*',handleRoute);
   await page.goto('https://mafia.test/game.html');
   const login=await call('hostLogin',{pin:'12345678'});
   const created=await call('create',{hostAccessToken:login.hostAccessToken});
@@ -79,12 +80,25 @@ try {
     assert.equal((await call('resolveNight',host)).phase,'day');
     await showDetective();
     assert.equal(await page.locator('.investigated-name').count(),0);
+    assert.equal(await page.locator('.seat-private.new-result').count(),1);
+    const receipt=page.waitForResponse(r=>r.url().includes('mafia-room')&&r.request().method()==='POST'&&r.request().postDataJSON()?.action==='readNotices',{timeout:6000});
     await page.click('.seat-private');
+    assert.ok((await receipt).ok());
     assert.equal(await page.locator('.investigated-name').first().innerText(),'لاعب '+citizen.id);
     assert.equal(await page.locator('.investigation-verdict').first().innerText(),round===2?'مافيا':'بريء');
     assert.equal((await call('state',citizen)).me.role,round===2?'mafia':'citizen');
     if(round===2)assert.deepEqual(await page.locator('.investigation-verdict').allInnerTexts(),['مافيا','بريء']);
     if(round===1){
+      const fresh=await browser.newPage({serviceWorkers:'block'});
+      await fresh.route('**/*',handleRoute);
+      await fresh.goto('https://mafia.test/game.html');
+      const state=await call('state',detective);
+      assert.deepEqual(state.me.unreadNoticeIds,[]);
+      await fresh.evaluate(({state,seat})=>{playerId=seat.id;playerToken=seat.playerToken;game=state;renderPlayer();},{state,seat:detective});
+      assert.equal(await fresh.locator('.seat-private.new-result').count(),0);
+      await fresh.click('.seat-private');
+      assert.equal(await fresh.innerText('.investigation-verdict'),'بريء');
+      await fresh.close();
       await call('startVote',host);
       await showDetective();
       assert.equal(await page.locator('.private-result').count(),0);
