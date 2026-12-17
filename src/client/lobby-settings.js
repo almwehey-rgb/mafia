@@ -137,11 +137,13 @@ function studioCards(roles,review){
     const image=`<img src="${roleCardAsset(role,true,enabledRoles.kids_mode)}" alt="" width="38" height="54">`;
     if(review)return `<button class="studio-tile" data-card="${role}" onclick="${inspect}">${image}<span>${label}</span><b dir="ltr">× ${count}</b></button>`;
     const active=!!(locked||enabledRoles[role]);
-    const note=locked?t('أساسي','Required'):!active?t('إضافة','Add'):count?t('مفعّل','Enabled'):
-      role==='framed_citizen'?t('يلزم ٧ ومحقق','Needs 7 + detective'):t('خارج التوزيع','Not dealt');
-    return `<div class="studio-tile" data-chosen="${active}">
+    const minimum={doctor:4,survivor:4,lawyer:5,switcher:5,jailer:6}[role];
+    const note=count?t('ضمن التوزيع','In deal'):!active?t('إضافة','Add'):
+      role==='framed_citizen'?t('يلزم ٧ ومحقق','Needs 7 + detective'):
+      minimum?t('يلزم '+minimum+' لاعبين','Needs '+minimum+' players'):t('خارج التوزيع','Not dealt');
+    return `<div class="studio-tile" data-chosen="${count>0}" data-pending="${active&&!count&&!locked}">
       <button data-role="${role}" aria-pressed="${active}" ${locked?'disabled':`onclick="toggleRole('${role}')"`}>
-        ${image}<span>${label}<small>${active?(count?'✓ ':''):'+ '}${note} ${count?'× '+count:''}</small></span>
+        ${image}<span>${label}<small>${count?'✓ ':active?'':'+ '}${note} ${count?'× '+count:''}</small></span>
       </button>
       <button class="inspect-role" aria-label="${t('شرح','About')} ${label}" onclick="${inspect}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="10" cy="10" r="6.8"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg></button>
     </div>`;
@@ -159,8 +161,25 @@ function pageStudio(delta=0){
   if(!list?.clientWidth)return;
   const pager=list.nextElementSibling;
   const review=list.parentElement.dataset.review==='true';
-  const cols=Math.max(1,Math.floor((list.clientWidth+8)/(review?173:202)));
-  const rows=Math.max(1,Math.floor((list.clientHeight+8)/74));
+  const total=list.children.length;
+  let cols=Math.max(1,Math.floor((list.clientWidth+8)/(review?173:202)));
+  let rows=Math.max(1,Math.floor((list.clientHeight+8)/74));
+  if(!review){
+    const usedRows=Math.max(1,Math.min(rows,Math.ceil(total/cols)));
+    list.style.setProperty('--used-rows',usedRows);
+  }
+  if(review){
+    // Prefer full cards when they fit. Stack small lineups on narrow phones.
+    const tall=list.clientHeight>list.clientWidth*.67;
+    const stacked=(list.clientWidth<490||tall)&&total<=5&&list.clientHeight>=total*90;
+    const posters=!stacked&&list.clientWidth>=total*145&&list.clientHeight>=185;
+    if(stacked||posters){
+      cols=stacked?1:total;
+      rows=stacked?total:1;
+    }else cols=Math.min(cols,total);
+    list.dataset.layout=stacked?'stack':posters?'posters':'grid';
+    list.style.setProperty('--review-rows',Math.min(rows,Math.ceil(total/cols)));
+  }
   const size=cols*rows;
   const pages=Math.max(1,Math.ceil(list.children.length/size));
   const current=Math.min(pages-1,Math.max(0,(review?reviewRolePage:setupRolePage)+delta));
@@ -171,9 +190,10 @@ function pageStudio(delta=0){
   pager.firstElementChild.disabled=!current;
   pager.lastElementChild.disabled=current===pages-1;
   pager.style.visibility=pages===1?'hidden':'visible';
+  list.parentElement.dataset.single=pages===1;
 }
 function showSetupRules(){
-  openSheet(discussionText('مراجعة المباراة','Review match'),'<div class="studio-summary"></div>');
+  openSheet(discussionText('ملخص القواعد','Rules summary'),'<div class="studio-summary" data-no-translate></div>');
   refreshStudio();
 }
 function refreshStudio(){
@@ -186,11 +206,90 @@ function refreshStudio(){
   if(game?.phase!=='lobby'||setupStep!==3||lobbyPane!=='setup'){closeSheet();return;}
   const saved=localStorage.getItem('mafia-host-preferences-pending');
   const status=saved?discussionText('محفوظة على هذا الجهاز','Saved on this device'):discussionText('الحفظ التلقائي مفعّل','Auto-save on');
-  const html=setupSummary(roleDistribution(),false)+'<p id="prefsStatus" role="status">'+status+'</p>';
-  if(summary.renderedRules===html)return;
-  summary.renderedRules=html;
+  const {items,phaseLabel}=setupSummary(roleDistribution());
+  const t=discussionText;
+  const html=`<section class="setup-summary" data-no-translate>
+    <div class="rule-meta"><span>${t('اللاعبون','Players')} · ${game.players.length}</span><span>${phaseLabel}</span></div>
+    <dl class="match-rules"></dl>
+    <nav class="rule-pager" aria-label="${t('صفحات القواعد','Rule pages')}">
+      <button type="button">${t('السابق','Previous')}</button><b dir="ltr" aria-live="polite"></b>
+      <button type="button">${t('التالي','Next')}</button>
+    </nav>
+    <footer id="prefsStatus" role="status">${status}</footer>
+  </section>`;
+  const key=html+JSON.stringify(items);
+  if(summary.renderedRules===key)return;
+  summary.renderedRules=key;
+  if(summary.contains(document.activeElement))summary.parentElement.querySelector('.close-sheet').focus({preventScroll:true});
+  summary.ruleResize?.disconnect();
   summary.innerHTML=html;
-  summary.querySelector('details').open=true;
+  bindRulePages(summary,items);
+}
+function bindRulePages(summary,items){
+  const grid=summary.querySelector('.match-rules'),nav=summary.querySelector('nav');
+  const [previous,next]=nav.querySelectorAll('button');
+  let pages=[],page=0;
+  function display(index){
+    page=Math.max(0,Math.min(index,pages.length-1));
+    grid.replaceChildren(...pages[page]);
+    const paging=nav.contains(document.activeElement);
+    previous.disabled=page===0;
+    next.disabled=page===pages.length-1;
+    nav.querySelector('b').textContent=(page+1)+' / '+pages.length;
+    nav.hidden=pages.length===1;
+    if(paging&&(nav.hidden||document.activeElement.disabled||!nav.contains(document.activeElement))){
+      (nav.hidden?summary.parentElement.querySelector('.close-sheet'):previous.disabled?next:previous).focus({preventScroll:true});
+    }
+  }
+  function measure(){
+    if(!grid.isConnected||!grid.clientWidth)return;
+    // Try the whole summary before reserving space for navigation.
+    const paging=nav.contains(document.activeElement);
+    nav.hidden=true;
+    const cards=items.map(([title,description])=>{
+      const card=document.createElement('div');
+      const dt=document.createElement('dt'),dd=document.createElement('dd');
+      dt.textContent=title;dd.textContent=description;
+      card.append(dt,dd);
+      return card;
+    });
+    const fits=()=>grid.scrollHeight<=grid.clientHeight+1;
+    grid.replaceChildren(...cards);
+    if(fits()){pages=[cards];display(0);if(paging)summary.parentElement.querySelector('.close-sheet').focus({preventScroll:true});return;}
+    nav.hidden=false;
+    pages=[];
+    grid.replaceChildren();
+    const finish=()=>{pages.push([...grid.children]);grid.replaceChildren();};
+    for(let card of cards){
+      grid.append(card);
+      if(fits())continue;
+      card.remove();
+      if(grid.childElementCount)finish();
+      grid.append(card);
+      // Long recruitment rules can exceed even one page on short phones.
+      while(!fits()){
+        const dd=card.lastElementChild,words=dd.textContent.split(' '),rest=[];
+        while(words.length>1&&!fits()){
+          rest.unshift(words.pop());
+          dd.textContent=words.join(' ');
+        }
+        if(!rest.length)break;
+        finish();
+        card=card.cloneNode(true);
+        card.lastElementChild.textContent=rest.join(' ');
+        grid.append(card);
+      }
+    }
+    if(grid.childElementCount)finish();
+    display(page);
+    if(paging)(next.disabled?previous:next).focus({preventScroll:true});
+  }
+  previous.onclick=()=>display(page-1);
+  next.onclick=()=>display(page+1);
+  measure();
+  summary.ruleResize=new ResizeObserver(measure);
+  summary.ruleResize.observe(summary);
+  if(document.fonts.status==='loading')document.fonts.ready.then(measure);
 }
 function setupPanel(roles){
   const content=setupStep===1?playSettings():setupStep===4?ruleSettings():setupStep===5?timeSettings():studioCards(roles,setupStep===3);

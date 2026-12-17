@@ -356,9 +356,8 @@ function playerStepStatus() {
   if(!title)return '';
   return `<section class="player-step-status wait" data-no-translate role="status"><span aria-hidden="true">${privateRole?'🔒':'○'}</span><div><strong>${escapeHtml(title)}</strong></div></section>`;
 }
-function setupSummary(roles, showCounts = true){
+function setupSummary(roles){
   const settings=normalizeEnabledRoles({...enabledRoles,phase_seconds:phaseDuration});
-  const counts=[['mafia',roles.mafia],['doctor',roles.doctor],['detective',roles.detectives],['framed_citizen',roles.framedCitizen],['tracker',roles.tracker],['survivor',roles.survivor],['judge',roles.judge],['switcher',roles.switcher],['lawyer',roles.lawyer],['jailer',roles.jailer],['vigilante',roles.vigilante],['witch',roles.witch],['serial_killer',roles.serialKiller],['jester',roles.jester],['cupid',roles.cupid],['escort',roles.escort],['revealer',roles.revealer],['citizen',roles.citizens]];
   const night=roles.detectives>0?discussionText('الليلة الأولى للمحقق فقط.','Only detectives act on the first night.'):discussionText('ما فيه إجراء ليلي في الليلة الأولى لعدم وجود محقق.','There are no night actions on the first night without a detective.');
   const kill=settings.mafia_kill_start_round===0?discussionText('اغتيال المافيا مغلق.','Mafia kills are disabled.'):discussionText(`يبدأ اغتيال المافيا من الليلة ${settings.mafia_kill_start_round}.`,`Mafia kills start on night ${settings.mafia_kill_start_round}.`);
   const discussion=settings.automatic_game?discussionText('الإدارة التلقائية لا تستخدم مؤقت النقاش المنظم.','Automatic play does not use the structured discussion timer.'):settings.discussion_mode==='turns'?discussionText(`بالدور: ${settings.speaker_seconds} ثانية لكل لاعب، ولكل لاعب تعقيبان مدة كل واحد 15 ثانية طوال المباراة.`,`Turns: ${settings.speaker_seconds} seconds per player, with two 15-second replies per game.`):settings.discussion_mode==='group'?discussionText(`نقاش جماعي لمدة ${settings.discussion_seconds} ثانية.`,`Group discussion lasts ${settings.discussion_seconds} seconds.`):discussionText('بدون مؤقت نقاش منظم.','No structured discussion timer.');
@@ -377,7 +376,8 @@ function setupSummary(roles, showCounts = true){
   if(roles.switcher>0)items.push([discussionText('المبدّل','Switcher'),discussionText('التبديل مرة واحدة أثناء كشف الأدوار قبل أول ليلة، ويؤكد اللاعبان بطاقتيهما.','One swap during role reveal before the first night; both players confirm their cards.')]);
   if(roles.jester>0&&settings.mafia_recruit_all_roles)items.push([discussionText('المهرّج المنتقل','Inherited Jester'),discussionText('يفوز بخروجه بالتصويت بعد تأكيد بطاقته وبدء الليلة التالية.','Can win by vote elimination after confirming the card and the next night begins.')]);
   const phaseLabel=settings.automatic_game&&!settings.action_deadline?discussionText('الإجراءات بدون مهلة','Actions have no deadline'):`${discussionText('مهلة المرحلة','Phase time')}: <b>${phaseDuration}</b> ${discussionText('ثانية','seconds')}`;
-  return `<section class="setup-summary" data-no-translate><h2>${discussionText('ملخص المباراة','Game summary')}</h2><p>${discussionText('اللاعبون','Players')}: <b>${game.players.length}</b> · ${phaseLabel}</p>${showCounts ? `<ul>${counts.filter(([,count])=>count>0).map(([role,count])=>`<li>${roleLabel(role)} <b>× ${count}</b></li>`).join('')}</ul>` : ''}<p>${discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')}</p><details data-disclosure-key="rules-summary"><summary>${discussionText('قواعد هالمباراة','Rules for this match')}</summary><dl class="match-rules">${items.map(([label,value])=>`<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl></details></section>`;
+  items.unshift([discussionText('كشف البطاقات','Card reveal'),discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')]);
+  return {items,phaseLabel};
 }
 function showMatchTools(){
   openSheet(discussionText('إدارة المباراة','Game management'),`<div data-no-translate><button class="btn wide" onclick="showModeration()">${discussionText('اللاعبون والبلاغات','Players and reports')}</button><section class="danger-zone"><h3>${discussionText('إنهاء نهائي','End permanently')}</h3><p>${discussionText('للاستراحة استخدم الإيقاف المؤقت. الإنهاء ينهي المباراة الحالية.','Use Pause for a break. Ending closes the current match.')}</p><button class="btn danger wide" onclick="endGame()">${discussionText('إنهاء المباراة','End match')}</button></section></div>`);
@@ -435,7 +435,7 @@ function renderHost(){
   }
   offsets.forEach((top,i)=>{const list=app.querySelector(lists[i]);if(top&&list)list.scrollTop=top;});
 }
-function renderSpectator(){renderWithNotices(renderSpectatorContent);}
+function renderSpectator(){renderWithNotices(renderSpectatorContent);updatePhaseTimer();}
 
 function disciplineButtons(player) {
   return `<span class="discipline-actions" data-no-translate><button class="mini-action" aria-label="${discussionText('إنذار اللاعب','Warn player')}" onclick="openDiscipline(${jsArg(player.id)},'warnPlayer')">⚠️${player.warningCount||''}</button><button class="mini-action danger" aria-label="${discussionText('استبعاد اللاعب من القيم','Expel player from match')}" onclick="openDiscipline(${jsArg(player.id)},'expelPlayer')">⛔</button></span>`;

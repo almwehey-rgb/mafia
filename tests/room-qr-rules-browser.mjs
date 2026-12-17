@@ -48,9 +48,23 @@ try{
   await page.evaluate(()=>{game.phase='reveal';renderHost();});assert.equal(await page.locator('.room-qr-sheet').count(),0);
   await page.evaluate(()=>{game.phase='lobby';setupStep=3;lobbyPane='setup';enabledRoles.mafia_recruitment=true;enabledRoles.mafia_recruit_all_roles=true;enabledRoles.mafia_kill_start_round=2;renderHost();});
   await page.locator('[onclick="showSetupRules()"]').click();
-  const rules=page.locator('.match-rules');assert.ok(await rules.getByText('ليلة الخيانة').isVisible());assert.ok(await rules.getByText(/لدى الهدف 30 ثانية/).isVisible());assert.ok(await rules.getByText(/مواطن عادي حي بالقرعة/).isVisible());
+  const rules=page.locator('.match-rules');
+  async function readRules(){
+    const previous=page.locator('.rule-pager button:first-child');
+    const next=page.locator('.rule-pager button:last-child');
+    for(let i=0;i<15&&await previous.isVisible()&&await previous.isEnabled();i++)await previous.click();
+    const parts=[];
+    for(let i=0;i<15;i++){
+      parts.push(await rules.innerText());
+      if(!await next.isVisible()||!await next.isEnabled())break;
+      await next.click();
+    }
+    return parts.join(' ');
+  }
+  const initial=await readRules();
+  assert.match(initial,/ليلة الخيانة/);assert.match(initial,/لدى الهدف 30 ثانية/);assert.match(initial,/مواطن عادي حي بالقرعة/);
   assert.ok(await page.locator('.setup-summary').getByText(/اللاعبون/).isVisible());assert.ok((await page.locator('.setup-summary').innerText()).includes('7'));
   await page.evaluate(()=>{game.players.push({id:'p7',name:'لاعب جديد',alive:true,connected:true});enabledRoles.mafia_recruitment=false;renderHost();});
-  assert.ok((await page.locator('.setup-summary').innerText()).includes('8'));assert.ok(await rules.getByText('ليلة الخيانة مغلقة.').isVisible());
+  assert.ok((await page.locator('.setup-summary').innerText()).includes('8'));assert.match(await readRules(),/ليلة الخيانة مغلقة\./);
   assert.deepEqual(errors,[]);console.log('PASS: fullscreen room QR, keyboard and responsive layout, room changes and live rules summary');
 }finally{await browser.close();}

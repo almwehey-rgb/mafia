@@ -18,7 +18,7 @@ const issues=[];
 let checked=0;
 for(const theme of ['night','day']){
  await page.evaluate(day=>document.body.classList.toggle('light',day),theme==='day');
- for(const [width,height] of [[390,844],[320,568],[360,640],[768,1024],[1280,640],[1268,636],[1586,794],[1440,900],[1366,768],[1024,600],[412,915],[375,736],[680,680],[320,640],[393,852],[1920,1080],[1280,720],[390,621],[844,390],[568,320],[375,667]]){
+ for(const [width,height] of [[390,844],[320,568],[360,640],[768,1024],[820,1180],[1024,1366],[1024,768],[720,720],[820,900],[1280,640],[1268,636],[1586,794],[1440,900],[1366,768],[1024,600],[412,915],[375,736],[680,680],[320,640],[393,852],[1920,1080],[1280,720],[390,621],[1267,520],[1267,558],[1267,560],[1000,501],[768,520],[844,390],[568,320],[375,667]]){
   await page.setViewportSize({width,height});
   for(const step of [1,2,4,5,3,'off','automatic','kids']){
    await page.evaluate(step=>{
@@ -31,7 +31,7 @@ for(const theme of ['night','day']){
    const stats=await page.evaluate(()=>{
      const sizes={};
      const grid=document.querySelector('.studio-grid');
-     if(grid&&innerHeight>=620&&innerWidth>=1000){
+     if(grid&&innerHeight>=501&&innerWidth>=1000){
        const {width,height,bottom}=grid.getBoundingClientRect();
        const available=grid.parentElement.clientHeight;
        if(width<Math.min(1100,innerWidth*.88)||height<Math.min(680,available*.79))sizes.coverage=[width,height,available];
@@ -51,7 +51,7 @@ for(const theme of ['night','day']){
    });
    checked++;
    if(Object.keys(stats).length)issues.push({theme,width,step,stats});
-   if([390,320,568,1586,1268,768,375].includes(width))await page.screenshot({path:dir+'/'+theme+width+'x'+height+'-'+step+'.png'});
+   if([390,320,568,1586,1268,768,1267,820,1024].includes(width))await page.screenshot({path:dir+'/'+theme+width+'x'+height+'-'+step+'.png'});
   }
  }
 }
