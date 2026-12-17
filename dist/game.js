@@ -508,8 +508,8 @@ function renderPublicEntry() {
   <div class="night-welcome"><p class="resume-eyebrow">M A F I A　◆　N I G H T</p><h1>ليلتك تبدأ هنا</h1>${homeCharacters()}</div>
   <div class="card">
     <button class="btn gold wide" onclick="joinForm()">دخول برقم الغرفة</button>
-    <details class="entry-host"><summary>إنشاء غرفة</summary><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button></details>
-    <details class="entry-account"><summary>خيارات الحساب</summary><button class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></details>
+    <details class="entry-host" name="entry-panel"><summary>إنشاء غرفة</summary><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button></details>
+    <details class="entry-account" name="entry-panel"><summary>خيارات الحساب</summary><button class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></details>
   </div></section>`;
  $('#hostPassCode').addEventListener('keydown',event=>{if(event.key==='Enter')loginHostPass();});
  const joinButton=document.querySelector('.public-entry button[onclick="joinForm()"]');joinButton.outerHTML=`<div class="room-entry-actions">${joinButton.outerHTML}${cameraJoinButton().replace('</button>','<span>مسح الباركود</span></button>')}</div>`;
@@ -2484,8 +2484,9 @@ function switcherRevealControls() {
 function switchRoleDuringReveal(targetId) { return playerAction('act',targetId); }
 function roleReveal() {
   document.querySelector('.player-tools')?.remove();
-  const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. أكّد بطاقتك الجديدة.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
-  const acknowledgeLabel=game.me?.role==='switcher'&&!game.me.switcherUsed?discussionText('أبقي بطاقتي','Keep my role'):discussionText('فهمت دوري','I understand my role');
+  const inherited=game.me?.inheritedRole?.confirmed===false;
+  const notice=inherited?`<div class="role-swap-notice">${game.me.role==='jester'?discussionText('فوز المهرّج يبدأ بعد التأكيد وبدء الليلة التالية.','Jester wins unlock after confirmation and the next night.'):discussionText('أكّد بطاقتك. تبدأ قدرتك من الليلة التالية.','Confirm your new card. Your ability starts next night.')}</div>`:game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. أكّد بطاقتك الجديدة.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
+  const acknowledgeLabel=inherited?discussionText('فهمت دوري الجديد','I understand my new role'):game.me?.role==='switcher'&&!game.me.switcherUsed?discussionText('أبقي بطاقتي','Keep my role'):discussionText('فهمت دوري','I understand my role');
   $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><small class="seat-flip" data-no-translate>${discussionText('اضغط البطاقة لقلبها','Tap your card to flip it and read your role')}</small><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
 }
 function mafiaRoleClient(role){return role==='mafia'||role==='mafia_boss'}
@@ -2619,8 +2620,55 @@ function hideSeatSecrets(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideSeatSecrets()});
 window.addEventListener('pagehide',hideSeatSecrets);
+// Keep the notification generic. Persist only opaque read markers in this tab.
+const seenPrivateNotices=new Set();
+function privateNoticeKeys(){
+  const me=game.me, keys=[], last=game.round-(game.phase==='night'?1:0);
+  const add=(kind,round=0)=>{
+    if(round<0||round>last)return;
+    const key=JSON.stringify([game.code,game.matchId,me.id,me.inheritedRole?.round,kind,round]);
+    let hash=0;
+    for(const ch of key)hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
+    keys.push('mafia-read-'+hash.toString(36));
+  };
+  if(me.role==='detective'||me.role==='tracker'){
+    for(const entry of privateFindings())add(me.role,entry.round);
+  }
+  if(me.role==='revealer'&&me.mafiaCountResult)add('count',me.mafiaCountResult.round);
+  if(me.role==='judge'&&me.judgeUsed)add('judge');
+  if(me.role==='witch'){
+    if(me.charges?.life===false)add('life');
+    if(me.charges?.poison===false)add('poison');
+  }
+  if(me.roleSwapNotice)add('swap',me.roleSwapNotice.round);
+  if(me.inheritedRole?.confirmed)add('inherit',me.inheritedRole.round);
+  if(me.recruitment?.outcome||me.recruitmentResult)add('recruitment');
+  if(me.role==='mafia_boss'&&me.promotedBoss)add('promoted');
+  return keys;
+}
+function hasNewPrivateNotice(){
+  return privateNoticeKeys().some(key=>{
+    if(seenPrivateNotices.has(key))return false;
+    try{return !sessionStorage.getItem(key)}catch{return true}
+  });
+}
+function markPrivateNoticesRead(){
+  for(const key of privateNoticeKeys()){
+    seenPrivateNotices.add(key);
+    try{sessionStorage.setItem(key,'1')}catch{}
+  }
+}
+function syncPrivateNotice(){
+  const button=document.querySelector('#app .seat-private');
+  if(!button)return;
+  if(document.querySelector('.game-sheet .private-day'))markPrivateNoticesRead();
+  const unread=hasNewPrivateNotice();
+  if(unread!==button.classList.contains('new-result'))button.outerHTML=privateDayButton();
+}
 function privateDayButton(){
-  return `<button class="seat-private" type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${discussionText('معلوماتي الخاصة','My private info')}</button>`;
+  const unread=hasNewPrivateNotice();
+  const label=unread?discussionText('وصلتك نتيجة · عرض','New result · View'):discussionText('معلوماتي الخاصة','My private info');
+  return `<button class="seat-private${unread?' new-result':''}" data-no-translate type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${label}</button>`;
 }
 function fillPrivateInfo(box){
   const swap=game.phase==='reveal';
@@ -2639,13 +2687,20 @@ window.addEventListener('resize',()=>{
   if(box)syncSeatSheet();
 });
 function canReadSeatInfo(){
-  return game?.me?.alive&&roleAcknowledged()&&!game.pendingShot&&
+  return game?.me?.alive&&roleAcknowledged()&&game.me.inheritedRole?.confirmed!==false&&!game.pendingShot&&
     ['day','vote','nomination','trial','verdict','night'].includes(game.phase);
 }
 function openSeatPrivate(){
   if(!canReadSeatInfo())return;
   seatSheet(discussionText('معلوماتي الخاصة','My private info'),'<div class="private-day" data-no-translate></div>');
   syncSeatSheet();
+  const close=document.querySelector('.game-sheet .close-sheet');
+  if(close){
+    close.textContent=discussionText('إخفاء','Hide');
+    close.setAttribute('aria-label',close.textContent);
+    close.classList.add('hide-private');
+  }
+  syncPrivateNotice();
 }
 function openSwapTargets(){
   if(game?.phase!=='reveal'||game.me?.role!=='switcher'||game.me.switcherUsed||disclosedCard!==cardAssignment())return;
@@ -3077,14 +3132,20 @@ function renderNight() {
   $('#app').innerHTML = `<div class="card hero"><div class="role-title">${roleNames[me.role]}</div><p>أغمض عينك وانتظر الصباح.</p></div>`;
 }
 
-function investigationPanel(){
-  const t=discussionText,me=game.me,tracker=me.role==='tracker';
-  if(!tracker&&me.role!=='detective')return '';
+function privateFindings(){
+  const me=game.me,tracker=me.role==='tracker';
+  if(!tracker&&me.role!=='detective')return [];
   const entries=(tracker?me.trackerResults:me.investigationResults)||[];
   // An open night can only show completed rounds, even with a stale payload.
   const lastDawn=game.round-(game.phase==='night'?1:0);
-  const results=entries.filter(r=>Number.isInteger(r?.round)&&r.round>0&&r.round<=lastDawn&&
+  return entries.filter(r=>Number.isInteger(r?.round)&&r.round>0&&r.round<=lastDawn&&
     (tracker?typeof r.attacked==='boolean':['مافيا','بريء'].includes(r.result))).sort((a,b)=>b.round-a.round);
+}
+function investigationPanel(){
+  const t=discussionText,me=game.me,tracker=me.role==='tracker';
+  if(!tracker&&me.role!=='detective')return '';
+  const lastDawn=game.round-(game.phase==='night'?1:0);
+  const results=privateFindings();
   const empty=results[0]?.round===lastDawn?'':lastDawn<1?t('النتيجة عند إعلان الصباح','Results at dawn'):
     t('لا توجد نتيجة للجولة','No result for round')+' '+lastDawn;
   return `<section class="private-result"><h3>${tracker?t('نتيجة التتبّع','Tracking'):t('نتيجة الفحص','Investigation')}</h3>${empty?'<p>'+empty+'</p>':''}${results.map(r=>{
@@ -3099,7 +3160,17 @@ function privateDayContent(){
   const swap=me.roleSwapNotice;
   if(swap?.round===game.round)info+='<p>'+ (swap.success?t('تم تبديل بطاقتك','Card swapped'):t('لم يتم التبديل. استُهلكت المحاولة.','Swap failed. Attempt used.'))+'</p>';
   if(me.inheritedRole)info+='<p>'+ (me.roleAbilityReady?t('انتقلت لك البطاقة بقدراتها المتبقية','You inherited the remaining abilities'):t('تبدأ قدرتك الليلة التالية بعد التأكيد','Available next night after confirmation'))+'</p>';
-  if(!game.recruitmentReveal)info+=recruitmentNotice();
+  if(!game.recruitmentReveal){
+    const outcome=me.recruitment?.outcome;
+    if(outcome)info+='<p>'+escapeHtml(me.recruitment.targetName||'')+' · '+(outcome==='joined'?t('تم التجنيد','Recruited'):t('لم يتم التجنيد','Not recruited'))+'</p>';
+    else if(me.recruitmentResult)info+='<p>'+(me.recruitmentResult.joined?t('انضممت للمافيا','You joined the Mafia'):t('بقيت على دورك','You kept your role'))+'</p>';
+  }
+  if(role==='judge'&&me.judgeUsed)info+='<p>'+t('استُخدمت قدرتك لحسم التعادل','Your tie break was used')+'</p>';
+  if(role==='mafia_boss'&&me.promotedBoss)info+='<p>'+t('أصبحت زعيم المافيا','You are now Mafia Boss')+'</p>';
+  if(role==='witch'){
+    if(me.charges?.life===false)info+='<p>'+t('استُخدمت جرعة الحياة','Life potion used')+'</p>';
+    if(me.charges?.poison===false)info+='<p>'+t('استُخدمت جرعة السم','Poison used')+'</p>';
+  }
   if(role==='revealer'&&me.mafiaCountResult&&me.mafiaCountResult.round<=game.round-(game.phase==='night'?1:0)){
     const result=me.mafiaCountResult;
     info+='<p>'+t('المافيا الأحياء صباح الجولة','Mafia alive at dawn, round')+' '+escapeHtml(result.round)+' · <b>'+escapeHtml(result.count)+'</b></p>';
@@ -3497,7 +3568,6 @@ function renderWithNotices(content,controller=false) {
     const privateDay=!controller&&game?.phase==='day'&&game.me?.alive;
     if((!privateDay||game?.recruitmentReveal)&&!document.getElementById('recruitmentNotice'))app.insertAdjacentHTML('afterbegin',recruitmentNotice());
     if(!controller&&game?.phase==='night'&&game.me?.role!=='citizen'&&game.me?.recruitmentOffer)app.insertAdjacentHTML('afterbegin',recruitmentOfferCard());
-    if(!privateDay&&!controller&&game?.phase==='night'&&game.me?.alive&&game.me.inheritedRole)app.insertAdjacentHTML('afterbegin',`<section class="card" role="status" data-no-translate><h2>🎭 ${discussionText('وصلك دور جديد','You received a new role')}</h2><p>${discussionText('بطاقتك الآن','Your card is now')}: <b>${escapeHtml(roleNames[game.me.role]||game.me.role)}</b>. ${game.me.roleAbilityReady?discussionText('قدرتك متاحة حسب قواعد دورك.','Your ability follows your role rules.'):discussionText('تبدأ قدرتك من الليلة التالية بعد تأكيد البطاقة؛ القدرات المستهلكة لا تتجدد.','Your ability starts next night after confirming the card; spent abilities remain spent.')}</p>${game.me.role==='jester'&&!game.me.roleAbilityReady?`<p>${discussionText('إذا خرجت بالتصويت قبل تأكيد البطاقة وبدء الليلة التالية، ما تفوز كمهرّج.','If you are voted out before confirming and the next night starts, you do not win as the Jester.')}</p>`:''}<p>${discussionText('راجع بطاقتك لمعرفة فريقك وشرط الفوز.','Review your card for your team and win condition.')}</p>${game.me.inheritedRole.confirmed?'':`<button class="btn gold" type="button" onclick="acknowledgeRole()">${discussionText('فهمت دوري الجديد','I understand my new role')}</button>`}</section>`);
     updateRecruitmentClock();
     if(!privateDay&&!document.getElementById('leaderElectionCard'))$('#app').insertAdjacentHTML('afterbegin',leaderElectionCard());
     if(!document.getElementById('voteSummaryNotice'))$('#app').insertAdjacentHTML('afterbegin',voteSummaryCard());
@@ -3577,16 +3647,14 @@ function renderPlayer(){
   const awaitingCard=game?.me?.alive && (!roleAcknowledged() || game.me.inheritedRole?.confirmed===false);
   if(awaitingCard && !['lobby','paused','finished'].includes(game.phase)){
     const covered=disclosedCard!==cardAssignment();
-    if(covered || !roleAcknowledged()){
-      const active=document.activeElement;
-      const selector=active?.matches('.personal-role-card')?'.personal-role-card':
-        active?.matches('[onclick="acknowledgeRole()"]')?'[onclick="acknowledgeRole()"]':
-        active?.matches('[onclick="discloseCard()"]')?'[onclick="discloseCard()"]':null;
-      if(covered)showCardCover();else roleReveal();
-      enhanceJourney(false);
-      if(selector)document.querySelector(selector)?.focus({preventScroll:true});
-      return;
-    }
+    const active=document.activeElement;
+    const selector=active?.matches('.personal-role-card')?'.personal-role-card':
+      active?.matches('[onclick="acknowledgeRole()"]')?'[onclick="acknowledgeRole()"]':
+      active?.matches('[onclick="discloseCard()"]')?'[onclick="discloseCard()"]':null;
+    if(covered)showCardCover();else roleReveal();
+    enhanceJourney(false);
+    if(selector)document.querySelector(selector)?.focus({preventScroll:true});
+    return;
   }else{
     disclosedCard='';
   }
@@ -3598,6 +3666,7 @@ function renderPlayer(){
     $('#app .seat-phase')?.insertAdjacentHTML('afterend',privateDayButton());
   }
   if(game?.me?.alive&&!game.pendingShot)mountPlayerTools();
+  if(canReadSeatInfo())syncPrivateNotice();
 }
 function playerStepStatus() {
   const me=game?.me;

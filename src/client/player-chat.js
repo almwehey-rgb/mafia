@@ -244,14 +244,20 @@ function renderNight() {
   $('#app').innerHTML = `<div class="card hero"><div class="role-title">${roleNames[me.role]}</div><p>أغمض عينك وانتظر الصباح.</p></div>`;
 }
 
-function investigationPanel(){
-  const t=discussionText,me=game.me,tracker=me.role==='tracker';
-  if(!tracker&&me.role!=='detective')return '';
+function privateFindings(){
+  const me=game.me,tracker=me.role==='tracker';
+  if(!tracker&&me.role!=='detective')return [];
   const entries=(tracker?me.trackerResults:me.investigationResults)||[];
   // An open night can only show completed rounds, even with a stale payload.
   const lastDawn=game.round-(game.phase==='night'?1:0);
-  const results=entries.filter(r=>Number.isInteger(r?.round)&&r.round>0&&r.round<=lastDawn&&
+  return entries.filter(r=>Number.isInteger(r?.round)&&r.round>0&&r.round<=lastDawn&&
     (tracker?typeof r.attacked==='boolean':['مافيا','بريء'].includes(r.result))).sort((a,b)=>b.round-a.round);
+}
+function investigationPanel(){
+  const t=discussionText,me=game.me,tracker=me.role==='tracker';
+  if(!tracker&&me.role!=='detective')return '';
+  const lastDawn=game.round-(game.phase==='night'?1:0);
+  const results=privateFindings();
   const empty=results[0]?.round===lastDawn?'':lastDawn<1?t('النتيجة عند إعلان الصباح','Results at dawn'):
     t('لا توجد نتيجة للجولة','No result for round')+' '+lastDawn;
   return `<section class="private-result"><h3>${tracker?t('نتيجة التتبّع','Tracking'):t('نتيجة الفحص','Investigation')}</h3>${empty?'<p>'+empty+'</p>':''}${results.map(r=>{
@@ -266,7 +272,17 @@ function privateDayContent(){
   const swap=me.roleSwapNotice;
   if(swap?.round===game.round)info+='<p>'+ (swap.success?t('تم تبديل بطاقتك','Card swapped'):t('لم يتم التبديل. استُهلكت المحاولة.','Swap failed. Attempt used.'))+'</p>';
   if(me.inheritedRole)info+='<p>'+ (me.roleAbilityReady?t('انتقلت لك البطاقة بقدراتها المتبقية','You inherited the remaining abilities'):t('تبدأ قدرتك الليلة التالية بعد التأكيد','Available next night after confirmation'))+'</p>';
-  if(!game.recruitmentReveal)info+=recruitmentNotice();
+  if(!game.recruitmentReveal){
+    const outcome=me.recruitment?.outcome;
+    if(outcome)info+='<p>'+escapeHtml(me.recruitment.targetName||'')+' · '+(outcome==='joined'?t('تم التجنيد','Recruited'):t('لم يتم التجنيد','Not recruited'))+'</p>';
+    else if(me.recruitmentResult)info+='<p>'+(me.recruitmentResult.joined?t('انضممت للمافيا','You joined the Mafia'):t('بقيت على دورك','You kept your role'))+'</p>';
+  }
+  if(role==='judge'&&me.judgeUsed)info+='<p>'+t('استُخدمت قدرتك لحسم التعادل','Your tie break was used')+'</p>';
+  if(role==='mafia_boss'&&me.promotedBoss)info+='<p>'+t('أصبحت زعيم المافيا','You are now Mafia Boss')+'</p>';
+  if(role==='witch'){
+    if(me.charges?.life===false)info+='<p>'+t('استُخدمت جرعة الحياة','Life potion used')+'</p>';
+    if(me.charges?.poison===false)info+='<p>'+t('استُخدمت جرعة السم','Poison used')+'</p>';
+  }
   if(role==='revealer'&&me.mafiaCountResult&&me.mafiaCountResult.round<=game.round-(game.phase==='night'?1:0)){
     const result=me.mafiaCountResult;
     info+='<p>'+t('المافيا الأحياء صباح الجولة','Mafia alive at dawn, round')+' '+escapeHtml(result.round)+' · <b>'+escapeHtml(result.count)+'</b></p>';

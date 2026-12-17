@@ -14,12 +14,16 @@ try{
  await page.evaluate(()=>{playerId='p0';game={code:'1234',matchId:'m1',phase:'night',round:2,players:[{id:'p0',name:'الطبيب',alive:true},{id:'p1',name:'الهدف',alive:true}],enabledRoles:{mafia_recruitment:true,mafia_recruit_all_roles:true},settings:{},me:{id:'p0',role:'doctor',alive:true,acknowledged:true,roleAbilityReady:true,doctorAvailable:true,recruitmentOffer:{response:'pending',open:true,deadline:Date.now()+30000}}};renderPlayer();});
  assert.ok(await page.getByText('عرض سرّي من المافيا',{exact:false}).isVisible());assert.ok(await page.getByText(/الهدف/).first().isVisible());
  await page.evaluate(()=>{game.phase='day';game.me.role='witch';game.me.inheritedRole={role:'witch',round:2};game.me.roleAbilityReady=false;delete game.me.recruitmentOffer;renderPlayer();});
- assert.ok(await page.getByText(/وصلك دور جديد/).isVisible());assert.ok(await page.getByText(/تبدأ قدرتك من الليلة التالية/).isVisible());
+ await page.click('.seat-private');assert.ok(await page.getByText(/تبدأ قدرتك الليلة التالية/).isVisible());await page.click('.close-sheet');
  await page.evaluate(()=>{game.me.role='jester';game.me.inheritedRole={role:'jester',round:2,confirmed:false};renderPlayer();});
  await page.getByRole('button',{name:'اكشف دوري'}).click();
- assert.ok(await page.getByText(/إذا خرجت بالتصويت قبل تأكيد البطاقة/).isVisible());
+ assert.ok(await page.getByText(/فوز المهرّج يبدأ بعد التأكيد/).isVisible());
+ assert.ok(await page.getByRole('button',{name:'فهمت دوري الجديد'}).isVisible());
  await page.evaluate(()=>{game.phase='night';game.round=3;game.me={id:'p0',role:'mafia_boss',alive:true,acknowledged:true,mafiaTeam:[{id:'p0',name:'الرئيس'}],recruitment:{canOffer:true}};renderPlayer();});
+ if(await page.locator('#mafiaTeamIntro').count())await page.click('#mafiaTeamIntro button');
+ await page.getByRole('button',{name:'ليلة الخيانة'}).click();
  assert.ok(await page.getByText(/تجنيد أي دور خارج المافيا/).isVisible());
+ await page.click('.close-sheet');
  await page.evaluate(()=>{game.me={id:'p0',role:'switcher',alive:true,acknowledged:true,switcherUsed:true};renderPlayer();});
  assert.ok(await page.getByText(/التبديل يكون مرة واحدة أثناء كشف الأدوار/).isVisible());assert.equal(await page.getByText(/مرة واحدة من الليلة الثانية/).count(),0);
  await page.evaluate(()=>{game.me={id:'p0',role:'cupid',alive:true,acknowledged:true,cupidAvailable:true,selectedIds:[],acted:false};renderPlayer();});

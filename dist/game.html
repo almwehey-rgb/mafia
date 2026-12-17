@@ -21,10 +21,10 @@
 
   <script src="/ui-icons.js?v=a81a2f4a1f1f2852" defer></script>
   <script src="/pwa.js?v=1d2261fba131d1ae" defer></script>
-  <script src="/controls.js?v=3f3652e34186ec11" defer></script>
+  <script src="/controls.js?v=f2e3c8cc1238fb06" defer></script>
   <script src="/discussion.js?v=318c30be03445001" defer></script>
   <script src="/feature-loader.js?v=99a0332c0b60b905" defer></script>
-  <script src="/game.js?v=51c92880607e2ba9" defer></script>
+  <script src="/game.js?v=7efc70f05d5dc6f7" defer></script>
   <script src="/device-link.js?v=65a2e4a373439b87" defer></script>
   <script src="/web-vitals.js?v=8890ec954757ea8e" defer></script>
   <script src="/live-tools.js?v=8ba49b6ca229466a" defer></script>
@@ -49,8 +49,8 @@
 
 
 
-<link rel="stylesheet" href="/app-v64.css?v=1aae3b4388a425b4">
-<script>window.MAFIA_RELEASE="c0e4f9e86fd4fd75";window.MAFIA_ASSETS={"/admin.js":"/admin.js?v=06106f01722106e8","/qrcode.js":"/qrcode.js?v=18ae399f81182bc9","/admin-qr.js":"/admin-qr.js?v=9bd94d9c74e96f3a","/studio-worker.js":"/studio-worker.js?v=c1720f4296b4c89b"};</script>
+<link rel="stylesheet" href="/app-v64.css?v=cca738cbef712dc3">
+<script>window.MAFIA_RELEASE="3d1b410a355342fa";window.MAFIA_ASSETS={"/admin.js":"/admin.js?v=06106f01722106e8","/qrcode.js":"/qrcode.js?v=18ae399f81182bc9","/admin-qr.js":"/admin-qr.js?v=9bd94d9c74e96f3a","/studio-worker.js":"/studio-worker.js?v=c1720f4296b4c89b"};</script>
 </head>
 <body>
   <main class="shell">
@@ -64,8 +64,8 @@
   <div class="night-welcome"><p class="resume-eyebrow">M A F I A　◆　N I G H T</p><h1>ليلتك تبدأ هنا</h1></div>
   <div class="card">
     <button disabled class="btn gold wide" onclick="joinForm()">دخول برقم الغرفة</button>
-    <details class="entry-host"><summary>إنشاء غرفة</summary><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button disabled class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button></details>
-    <details class="entry-account"><summary>خيارات الحساب</summary><button disabled class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></details>
+    <details class="entry-host" name="entry-panel"><summary>إنشاء غرفة</summary><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button disabled class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button></details>
+    <details class="entry-account" name="entry-panel"><summary>خيارات الحساب</summary><button disabled class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></details>
   </div></section></div>
   </main>
   <div class="reconnect" id="reconnect">جاري استرجاع الاتصال… انتظر قبل إرسال اختيارك / Reconnecting… Please wait</div>

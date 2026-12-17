@@ -245,7 +245,6 @@ function renderWithNotices(content,controller=false) {
     const privateDay=!controller&&game?.phase==='day'&&game.me?.alive;
     if((!privateDay||game?.recruitmentReveal)&&!document.getElementById('recruitmentNotice'))app.insertAdjacentHTML('afterbegin',recruitmentNotice());
     if(!controller&&game?.phase==='night'&&game.me?.role!=='citizen'&&game.me?.recruitmentOffer)app.insertAdjacentHTML('afterbegin',recruitmentOfferCard());
-    if(!privateDay&&!controller&&game?.phase==='night'&&game.me?.alive&&game.me.inheritedRole)app.insertAdjacentHTML('afterbegin',`<section class="card" role="status" data-no-translate><h2>🎭 ${discussionText('وصلك دور جديد','You received a new role')}</h2><p>${discussionText('بطاقتك الآن','Your card is now')}: <b>${escapeHtml(roleNames[game.me.role]||game.me.role)}</b>. ${game.me.roleAbilityReady?discussionText('قدرتك متاحة حسب قواعد دورك.','Your ability follows your role rules.'):discussionText('تبدأ قدرتك من الليلة التالية بعد تأكيد البطاقة؛ القدرات المستهلكة لا تتجدد.','Your ability starts next night after confirming the card; spent abilities remain spent.')}</p>${game.me.role==='jester'&&!game.me.roleAbilityReady?`<p>${discussionText('إذا خرجت بالتصويت قبل تأكيد البطاقة وبدء الليلة التالية، ما تفوز كمهرّج.','If you are voted out before confirming and the next night starts, you do not win as the Jester.')}</p>`:''}<p>${discussionText('راجع بطاقتك لمعرفة فريقك وشرط الفوز.','Review your card for your team and win condition.')}</p>${game.me.inheritedRole.confirmed?'':`<button class="btn gold" type="button" onclick="acknowledgeRole()">${discussionText('فهمت دوري الجديد','I understand my new role')}</button>`}</section>`);
     updateRecruitmentClock();
     if(!privateDay&&!document.getElementById('leaderElectionCard'))$('#app').insertAdjacentHTML('afterbegin',leaderElectionCard());
     if(!document.getElementById('voteSummaryNotice'))$('#app').insertAdjacentHTML('afterbegin',voteSummaryCard());
@@ -325,16 +324,14 @@ function renderPlayer(){
   const awaitingCard=game?.me?.alive && (!roleAcknowledged() || game.me.inheritedRole?.confirmed===false);
   if(awaitingCard && !['lobby','paused','finished'].includes(game.phase)){
     const covered=disclosedCard!==cardAssignment();
-    if(covered || !roleAcknowledged()){
-      const active=document.activeElement;
-      const selector=active?.matches('.personal-role-card')?'.personal-role-card':
-        active?.matches('[onclick="acknowledgeRole()"]')?'[onclick="acknowledgeRole()"]':
-        active?.matches('[onclick="discloseCard()"]')?'[onclick="discloseCard()"]':null;
-      if(covered)showCardCover();else roleReveal();
-      enhanceJourney(false);
-      if(selector)document.querySelector(selector)?.focus({preventScroll:true});
-      return;
-    }
+    const active=document.activeElement;
+    const selector=active?.matches('.personal-role-card')?'.personal-role-card':
+      active?.matches('[onclick="acknowledgeRole()"]')?'[onclick="acknowledgeRole()"]':
+      active?.matches('[onclick="discloseCard()"]')?'[onclick="discloseCard()"]':null;
+    if(covered)showCardCover();else roleReveal();
+    enhanceJourney(false);
+    if(selector)document.querySelector(selector)?.focus({preventScroll:true});
+    return;
   }else{
     disclosedCard='';
   }
@@ -346,6 +343,7 @@ function renderPlayer(){
     $('#app .seat-phase')?.insertAdjacentHTML('afterend',privateDayButton());
   }
   if(game?.me?.alive&&!game.pendingShot)mountPlayerTools();
+  if(canReadSeatInfo())syncPrivateNotice();
 }
 function playerStepStatus() {
   const me=game?.me;

@@ -36,8 +36,9 @@ function switcherRevealControls() {
 function switchRoleDuringReveal(targetId) { return playerAction('act',targetId); }
 function roleReveal() {
   document.querySelector('.player-tools')?.remove();
-  const notice=game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. أكّد بطاقتك الجديدة.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
-  const acknowledgeLabel=game.me?.role==='switcher'&&!game.me.switcherUsed?discussionText('أبقي بطاقتي','Keep my role'):discussionText('فهمت دوري','I understand my role');
+  const inherited=game.me?.inheritedRole?.confirmed===false;
+  const notice=inherited?`<div class="role-swap-notice">${game.me.role==='jester'?discussionText('فوز المهرّج يبدأ بعد التأكيد وبدء الليلة التالية.','Jester wins unlock after confirmation and the next night.'):discussionText('أكّد بطاقتك. تبدأ قدرتك من الليلة التالية.','Confirm your new card. Your ability starts next night.')}</div>`:game.me?.roleSwapNotice?.success?`<div class="role-swap-notice">${discussionText('تم التبديل. أكّد بطاقتك الجديدة.','The exchange is complete. This is your new card; confirm it before night begins.')}</div>`:'';
+  const acknowledgeLabel=inherited?discussionText('فهمت دوري الجديد','I understand my new role'):game.me?.role==='switcher'&&!game.me.switcherUsed?discussionText('أبقي بطاقتي','Keep my role'):discussionText('فهمت دوري','I understand my role');
   $('#app').innerHTML=`<section class="card hero personal-role-reveal">${personalRoleCard()} ${notice}${switcherRevealControls()}<div class="role-acknowledge"><small class="seat-flip" data-no-translate>${discussionText('اضغط البطاقة لقلبها','Tap your card to flip it and read your role')}</small><button class="btn red wide" onclick="acknowledgeRole()" data-no-translate>${acknowledgeLabel}</button></div></section>`;
 }
 function mafiaRoleClient(role){return role==='mafia'||role==='mafia_boss'}

@@ -57,8 +57,55 @@ function hideSeatSecrets(){
 }
 document.addEventListener('visibilitychange',()=>{if(document.hidden)hideSeatSecrets()});
 window.addEventListener('pagehide',hideSeatSecrets);
+// Keep the notification generic. Persist only opaque read markers in this tab.
+const seenPrivateNotices=new Set();
+function privateNoticeKeys(){
+  const me=game.me, keys=[], last=game.round-(game.phase==='night'?1:0);
+  const add=(kind,round=0)=>{
+    if(round<0||round>last)return;
+    const key=JSON.stringify([game.code,game.matchId,me.id,me.inheritedRole?.round,kind,round]);
+    let hash=0;
+    for(const ch of key)hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
+    keys.push('mafia-read-'+hash.toString(36));
+  };
+  if(me.role==='detective'||me.role==='tracker'){
+    for(const entry of privateFindings())add(me.role,entry.round);
+  }
+  if(me.role==='revealer'&&me.mafiaCountResult)add('count',me.mafiaCountResult.round);
+  if(me.role==='judge'&&me.judgeUsed)add('judge');
+  if(me.role==='witch'){
+    if(me.charges?.life===false)add('life');
+    if(me.charges?.poison===false)add('poison');
+  }
+  if(me.roleSwapNotice)add('swap',me.roleSwapNotice.round);
+  if(me.inheritedRole?.confirmed)add('inherit',me.inheritedRole.round);
+  if(me.recruitment?.outcome||me.recruitmentResult)add('recruitment');
+  if(me.role==='mafia_boss'&&me.promotedBoss)add('promoted');
+  return keys;
+}
+function hasNewPrivateNotice(){
+  return privateNoticeKeys().some(key=>{
+    if(seenPrivateNotices.has(key))return false;
+    try{return !sessionStorage.getItem(key)}catch{return true}
+  });
+}
+function markPrivateNoticesRead(){
+  for(const key of privateNoticeKeys()){
+    seenPrivateNotices.add(key);
+    try{sessionStorage.setItem(key,'1')}catch{}
+  }
+}
+function syncPrivateNotice(){
+  const button=document.querySelector('#app .seat-private');
+  if(!button)return;
+  if(document.querySelector('.game-sheet .private-day'))markPrivateNoticesRead();
+  const unread=hasNewPrivateNotice();
+  if(unread!==button.classList.contains('new-result'))button.outerHTML=privateDayButton();
+}
 function privateDayButton(){
-  return `<button class="seat-private" type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${discussionText('معلوماتي الخاصة','My private info')}</button>`;
+  const unread=hasNewPrivateNotice();
+  const label=unread?discussionText('وصلتك نتيجة · عرض','New result · View'):discussionText('معلوماتي الخاصة','My private info');
+  return `<button class="seat-private${unread?' new-result':''}" data-no-translate type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${label}</button>`;
 }
 function fillPrivateInfo(box){
   const swap=game.phase==='reveal';
@@ -77,13 +124,20 @@ window.addEventListener('resize',()=>{
   if(box)syncSeatSheet();
 });
 function canReadSeatInfo(){
-  return game?.me?.alive&&roleAcknowledged()&&!game.pendingShot&&
+  return game?.me?.alive&&roleAcknowledged()&&game.me.inheritedRole?.confirmed!==false&&!game.pendingShot&&
     ['day','vote','nomination','trial','verdict','night'].includes(game.phase);
 }
 function openSeatPrivate(){
   if(!canReadSeatInfo())return;
   seatSheet(discussionText('معلوماتي الخاصة','My private info'),'<div class="private-day" data-no-translate></div>');
   syncSeatSheet();
+  const close=document.querySelector('.game-sheet .close-sheet');
+  if(close){
+    close.textContent=discussionText('إخفاء','Hide');
+    close.setAttribute('aria-label',close.textContent);
+    close.classList.add('hide-private');
+  }
+  syncPrivateNotice();
 }
 function openSwapTargets(){
   if(game?.phase!=='reveal'||game.me?.role!=='switcher'||game.me.switcherUsed||disclosedCard!==cardAssignment())return;

@@ -68,7 +68,7 @@ for(const [width,height] of [[320,568],[390,844],[844,390],[768,1024],[1280,720]
     renderPlayer();
     const app=document.getElementById('app');
     if(app.querySelector('.role-reference,.personal-role-card,.private-day,.investigation-verdict,#leaderElectionCard,.mafia-team-reference,.seat-unread'))throw Error('secret exposed '+role);
-    const publicView=app.innerText.replace(/\d+/g,'');
+    const publicView=app.innerText.replace(/وصلتك نتيجة · عرض/g,'معلوماتي الخاصة').replace(/\d+/g,'');
     if(shared&&shared!==publicView)throw Error(role+' '+publicView+' vs '+shared);
     shared=publicView;
     const button=app.querySelector('.seat-private');

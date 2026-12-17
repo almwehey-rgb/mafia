@@ -339,3 +339,12 @@ body .game-sheet .private-result+.seat-pager{margin-top:8px}
  }
 }
 body main.shell #app:not(:has(>.seat-nav))>.seat-private{max-width:420px;margin:4px auto}
+
+body main.shell #app button.seat-private.new-result{
+ color:var(--desk-on-button,#231805)!important;background:var(--desk-button,#edc47c)!important;
+ border-color:var(--desk-gold)!important;font-weight:750
+}
+body .game-sheet .sheet-card:has(.private-day) .close-sheet.hide-private{
+ width:auto!important;min-width:68px;min-height:44px;padding:4px 10px!important;font:600 14px/1.4 Alexandria,system-ui!important;
+ color:var(--desk-gold)!important;background:var(--desk-soft)!important;border-radius:12px!important
+}

@@ -6,8 +6,8 @@ function renderPublicEntry() {
   <div class="night-welcome"><p class="resume-eyebrow">M A F I A　◆　N I G H T</p><h1>ليلتك تبدأ هنا</h1>${homeCharacters()}</div>
   <div class="card">
     <button class="btn gold wide" onclick="joinForm()">دخول برقم الغرفة</button>
-    <details class="entry-host"><summary>إنشاء غرفة</summary><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button></details>
-    <details class="entry-account"><summary>خيارات الحساب</summary><button class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></details>
+    <details class="entry-host" name="entry-panel"><summary>إنشاء غرفة</summary><label for="hostPassCode">رمز الاستضافة</label><input class="input" id="hostPassCode" maxlength="24" dir="ltr" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX-XXXX"><button class="btn gold wide" onclick="loginHostPass()">دخول برمز الاستضافة</button></details>
+    <details class="entry-account" name="entry-panel"><summary>خيارات الحساب</summary><button class="btn wide" onclick="recoveryForm()">استرجاع حسابي</button></details>
   </div></section>`;
  $('#hostPassCode').addEventListener('keydown',event=>{if(event.key==='Enter')loginHostPass();});
  const joinButton=document.querySelector('.public-entry button[onclick="joinForm()"]');joinButton.outerHTML=`<div class="room-entry-actions">${joinButton.outerHTML}${cameraJoinButton().replace('</button>','<span>مسح الباركود</span></button>')}</div>`;

@@ -823,3 +823,196 @@ body .game-sheet .rule-pager button:disabled{opacity:.55;cursor:default}
  body main.shell #app .studio .studio-grid{min-height:100%}
  body main.shell #app .studio .studio-grid .studio-box{padding-block:5px}
 }
+
+/* Size the invite against the space left between the lobby tabs and the review bar. */
+@media (min-width:761px) and (min-height:590px) and (orientation:landscape){
+ body:has(#app .host-lobby[data-pane=room]) main.shell{width:min(97vw,1680px)!important;max-width:none!important;padding-inline:max(12px,env(safe-area-inset-left),env(safe-area-inset-right))!important}
+ body main.shell #app .host-lobby[data-pane=room]>.lobby-side{
+  width:100%!important;max-width:none!important;height:100%!important;container-type:size
+ }
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join{
+  box-sizing:border-box;width:100%!important;max-width:none!important;height:100%!important;
+  align-content:center;grid-template-rows:minmax(0,1fr) minmax(0,1fr);
+  gap:clamp(12px,3cqh,32px)!important;padding:clamp(16px,4cqh,48px)!important
+ }
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger img.qr{
+  width:min(43cqw,calc(90cqh - 40px))!important;max-height:none!important;object-fit:contain;image-rendering:pixelated
+ }
+ body main.shell #app .host-lobby[data-pane=room] .room-qr-trigger span{font-size:clamp(14px,2.8cqh,22px)!important}
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details{align-self:end;gap:clamp(5px,1.7cqh,18px)!important}
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details .code{font-size:clamp(46px,min(16cqh,9cqw),132px)!important;line-height:1.12!important}
+ body main.shell #app .host-lobby[data-pane=room] .lobby-join-details :is(p,.resume-eyebrow){font-size:clamp(15px,3.5cqh,26px)!important;line-height:1.45!important}
+ body main.shell #app .host-lobby[data-pane=room] .actions{align-self:start;gap:clamp(8px,2cqh,18px)!important;width:100%!important;max-width:none!important}
+ body main.shell #app .host-lobby[data-pane=room] .actions .btn{min-height:clamp(46px,11cqh,86px)!important;font-size:clamp(14px,min(3cqh,1.65cqw),22px)!important}
+}
+
+/* Keep host entry actions in the viewport. Size artwork from the remaining space. */
+body:has(#app>.cinema-home) main.shell{
+ display:flex!important;flex-direction:column;box-sizing:border-box;height:100dvh;min-height:0!important;
+ width:min(97vw,1680px)!important;max-width:none!important;
+ padding: max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important
+}
+body:has(#app>.cinema-home) main.shell .header{flex:none;margin:0!important;padding:4px 0 8px!important;min-height:48px!important}
+body main.shell #app:has(>.cinema-home){flex:1;min-height:0;display:flex;flex-direction:column;padding:0!important;margin:0!important;max-width:none!important}
+body main.shell #app .cinema-home{
+ flex:1;display:grid;min-height:0;box-sizing:border-box;width:100%;max-width:none;margin:0!important;
+ grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);grid-template-rows:1fr auto auto auto auto 1fr;
+ align-items:center;gap:clamp(7px,1.6dvh,22px) 4vw;padding:1dvh 1vw!important
+}
+body main.shell #app .cinema-home>:is(.cinema-actions,.cinema-more,.cinema-tools){grid-column:1;margin:0!important;width:100%;max-width:none}
+body main.shell #app .cinema-home .cinema-brand{grid-column:1;grid-row:1;align-self:end;margin:0!important}
+body main.shell #app .cinema-home .cinema-brand img,body main.shell #app .cinema-home .cinema-footer{display:none!important}
+body main.shell #app .cinema-brand h1{font-size:clamp(42px,8dvh,96px)!important;line-height:1.25!important;margin:0!important}
+body main.shell #app .cinema-brand p{font-size:clamp(15px,2.5dvh,28px)!important;margin:0 0 1dvh!important}
+body main.shell #app .cinema-home .home-carousel{grid-area:1/2/-1/3;max-width:none;width:100%;height:100%;min-height:0;display:grid;align-items:center;margin:0;container-type:size}
+body main.shell #app .cinema-home .home-carousel-stage{height:min(59cqw,98cqh);width:100%}
+body main.shell #app .cinema-home .carousel-card{width:min(35cqw,57cqh);max-width:none}
+body main.shell #app .cinema-home .cinema-actions{grid-row:2;display:grid;gap:clamp(6px,1.1dvh,12px)}
+body main.shell #app .cinema-actions>div{margin:0!important;gap:10px}
+body main.shell #app .cinema-actions .status{display:block;padding:5px!important;font-size:14px!important}
+body main.shell #app .cinema-actions .status p{margin:0!important;font-size:13px!important}
+body main.shell #app .cinema-home .cinema-actions .btn{
+ min-height:clamp(44px,7dvh,82px)!important;margin:0!important;padding:6px!important;font-size:clamp(15px,2.3dvh,24px)!important;border-radius:14px!important
+}
+body main.shell #app .cinema-home .cinema-tools{grid-row:3;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;padding:1.5dvh 0 0}
+body main.shell #app .cinema-home .cinema-tools button{
+ box-sizing:border-box;min-height:clamp(50px,9dvh,105px);align-items:center;justify-content:center;
+ padding:6px 3px;gap:4px;line-height:1.4!important;font-size:clamp(13px,1.15vw,20px)!important;flex-direction:column
+}
+body main.shell #app .cinema-home .cinema-tools button>span:first-child{width:28px;height:28px;flex-basis:28px}
+body main.shell #app .cinema-home .cinema-tools button[onclick="showHostCodes()"]{flex-direction:row;min-height:clamp(44px,6.5dvh,74px)}
+body main.shell #app .cinema-home .cinema-more{grid-row:4}
+body main.shell #app .cinema-more>div{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:0 6px 6px}
+body main.shell #app .cinema-home .cinema-more :is(summary,.btn){min-height:44px;padding:6px 4px!important;font-size:14px!important}
+body main.shell #app .cinema-home .cinema-more summary{display:flex;align-items:center;justify-content:center}
+body main.shell #app .cinema-home .pwa-install{grid-area:5/1;justify-self:center;min-height:44px;margin:0!important}
+@media(max-height:720px) and (min-width:761px){
+ body main.shell #app .cinema-home{gap:6px 3vw}
+ body main.shell #app .cinema-brand p{margin:0!important}
+ body main.shell #app .cinema-home:has(.cinema-more[open]) .cinema-brand p{display:none}
+}
+@media(max-width:760px),(orientation:portrait){
+ body main.shell #app .cinema-home{max-width:680px;align-self:center;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto auto;gap:clamp(5px,1dvh,14px);padding:6px 0!important}
+ body main.shell #app .cinema-home .home-carousel{grid-area:2/1}
+ body main.shell #app .cinema-home .cinema-actions{grid-row:3}
+ body main.shell #app .cinema-home .cinema-tools{grid-row:4;padding:0;border:0;gap:5px}
+ body main.shell #app .cinema-home .cinema-more{grid-row:5}
+ body main.shell #app .cinema-home .pwa-install{grid-area:6/1}
+ body main.shell #app .cinema-brand h1{font-size:clamp(30px,6dvh,58px)!important}
+ body main.shell #app .cinema-brand p{margin:0!important;font-size:clamp(14px,2.1dvh,20px)!important}
+ body main.shell #app .cinema-home .cinema-actions .btn{min-height:clamp(44px,6dvh,68px)!important;font-size:16px!important}
+ body main.shell #app .cinema-home .cinema-more .btn{font-size:12px!important;line-height:1.3!important}
+}
+@media(max-height:690px) and (max-width:760px){
+ body main.shell #app .cinema-home .cinema-brand,body main.shell #app .cinema-home .cinema-tools button:not([onclick="showHostCodes()"])>span:first-child{display:none}
+ body main.shell #app .cinema-home .cinema-tools button{min-height:44px;padding:2px}
+}
+
+@media (min-width:761px) and (orientation:landscape){
+ body main.shell #app .cinema-home{grid-template-rows:minmax(0,1fr) auto auto auto auto minmax(0,1fr)}
+ body main.shell #app .cinema-home .cinema-brand{grid-area:1/2/3/3;align-self:end}
+ body main.shell #app .cinema-home .home-carousel{grid-area:3/2/-1/3;align-items:start}
+ body main.shell #app .cinema-home .home-carousel-stage{align-self:start}
+ body main.shell #app .cinema-home .cinema-brand{transform:translateY(-5dvh)}
+ body main.shell #app .cinema-home .home-carousel{transform:translateY(-5dvh)}
+ body main.shell #app .cinema-home .cinema-tools button[onclick="showHostCodes()"]>span:first-child{display:none}
+}
+@media (max-height:540px) and (min-width:560px) and (orientation:landscape){
+ body:has(#app>.cinema-home) main.shell .header{padding-block:0!important;min-height:44px!important}
+ body main.shell #app .cinema-home{grid-template-columns:1.15fr 1fr;grid-template-rows:minmax(0,1fr) auto auto auto;gap:5px 2vw;padding:3px!important}
+ body main.shell #app .cinema-home .cinema-brand{display:none}
+ body main.shell #app .cinema-home .home-carousel{grid-area:1/2;align-items:center;transform:none}
+ body main.shell #app .cinema-home .cinema-actions{grid-area:1/1/3/2;gap:5px;align-self:end}
+ body main.shell #app .cinema-home .cinema-actions .status{line-height:1.2!important;padding:2px!important}
+ body main.shell #app .cinema-home .cinema-tools{grid-area:2/2/5/3;padding:0;gap:5px;grid-template-columns:repeat(4,minmax(0,1fr))}
+ body main.shell #app .cinema-home .cinema-tools button{font-size:12px!important;min-height:44px;padding:2px;line-height:1.25!important}
+ body main.shell #app .cinema-home .cinema-tools button>span:first-child{display:none}
+ body main.shell #app .cinema-home .cinema-more{grid-area:3/1}
+ body main.shell #app .cinema-home .pwa-install{grid-area:4/1}
+ body main.shell #app .cinema-home .cinema-more>div{padding:0;gap:3px}
+ body main.shell #app .cinema-home .cinema-more .btn{min-height:44px;font-size:12px!important;padding:2px!important}
+}
+@media(max-width:380px) and (max-height:620px){
+ body main.shell #app .cinema-home .cinema-actions .status{padding:1px!important;line-height:1.2!important}
+ body main.shell #app .cinema-home .cinema-more>div{padding:0}
+}
+
+/* The browser chrome and the expanded access form share the same viewport.
+   Only long content (logs, large text, keyboard) needs an inner scroll area. */
+body>main.shell:has(>#app){
+ box-sizing:border-box;display:flex;flex-direction:column;height:100dvh;min-height:0;max-height:100dvh
+}
+body>main.shell>.header{flex-shrink:0}
+body>main.shell>#app{min-height:0;overflow:auto;overscroll-behavior:contain}
+body:has(#app>.night-entry) main.shell{
+ width:min(97vw,1680px)!important;max-width:none!important;min-height:0!important;
+ padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))!important
+}
+body:has(#app>.night-entry) main.shell .header{margin:0!important;padding-block:4px 8px!important}
+body main.shell #app:has(>.night-entry){display:flex!important;flex-direction:column;flex:1;max-width:none!important;margin:0!important;padding:0!important}
+body main.shell #app>.public-entry.night-entry{
+ width:100%!important;max-width:none!important;flex:1;min-height:0;
+ grid-template-columns:minmax(0, .85fr) minmax(0,1.12fr);grid-template-rows:1fr auto 1fr;
+ gap:clamp(6px,2dvh,22px) 4vw!important;padding:2dvh 1vw!important
+}
+body main.shell #app>.night-entry>header{grid-area:1/1;align-self:end}
+body main.shell #app>.night-entry>.card{grid-area:2/1;margin:0!important;width:100%!important;max-width:none!important;min-width:0}
+body main.shell #app>.night-entry>.night-welcome{
+ grid-area:1/2/-1/3;display:flex!important;flex-direction:column;justify-content:center;
+ min-width:0;min-height:0;padding:4dvh 1.4vw;gap:1dvh
+}
+body main.shell #app>.night-entry .night-welcome h1{font-size:clamp(24px,5dvh,60px)!important;margin:0!important}
+body main.shell #app>.night-entry .night-welcome .home-carousel{
+ container-type:size;flex:0 1 75%;display:grid;align-items:center;width:100%;min-height:0;max-width:none!important;zoom:1
+}
+body main.shell #app>.night-entry .night-welcome .home-carousel-stage{height:min(60cqw,98cqh)!important;width:100%}
+body main.shell #app>.night-entry .night-welcome .carousel-card{width:min(35cqw,57cqh);max-width:none}
+body main.shell #app>.night-entry .card :is(.btn,summary),body main.shell #app>.night-entry .card #hostPassCode{
+ font-size:clamp(16px,2.5dvh,23px)!important;min-height:clamp(46px,8dvh,84px)!important;padding:6px!important;line-height:1.4!important
+}
+body main.shell #app>.night-entry .card #hostPassCode{width:100%;margin:4px 0 8px!important;height:auto!important}
+body main.shell #app>.night-entry .card .entry-host label{display:block;font-size:16px!important;line-height:1.5!important;margin:0!important}
+body main.shell #app>.night-entry .admin-entry-bar :is(a,button){display:flex;align-items:center;min-height:44px}
+@media(max-width:760px) and (min-height:501px),(max-aspect-ratio:9/10){
+ body main.shell #app>.night-entry.public-entry{
+  max-width:680px!important;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;gap:6px!important;padding:0!important
+ }
+ body main.shell #app>.night-entry>.night-welcome{grid-area:2/1;padding:0 8px;gap:0}
+ body main.shell #app>.night-entry>.card{grid-area:3/1}
+ body main.shell #app>.night-entry .card :is(.btn,summary),body main.shell #app>.night-entry .card #hostPassCode{font-size:16px!important;min-height:clamp(44px,6.5dvh,66px)!important}
+ body main.shell #app>.night-entry .night-welcome h1{font-size:clamp(21px,3.8dvh,44px)!important}
+ body main.shell #app>.night-entry:has(details[open]) .resume-eyebrow{display:none}
+}
+@media(max-height:670px){
+ body main.shell #app>.night-entry.public-entry,body main.shell #app>.night-entry .card,body main.shell #app>.night-entry .room-entry-actions{gap:5px!important;padding-block:0!important}
+ body main.shell #app>.night-entry .card :is(.btn,summary),body main.shell #app>.night-entry .card #hostPassCode{min-height:44px!important;font-size:16px!important;padding:4px!important}
+ body main.shell #app>.night-entry .card details[open]{padding:0 6px 5px!important}
+}
+@media(max-height:500px){
+ body main.shell #app>.night-entry.public-entry{grid-template-rows:auto minmax(0,1fr);grid-template-columns:1.2fr 1fr}
+ body main.shell #app>.night-entry>.card{align-self:safe center}
+ body main.shell #app>.night-entry .room-entry-actions{grid-template-columns:1fr 1fr!important}
+ body main.shell #app>.night-entry .card :is(.btn,summary){font-size:14px!important}
+ body main.shell #app>.night-entry:has(details[open])>header{grid-area:1/2;z-index:1}
+ body main.shell #app>.night-entry:has(details[open])>.card{grid-row:1/-1}
+ body main.shell #app>.night-entry:has(details[open]) .night-welcome{grid-row:2;padding:0}
+ body main.shell #app>.night-entry .resume-eyebrow{display:none}
+}
+
+html.zoom-locked,html.zoom-locked body{touch-action:pan-x pan-y}
+body .header .utility-menu[open] .utility-options .zoom-lock-toggle[aria-pressed=true]{background:var(--desk-soft)!important;color:var(--desk-gold)!important}
+body .header .utility-menu .utility-options button.zoom-lock-toggle[aria-pressed=true]::after{content:attr(aria-label) "  ✓"!important}
+
+@media(min-width:761px) and (min-height:501px){
+ body:has(#app>.seat-join) main.shell{padding-block:8px!important}
+ body:has(#app>.seat-join) main.shell>.header{margin-bottom:6px!important;padding-block:4px!important}
+ body main.shell #app:has(>.seat-join){display:grid;place-items:safe center;flex:1;padding:0!important}
+ body main.shell #app>.card.seat-join{width:min(92%,700px)!important;max-width:none!important;margin:0 auto!important;min-height:0!important;padding:clamp(12px,3dvh,32px)!important}
+ body main.shell #app>.card.seat-join :is(label,p,h2,.btn,.input){margin:4px 0!important;line-height:1.45!important}
+ body main.shell #app>.card.seat-join :is(.btn,.input){min-height:clamp(46px,7.6dvh,74px)!important;padding:6px 12px!important;height:auto!important}
+}
+@media(min-width:761px) and (max-height:710px){
+ body main.shell #app>.card.seat-join :is(label,p){font-size:15px!important}
+ body main.shell #app>.card.seat-join .role-badge,body main.shell #app>.card.seat-join::before{display:none!important}
+ body main.shell #app>.card.seat-join h2{font-size:24px!important}
+}
