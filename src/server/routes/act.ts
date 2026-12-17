@@ -19,6 +19,7 @@ async function routeAct(context:RoomRouteContext) {
         if(!data?.length)return out({error:"STALE_ACTION"},409);
       } else if (me.role === "switcher") {
         if (!revealSwitcher || roleState(me).ack === true || !enabledRoles(room.enabled_roles).switcher || roleState(me).switcherUsed === true || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
+        if(!requestDatabase.getStore()!.plan)requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
         const switcherRole = me.role;
         const switcherInvestigation = me.investigation_result || "[]";
         const targetRole = target.role;
@@ -31,6 +32,10 @@ async function routeAct(context:RoomRouteContext) {
         if (firstSwap.error) throw firstSwap.error;
         const secondSwap = await db.from("mafia_players").update({ role: switcherRole, role_state: newTargetState, investigation_result: switcherInvestigation }).eq("room_code", code).eq("id", target.id);
         if (secondSwap.error) throw secondSwap.error;
+        if(room.enabled_roles?.match_review){
+          saveReviewTurn(room,{phase:"reveal",round:room.round,actions:[{id:me.id,role:"switcher",done:true,event:"swap",effect:1}]});
+          await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));
+        }
       } else if (me.role === "tracker") {
         if (room.round === 1 || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
         await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));

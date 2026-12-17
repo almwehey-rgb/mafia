@@ -397,7 +397,7 @@ async function recordStats(room: any, players: any[]) {
 type ReviewBallot = { voter: string; choice: string; submitted:boolean; side:string; changes?:number; targetName?:string; targetKind?: string };
 type ReviewAction = {id:string; done:boolean; role?:string; targetName?:string; effect?:number; event?:string;
   checks?:{id:string; finding:string}[]};
-type ReviewTurn = { phase: string; round: number; ballots?: ReviewBallot[]; accused?: string; accusedName?:string; former?:{id:string;name:string};
+type ReviewTurn = { phase: string; round: number; ballots?: ReviewBallot[]; accused?: string; accusedName?:string; former?:{id:string;name:string;goal?:boolean|null};
   actions?: ReviewAction[]; eliminated?: string; eliminatedId?:string; accusedKind?:string; highlights?: {id:string; kind:string}[] };
 
 function reviewKind(role:string) {
@@ -481,14 +481,32 @@ function reviewRow(p:any) {
     highlights:{} as Record<string,number>, decisions:[] as {round:number;phase:string;event:string;value:number}[]};
 }
 
-function reviewGrade(row:ReturnType<typeof reviewRow>) {
-  const metrics=[
-    [35,row.correct,row.judged], [30,row.goodUses,row.uses],
-    [20,row.participated,row.opportunities], [15,row.helped,row.helped+row.harmed]
+// A missing opportunity carries no weight. An unsuccessful attempt at a
+// decisive vote is observable, even when it did not cause harm.
+const reviewWeights = [25,20,10,20,20,5] as const;
+function reviewObjective(room:any,p:any) {
+  if(!room.winner || room.winner==="draw" || !p?.role) return null;
+  const kind=reviewKind(p.role);
+  if(kind==="jester" || kind==="survivor"){
+    if(room.winner===kind)return room.winner_player===p.id;
+    return kind==="survivor" && !!p.alive && ["village","mafia"].includes(room.winner);
+  }
+  return room.winner===kind;
+}
+
+function reviewGrade(row:ReturnType<typeof reviewRow>, goal:boolean|null=null,
+    craft:[number,number]=[0,0], missedImpact=0, decisions=row.judged+row.uses) {
+  const axes=[
+    [row.correct,row.judged], [row.goodUses,row.uses], [row.participated,row.opportunities],
+    [row.helped,row.helped+row.harmed+missedImpact], [Number(goal),goal===null?0:1], craft
   ];
   let total=0, weight=0;
-  for(const [w,n,d] of metrics) if(d) { total+=w*n/d; weight+=w; }
-  return {...row,score:weight?Math.round(10*total/weight):null};
+  axes.forEach(([n,d],i)=>{if(d){total+=reviewWeights[i]*n/d;weight+=reviewWeights[i];}});
+  const rated=row.opportunities>0 || row.helped+row.harmed>0;
+  const raw=!rated || !weight ? null : !row.participated && !row.helped ? 0 : Math.round(10*total/weight);
+  // A single decisive ballot (e.g. the judge) is still only one decision.
+  const capped=raw===10 && decisions<2;
+  return {...row,score:capped?9:raw,axes,capped};
 }
 
 function finishedReview(room:any, players:any[], viewer?:string, host=false) {
@@ -502,7 +520,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
   const roster = [...players, ...turns.flatMap(turn => turn.former ? [turn.former] : [])];
   const rows = roster.map(reviewRow);
   const byId = new Map(rows.map(row => [row.id,row]));
-  const evidence = new Map(rows.map(row=>[row.id,{checks:new Map<string,string>(),found:new Set<string>(),suspicions:0,falseVotes:0,exposure:0}]));
+  const evidence = new Map(rows.map(row=>[row.id,{checks:new Map<string,string>(),found:new Set<string>(),suspicions:0,falseVotes:0,exposure:0,craft:0,attempts:0,missedImpact:0,decisions:0}]));
   const personal:{round:number;phase:string;choice:string;targetName?:string;accused?:string;accusedName?:string}[] = [];
   const hostEvents:Record<string,string[]>=Object.create(null);
   const myDecisions:{round:number;phase:string;event:string;value:number;targetName?:string;changes?:number}[]=[];
@@ -534,9 +552,18 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
       }
     }
     const ballots=turn.ballots || [];
+    // Credit concealment once per actual vote/nomination. The accused
+    // cannot vote on their own verdict. Use the faction at the ballot.
+    const suspected=new Set(ballots.filter(b=>b.submitted && b.side==="village" && b.choice!=="SKIP").map(b=>b.choice));
+    const accused=turn.phase==="nomination" ? turns.find(t=>t.round===turn.round&&t.phase==="verdict")?.accused : null;
     for(const b of ballots) {
       const info=evidence.get(b.voter);
-      if(info && b.side==="mafia" && turn.phase!=="verdict") info.exposure++;
+      if(!info || turn.phase==="verdict")continue;
+      if(b.side==="mafia")info.exposure++;
+      if(b.submitted && ["mafia","serial_killer"].includes(b.side) && ballots.some(x=>x.submitted && x.side==="village" && x.choice!=="SKIP")){
+        info.attempts++;
+        if(!suspected.has(b.voter)&&b.voter!==turn.eliminatedId&&b.voter!==accused)info.craft++;
+      }
     }
     for (const ballot of ballots) {
       const row=byId.get(ballot.voter);
@@ -558,9 +585,10 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
       const threat=kind==="mafia" || kind==="serial_killer";
       const village=ballot.side==="village";
       const team=village || ballot.side==="mafia";
+      const killer=ballot.side==="serial_killer";
       const guilty=ballot.choice!=="INNOCENT";
       const misled=village && info.checks.get(target || "")==="misleading" && ((kind==="village" && guilty) || (kind==="mafia" && !guilty));
-      const right=(village?threat:kind!=="mafia")===guilty;
+      const right=(village?threat:killer?kind!=="serial_killer":kind!=="mafia")===guilty;
       if(!verdict && kind) {
         if(team){ row.assessed++; if(right) row.aligned++; }
         if(village) {
@@ -576,9 +604,18 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
       }
       const decisive=guilty && Boolean(target && target===turn.eliminatedId);
       const judge=turn.highlights?.some(h=>h.id===row.id && h.kind==="judge") || false;
-      const value=!kind || !team || misled || ["jester","survivor"].includes(kind) ? 0 : right?1:-1;
+      const value=!kind || (!team && !killer) || misled || ["jester","survivor"].includes(kind) ? 0 : right?1:-1;
       if(value){ row.judged++; if(value>0) row.correct++; }
-      effect(row,value,judge && decisive,decisive);
+      if(value){
+        info.decisions++;
+        if(village && !verdict){info.attempts++;if(threat)info.craft++;}
+        // Only judge conversion when the table actually chose someone.
+        // A saved player or a tied ballot never counts as an elimination.
+        if(!decisive && guilty && ((turn.phase==="nomination" && accused && target!==accused)
+          || (turn.phase==="vote" && turn.eliminatedId && target!==turn.eliminatedId))) info.missedImpact++;
+      }
+      const nominated=turn.phase==="nomination" && !!accused && target===accused;
+      effect(row,value,judge && decisive,decisive || nominated);
       const event=misled?"misled":decisive?"exit":verdict?(guilty?"guilty":"innocent"):"pick";
       record(row,turn,event,value,name,ballot.changes);
     }
@@ -601,7 +638,9 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
           }
         }
       }
-      effect(row,value,true,!["trace","found"].includes(event));
+      if(value)info.decisions++;
+      if(["trace","found"].includes(event)){info.craft++;info.attempts++;}
+      effect(row,value,true,!["trace","found","count","bond","swap"].includes(event));
       record(row,turn,event,value,action.role==="detective" && players.find(p=>p.id===viewer)?.role!=="detective"?undefined:action.targetName);
     }
     for (const highlight of turn.highlights || []) {
@@ -609,7 +648,20 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
       if (row) row.highlights[highlight.kind] = (row.highlights[highlight.kind] || 0) + 1;
     }
   }
-  const ratings=rows.map(reviewGrade);
+  const breakdown:Record<string,{axes:number[][];capped:boolean}>=Object.create(null);
+  const ratings=rows.map((row,i)=>{
+    const p=roster[i],info=evidence.get(row.id)!;
+    const goal=i<players.length?reviewObjective(room,p):p.goal??null;
+    const kind=p.role?reviewKind(p.role):null;
+    if(kind==="survivor" || kind==="jester"){
+      info.attempts++;
+      if(kind==="survivor"?p.alive:goal)info.craft++;
+    }
+    const {axes,capped,...result}=reviewGrade(row,goal,[info.craft,info.attempts],info.missedImpact,info.decisions);
+    // Never identify another player's team via their goal or stealth breakdown.
+    if(host||row.id===viewer)breakdown[row.id]={axes,capped};
+    return result;
+  });
   const awards:{kind:string;ids:string[];value:number}[]=[];
   function award(kind:string, measure:(r:typeof ratings[number])=>number, candidates=ratings, lowest=false) {
     if(!candidates.length) return;
@@ -618,7 +670,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
     if(!lowest && !best) return;
     awards.push({kind,value:best,ids:candidates.filter((_,i)=>values[i]===best).map(r=>r.id)});
   }
-  award("mvp",r=>r.score || 0,ratings.filter(r=>r.participated>=2 && r.helped>r.harmed && r.judged+r.uses>=2 && (r.score || 0)>=7));
+  award("mvp",r=>r.score || 0,ratings.filter(r=>r.participated>=2 && r.helped>r.harmed && evidence.get(r.id)!.decisions>=2 && (r.score || 0)>=7));
   award("insight",r=>evidence.get(r.id)!.found.size,host?ratings:[]);
   award("stealth",r=>evidence.get(r.id)!.suspicions,host?ratings.filter(r=>evidence.get(r.id)!.exposure>=2):[],true);
   award("guardian",r=>r.decisions.filter(d=>["protect","defend"].includes(d.event) && d.value>0).length);
@@ -629,7 +681,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
   award("costly",r=>r.harmed);
   award("accuracy",r=>r.hits/r.aimed,ratings.filter(r=>r.aimed>=2));
   const investigations=Object.fromEntries(rows.filter(r=>host || (r.id===viewer && players.find(p=>p.id===viewer)?.role==="detective")).map(r=>[r.id,evidence.get(r.id)!.found.size]));
-  return {votes,exits,investigations,hostEvents:host?hostEvents:undefined,moment:matchMoment(turns,room.winner),persuasion:persuasionPoll(room,players,viewer),
+  return {votes,exits,investigations,weights:reviewWeights,breakdown,hostEvents:host?hostEvents:undefined,moment:matchMoment(turns,room.winner),persuasion:persuasionPoll(room,players,viewer),
     personal,myDecisions,awards,players:ratings};
 }
 function adminPlayerView(player: any) {
@@ -1200,7 +1252,7 @@ async function routeClaimSeat(context:RoomRouteContext) {
             if (ballot.target===target.id) ballot.target=formerId;
           }
         }
-        review[formerId] = {phase:"replacement", round:room.round, former:{id:formerId,name:target.name}};
+        review[formerId] = {phase:"replacement", round:room.round, former:{id:formerId,name:target.name,goal:room.phase==="finished"?reviewObjective(room,target):null}};
         await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));
       }
       const {reviewVote, ...seatState} = roleState(target);
@@ -1799,6 +1851,7 @@ async function routeAct(context:RoomRouteContext) {
         if(!data?.length)return out({error:"STALE_ACTION"},409);
       } else if (me.role === "switcher") {
         if (!revealSwitcher || roleState(me).ack === true || !enabledRoles(room.enabled_roles).switcher || roleState(me).switcherUsed === true || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
+        if(!requestDatabase.getStore()!.plan)requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
         const switcherRole = me.role;
         const switcherInvestigation = me.investigation_result || "[]";
         const targetRole = target.role;
@@ -1811,6 +1864,10 @@ async function routeAct(context:RoomRouteContext) {
         if (firstSwap.error) throw firstSwap.error;
         const secondSwap = await db.from("mafia_players").update({ role: switcherRole, role_state: newTargetState, investigation_result: switcherInvestigation }).eq("room_code", code).eq("id", target.id);
         if (secondSwap.error) throw secondSwap.error;
+        if(room.enabled_roles?.match_review){
+          saveReviewTurn(room,{phase:"reveal",round:room.round,actions:[{id:me.id,role:"switcher",done:true,event:"swap",effect:1}]});
+          await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));
+        }
       } else if (me.role === "tracker") {
         if (room.round === 1 || !target?.alive || target.id === me.id) return out({ error: "INVALID_ACTION" }, 400);
         await persist(db.from("mafia_players").update({ action_target: target.id }).eq("room_code", code).eq("id", me.id));
@@ -1963,6 +2020,8 @@ async function routeResolveNight(context:RoomRouteContext) {
       const cupid = players.find((x) => x.role === "cupid" && canAct(x));
       if (cupid && canUseCupid(room,cupid) && selected(cupid).length === 2) {
         linkedPlayers = selected(cupid);
+        const bond=actionFor(cupid);
+        if(bond)Object.assign(bond,{event:"bond",effect:1});
         cupid.role_state = {...roleState(cupid),cupidUsed:true};
         await persist(db.from('mafia_players').update({role_state:cupid.role_state}).eq('room_code',code).eq('id',cupid.id));
       }
@@ -1992,6 +2051,17 @@ async function routeResolveNight(context:RoomRouteContext) {
         const entry=actionFor(actor), target=players.find(p=>p.id===id);
         if(entry && target) Object.assign(entry,{event:"strike",targetName:target.name,
           effect:mafiaRole(actor.role)||actor.role==="serial_killer"?1:reviewVillageEffect(target.role,"attack")});
+      }
+      // Credit a block only for a submitted, otherwise available solo attack
+      // or protection. A Mafia preference is not proof of a stopped attack.
+      const blocked=players.find(p=>p.id===blockedId && p.alive && p.id!==room.jailed_player && roleAbilityReady(room,p));
+      const block=actionFor(escort);
+      if(block && blocked?.action_target){
+        const target=players.find(p=>p.id===blocked.action_target && p.alive);
+        if(blocked.role==="serial_killer" && target && target.id!==blocked.id && !protectedIds.has(target.id) && !deaths.includes(target.id))
+          Object.assign(block,{event:"block",effect:reviewVillageEffect(target.role,"protect")});
+        if(blocked.role==="doctor" && doctorAvailable(room) && target && deaths.includes(target.id) && attacks.some(a=>a.id===target.id))
+          Object.assign(block,{event:"block",effect:reviewVillageEffect(target.role,"attack")});
       }
       const nightDetectives=players.filter((p) => p.alive && p.role === "detective").map(p=>({...p}));
       const nightRevealers=players.filter(p => p.role === "revealer").map(p=>({...p}));
@@ -2037,6 +2107,8 @@ async function routeResolveNight(context:RoomRouteContext) {
         if (error) throw error;
       }
       for (const revealer of nightRevealers.filter(p => !roleState(p).mafiaCountResult && !roleState(p).revealerUsed && canAct(p) && p.action_target === "COUNT" && !deaths.includes(p.id))) {
+        const count=actionFor(revealer);
+        if(count)Object.assign(count,{event:"count",effect:1});
         const mafiaCountResult = { round: room.round, count: players.filter(p => p.alive && mafiaRole(p.role) && !deaths.includes(p.id)).length };
         const { error } = await db.from("mafia_players").update({ role_state: { ...roleState(revealer), mafiaCountResult } }).eq("room_code",code).eq("id",revealer.id);
         if (error) throw error;

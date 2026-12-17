@@ -104,6 +104,7 @@ try {
   await page.locator('.rating-open').first().press('Enter');
   assert.match(await panel.innerText(),/PRIVATE <sample>/);
   assert.equal(await panel.locator('sample').count(),0);
+  await panel.locator('.grade-facts summary').click();
   await page.evaluate(()=>{game.matchReview.persuasion.received.p0=3;syncRecapDisplay();});
   assert.equal(await panel.locator('[data-received]').innerText(),'3');
   await page.keyboard.press('Escape');

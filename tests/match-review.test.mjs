@@ -82,7 +82,7 @@ test('resolved decisions produce a private ballot history and a shared end-of-ma
     assert.deepEqual(replacement.matchReview.personal,[]);
     assert.equal(replacement.matchReview.persuasion.canVote,false);
     assert.equal(replacement.matchReview.persuasion.total,2);
-    assert.equal(replacement.matchReview.players.find(p=>p.name==='c').score,10);
+    assert.equal(replacement.matchReview.players.find(p=>p.name==='c').score,9);
     assert.equal(replacement.matchReview.players.find(p=>p.name==='بديل').score,null);
     const replay=await call('start',{...host,enabledRoles:{detective:false,doctor:false,lawyer:false,jailer:false}});
     assert.equal(replay.matchReview,undefined);assert.deepEqual((await db.query("select enabled_roles->'match_review' as review from mafia_rooms")).rows[0].review,{});
@@ -94,7 +94,7 @@ test('weighted analysis normalizes available metrics, distinguishes an abstentio
   const {finishedReview,reviewGrade}=vm.runInNewContext(stripTypeScriptTypes(source)+';({finishedReview,reviewGrade})',
     {mafiaRole:role=>['mafia','mafia_boss'].includes(role)});
   const grade={correct:1,judged:2,goodUses:1,uses:1,participated:3,opportunities:4,helped:0,harmed:1};
-  assert.equal(reviewGrade(grade).score,6);
+  assert.equal(reviewGrade(grade).score,5); // (12.5 + 20 + 7.5) / 75
   const players=['d','c','m'].map((id,i)=>({name:id,id,role:['detective','citizen','mafia'][i]}));
   const ballot=(voter,choice,kind)=>({voter,choice,submitted:true,side:'village',targetKind:kind});
   const room={phase:'finished',winner:'village',enabled_roles:{match_review:{
@@ -105,7 +105,7 @@ test('weighted analysis normalizes available metrics, distinguishes an abstentio
   const view=finishedReview(room,players,'d');
   const [d,c,m]=view.players;
   assert.equal(d.aimed,2);assert.equal(d.innocents,1);assert.equal(d.judged,1);
-  assert.equal(d.score,10);assert.equal(d.uses,0);
+  assert.equal(d.score,9);assert.equal(d.uses,0); // just one graded decision after the misleading check
   assert.deepEqual(Array.from(view.myDecisions,x=>x.event),['misled','misled','exit']);
   assert.equal(c.participated,2);assert.equal(m.participated,0);assert.equal(m.score,0);
   assert.equal(d.helped,1);assert.equal(d.harmed,0);

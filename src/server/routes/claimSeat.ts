@@ -32,7 +32,7 @@ async function routeClaimSeat(context:RoomRouteContext) {
             if (ballot.target===target.id) ballot.target=formerId;
           }
         }
-        review[formerId] = {phase:"replacement", round:room.round, former:{id:formerId,name:target.name}};
+        review[formerId] = {phase:"replacement", round:room.round, former:{id:formerId,name:target.name,goal:room.phase==="finished"?reviewObjective(room,target):null}};
         await persist(db.from("mafia_rooms").update({enabled_roles:room.enabled_roles}).eq("code",code));
       }
       const {reviewVote, ...seatState} = roleState(target);

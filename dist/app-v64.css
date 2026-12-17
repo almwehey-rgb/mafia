@@ -3857,3 +3857,31 @@ body .game-sheet .recap-menu .btn{border-radius:12px!important}
  body main.shell #app>.recap .player-ratings{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 
+/* End-of-match analysis. Neutral tracks and labelled values remain legible in both themes. */
+#reviewDetail .review-sheet{--up:#87e2bd;--down:#ffaaa3;--grade-edge:#514538;--idle:#c4bfbb}
+body.light #reviewDetail .review-sheet{--up:#086047;--down:#9a2a26;--grade-edge:#d9cdb9;--idle:#5b544c}
+#reviewDetail .review-sheet .grade-total{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 18px;padding:12px 16px;border-inline-start:3px solid var(--accent);border-radius:10px;background:var(--surface)}
+#reviewDetail .grade-total strong,#reviewDetail .grade-total bdi{color:var(--accent)!important}
+#reviewDetail .grade-total span,#reviewDetail .grade-private{font-size:.9em!important;line-height:1.7!important;color:var(--ink)!important}
+#reviewDetail .review-axes:has([data-grade]){grid-template-columns:repeat(3,minmax(0,1fr))}
+#reviewDetail .review-axis[data-grade]{display:flex;flex-direction:column;border-color:var(--grade-edge);min-width:0}
+#reviewDetail .review-axis[data-grade]>div:first-child{font-size:.94em;min-height:1.7em;flex:1;align-content:start}
+#reviewDetail .review-axis[data-grade] small{font-size:.84em;line-height:1.6;color:var(--ink)!important}
+#reviewDetail .review-axis[data-grade] .rating-track{height:5px;margin:.45em 0}
+#reviewDetail .review-axis[data-grade=full] .rating-track>div{background:var(--up)}
+#reviewDetail .review-axis[data-grade=full] bdi,#reviewDetail .review-sheet [data-value="1"] :is(b,li>span){color:var(--up)!important}
+#reviewDetail .review-axis[data-grade=zero] bdi,#reviewDetail .review-sheet [data-value="-1"] :is(b,li>span){color:var(--down)!important}
+#reviewDetail .review-axis[data-grade=na]{border-style:dashed;background:transparent;color:var(--idle)!important}
+#reviewDetail .review-sheet .grade-facts{border-top:1px solid var(--grade-edge)}
+#reviewDetail .review-sheet summary{display:flex;align-items:center;gap:10px;color:var(--accent)!important}
+#reviewDetail .review-sheet summary::before{content:"+";font:600 20px system-ui}
+#reviewDetail .review-sheet details[open] summary::before{content:"−"}
+body.light .recap .rating-track>div{background:#88520d}
+body.light .recap .rating-track{background:#e7ded0}
+@media(max-width:760px){
+ #reviewDetail .review-axes:has([data-grade]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #reviewDetail .review-axis[data-grade]>div:first-child{flex-direction:column;align-items:flex-start;gap:2px}
+ #reviewDetail .review-axis[data-grade] bdi{font-size:1.04em}
+ #reviewDetail .review-sheet .grade-total{padding:10px 12px}
+}
+

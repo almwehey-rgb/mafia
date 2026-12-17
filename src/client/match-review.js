@@ -108,7 +108,7 @@ function ratingCards(players,source=players,page=null) {
     const score = p.score === null
       ? '<span class="rating-empty">'+t('ما توفرت فرصة للتقييم','No opportunity to rate')+'</span>'
       : `<bdi class="rating-score" dir="ltr">${p.score}<span>/10</span></bdi>`;
-    const participationOnly = p.score!==null && !(p.judged ?? p.assessed) && !p.uses && !p.helped && !p.harmed;
+    const participationOnly = !game.matchReview?.weights && p.score!==null && !(p.judged ?? p.assessed) && !p.uses && !p.helped && !p.harmed;
     const open=p.decisions ? `<button class="rating-open" type="button" aria-haspopup="dialog" onclick="openReviewDetail(${source.indexOf(p)})" aria-label="${t('تفاصيل','Details for')} ${escapeHtml(p.name)}">${t('التفاصيل','Details')} <span aria-hidden="true">↗</span></button>` : '';
     const accuracy = p.aimed ? Math.round(100*p.hits/p.aimed)+'% ('+p.hits+'/'+p.aimed+')' : '';
     return `<li class="rating-card"${page!==null&&Math.floor(index/3)!==page?' hidden':''}>
@@ -341,11 +341,46 @@ function syncRecapDisplay() {
   if(poll)poll.outerHTML=persuasionCard(game.matchReview.persuasion,true);
 }
 
-function ratingRules() {
+function ratingRules(review=game.matchReview) {
+  if(!review?.weights)return discussionText('التقييم السابق يعتمد على دقة القرارات والقدرة والمشاركة والأثر.','Legacy ratings use accuracy, ability, participation and impact.');
   return discussionText(
-    'دقّة القرارات ٣٥٪، أثر القدرة ٣٠٪، المشاركة ٢٠٪، والتأثير على النتيجة ١٥٪. نوزّع وزن أي بند ما له بيانات على الباقي، ونقرّب الدرجة لأقرب عدد من ١٠. نحسب فريقك وقت القرار. الامتناع مشاركة، والحماية بلا هجوم والفحص المضلّل ما ينقصون درجتك. أصوات الإقناع مستقلة.',
-    'Decision accuracy 35%, ability effectiveness 30%, participation 20%, impact 15%. Available weights are normalized, then rounded to the nearest point out of 10. Your team at the time counts. Abstaining counts as participation. Unneeded protection and misleading checks carry no penalty. Persuasion is separate.'
+    'دقّة القرار ٢٥٪، فاعلية القدرة ٢٠٪، الأثر ٢٠٪، تحقيق الهدف ٢٠٪، المشاركة ١٠٪، ومهارة الدور ٥٪. نحسب كل قرار حسب فريقك وقتها والهدف حسب دورك الأخير. الأثر يقيس الإنقاذ والإقصاء ووصول ترشيحك للمحاكمة. مهارة الدور تشمل كشف الخصوم أو تفادي الشبهات أو تحقيق المهمة الخاصة. نستبعد البند اللي ما له فرصة ونقرّب لأقرب عدد. الدرجة الكاملة تحتاج قرارين قابلين للتقييم على الأقل. الامتناع مشاركة، والغياب عن كل الفرص صفر. تصويت الإقناع منفصل.',
+    'Accuracy 25%, ability 20%, impact 20%, objective 20%, participation 10%, role skill 5%. Decisions follow your team at the time. The objective follows your final role. Impact includes saves, eliminations and successful nominations. Skill reflects detection, evasion or your special task. Unavailable criteria are excluded before rounding. A 10 requires two assessed decisions. Abstaining counts, missing every opportunity scores zero. Persuasion votes are separate.'
   );
+}
+
+function gradeBreakdown(review,p,t,personal){
+  const detail=(personal||game.canControl)&&review.breakdown?.[p.id];
+  if(!detail)return '<p class="grade-private">'+t('تفصيل الدرجة متاح لصاحب البطاقة والمضيف.','The player and host can see the score breakdown.')+'</p>';
+  if(p.score===null)return '<p class="grade-private">'+t('ما توفرت فرصة للتقييم.','No opportunity to rate.')+'</p>';
+  const role=game.me?.id===p.id?game.me.role:game.players.find(x=>x.id===p.id)?.role;
+  const hidden=['mafia_boss','mafia','serial_killer'].includes(role);
+  const mixed=p.decisions.some(d=>d.event==='recruit')||!role;
+  const skill=mixed?t('مهارة الدور','Role skill'):hidden?t('التخفّي','Stealth'):
+    role==='survivor'?t('البقاء','Survival'):role==='jester'?t('جذب التصويت','Drawing votes'):t('كشف الخصوم','Detection');
+  const onlyNomination=p.decisions.length===1&&p.decisions[0].phase==='nomination';
+  const labels=[t('دقّة القرار','Accuracy'),t('فاعلية القدرة','Ability'),t('المشاركة','Participation'),
+    t('الأثر الفعلي','Impact'),t('تحقيق الهدف','Objective'),skill];
+  let earned=0,possible=0;
+  const bars=detail.axes.map(([hit,n],i)=>{
+    const weight=review.weights[i],points=n?weight*hit/n:0;
+    if(n){earned+=points;possible+=weight;}
+    const amount=n?'<bdi dir="ltr">'+Number(points.toFixed(1))+' / '+weight+'</bdi>':'';
+    const note=!n?t('خارج الحساب','Not rated'):i===4?(hit?t('تحقّق','Achieved'):t('لم يتحقّق','Not achieved')):
+      i===5&&hidden&&!mixed&&n===1?(hit?t('تجنّب الشبهات','Avoided suspicion'):t('تعرّض للشبهة','Suspected')):
+      i===3&&onlyNomination&&!hit?t('لم يمرّ الترشيح','Nomination fell short'):
+      i===3?t('نتائج مؤثرة','Effective outcomes')+' '+hit+' '+t('من','of')+' '+n:
+      hit+' '+t('من','of')+' '+n;
+    return `<div class="review-axis" data-grade="${!n?'na':hit===n?'full':hit?'some':'zero'}">
+      <div>${labels[i]}${amount}</div><div class="rating-track" aria-hidden="true"><div style="width:${n?100*hit/n:0}%"></div></div>
+      <small>${note}</small></div>`;
+  }).join('');
+  const absent=!p.participated&&!p.helped;
+  const note=absent?t('فاتت كل فرص المشاركة.','All opportunities missed.'):detail.capped?
+    t('الحد الأعلى ٩ حتى يتوفر قراران قابلان للتقييم.','Capped at 9 until two decisions can be assessed.'):
+    t('بعد استبعاد البنود غير المتاحة والتقريب.','After excluding unavailable criteria and rounding.');
+  return `<div class="grade-total"><strong>${t('حصيلة النقاط','Points')} <bdi dir="ltr">${Number(earned.toFixed(1))} / ${possible}</bdi></strong>
+      <span>${note}</span></div><div class="review-axes">${bars}</div>`;
 }
 
 function reviewAwards(review) {
@@ -375,6 +410,7 @@ function reviewAwards(review) {
 function reviewPlayer(review,p,personal) {
   const t=discussionText;
   const events={
+    block:t('عطّل قدرة','Blocked an ability'),swap:t('بدّل البطاقة','Swapped cards'),count:t('كشف عدد المافيا','Counted Mafia'),bond:t('ربط لاعبين','Linked two players'),
     pick:t('اختار هدفًا','Selected a target'),exit:t('ساهم في خروج لاعب','Voted for an eliminated player'),
     ballot:t('تصويت سرّي','Private ballot'),guilty:t('صوّت بالإدانة','Voted guilty'),innocent:t('صوّت بالبراءة','Voted innocent'),
     misled:t('فحص مضلّل · بلا خصم','Misleading check · no penalty'),found:t('كشف المافيا','Identified Mafia'),
@@ -385,9 +421,9 @@ function reviewPlayer(review,p,personal) {
     ability:t('قرار خاص بالدور','Role decision'),defend:t('منع خروج لاعب','Prevented an elimination'),
     trace:t('رصد استخدام قدرة هجومية','Detected an attack'),win:t('حقّق شرط الفوز','Met the win condition')
   };
-  const phases={night:t('الليل','Night'),vote:t('التصويت','Vote'),nomination:t('الترشيح','Nomination'),
+  const phases={reveal:t('كشف البطاقات','Reveal'),night:t('الليل','Night'),vote:t('التصويت','Vote'),nomination:t('الترشيح','Nomination'),
     verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Last shot'),outcome:t('النتيجة','Result')};
-  const metrics=[
+  const metrics=review.weights?[]:[
     [t('دقّة القرارات','Decision accuracy'),p.correct,p.judged,35],
     [t('فاعلية القدرة','Ability effectiveness'),p.goodUses,p.uses,30],
     [t('المشاركة','Participation'),p.participated,p.opportunities,20],
@@ -415,8 +451,9 @@ function reviewPlayer(review,p,personal) {
   const list=log.map(d=>`<li data-value="${d.value}"><small>${round(d)} · ${phases[d.phase]}${d.changes?' · '+t('تغييرات ','Changes ')+d.changes:''}</small><strong>${describe(d)}</strong>
     <span>${d.value>0?t('موفّق','Helpful'):d.value<0?t('ضد الفريق','Costly'):d.event==='ballot'?t('خاص','Private'):d.event==='missed'?t('لم يشارك','Missed'):t('محايد','Neutral')}</span></li>`).join('');
   return `<div class="rating-title">${ratingIdentity(p)}${p.score===null?'':`<bdi class="rating-score" dir="ltr">${p.score}<span>/10</span></bdi>`}</div>
+    ${review.weights?gradeBreakdown(review,p,t,personal):'<div class="review-axes">'+bars+'</div>'}
     ${notable?'<div class="decision-pair">'+notable+'</div>':''}
-    <div class="review-axes">${bars}</div><dl class="review-facts">${facts}</dl>
+    <details class="grade-facts"><summary>${t('إحصائيات إضافية','More stats')}</summary><dl class="review-facts">${facts}</dl></details>
     <h3>${t('سجل الجولات','Round history')}</h3>
     ${list?'<ol class="review-log">'+list+'</ol>':'<p>'+t('ما توفرت فرصة للتقييم','No opportunity to rate')+'</p>'}
     <details><summary>${t('شلون نحسب التقييم؟','How are ratings calculated?')}</summary><p>${ratingRules()}</p></details>`;

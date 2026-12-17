@@ -85,6 +85,8 @@ async function routeResolveNight(context:RoomRouteContext) {
       const cupid = players.find((x) => x.role === "cupid" && canAct(x));
       if (cupid && canUseCupid(room,cupid) && selected(cupid).length === 2) {
         linkedPlayers = selected(cupid);
+        const bond=actionFor(cupid);
+        if(bond)Object.assign(bond,{event:"bond",effect:1});
         cupid.role_state = {...roleState(cupid),cupidUsed:true};
         await persist(db.from('mafia_players').update({role_state:cupid.role_state}).eq('room_code',code).eq('id',cupid.id));
       }
@@ -114,6 +116,17 @@ async function routeResolveNight(context:RoomRouteContext) {
         const entry=actionFor(actor), target=players.find(p=>p.id===id);
         if(entry && target) Object.assign(entry,{event:"strike",targetName:target.name,
           effect:mafiaRole(actor.role)||actor.role==="serial_killer"?1:reviewVillageEffect(target.role,"attack")});
+      }
+      // Credit a block only for a submitted, otherwise available solo attack
+      // or protection. A Mafia preference is not proof of a stopped attack.
+      const blocked=players.find(p=>p.id===blockedId && p.alive && p.id!==room.jailed_player && roleAbilityReady(room,p));
+      const block=actionFor(escort);
+      if(block && blocked?.action_target){
+        const target=players.find(p=>p.id===blocked.action_target && p.alive);
+        if(blocked.role==="serial_killer" && target && target.id!==blocked.id && !protectedIds.has(target.id) && !deaths.includes(target.id))
+          Object.assign(block,{event:"block",effect:reviewVillageEffect(target.role,"protect")});
+        if(blocked.role==="doctor" && doctorAvailable(room) && target && deaths.includes(target.id) && attacks.some(a=>a.id===target.id))
+          Object.assign(block,{event:"block",effect:reviewVillageEffect(target.role,"attack")});
       }
       const nightDetectives=players.filter((p) => p.alive && p.role === "detective").map(p=>({...p}));
       const nightRevealers=players.filter(p => p.role === "revealer").map(p=>({...p}));
@@ -159,6 +172,8 @@ async function routeResolveNight(context:RoomRouteContext) {
         if (error) throw error;
       }
       for (const revealer of nightRevealers.filter(p => !roleState(p).mafiaCountResult && !roleState(p).revealerUsed && canAct(p) && p.action_target === "COUNT" && !deaths.includes(p.id))) {
+        const count=actionFor(revealer);
+        if(count)Object.assign(count,{event:"count",effect:1});
         const mafiaCountResult = { round: room.round, count: players.filter(p => p.alive && mafiaRole(p.role) && !deaths.includes(p.id)).length };
         const { error } = await db.from("mafia_players").update({ role_state: { ...roleState(revealer), mafiaCountResult } }).eq("room_code",code).eq("id",revealer.id);
         if (error) throw error;
