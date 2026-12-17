@@ -2810,7 +2810,6 @@ body #app .compact-opening-draw .fair-draw-wheel { width:min(180px,24dvh); }
 body #app .draw-wait-note { font-size:13px!important; margin:8px 0 0!important; }
 body:has(#app > .player-tools) #app > .discussion-panel { gap:4px!important; padding:10px!important; }
 body:has(#app > .player-tools) #app .discussion-speaker { margin:0!important; }
-body:has(#app > .player-tools) #app .discussion-clock { margin:4px 0!important; font-size:44px!important; line-height:1.1!important; }
 body:has(#app > .player-tools) #app .discussion-order { margin:0!important; }
 body:has(#app > .player-tools) #app .speaker-queue { margin:0!important; }
 body #app:has(> .discussion-panel) .auto-ready { padding:10px!important; }
@@ -3339,11 +3338,11 @@ body main #app .morning-main .discussion-panel>.discussion-speaker{
   grid-row:2;grid-column:1;min-width:0;overflow-wrap:anywhere;margin:0!important;
   font-size:clamp(20px,2.3vw,30px)!important;line-height:1.45!important;color:var(--desk-ink)!important
 }
-body main #app .morning-main .discussion-panel>.discussion-clock{
+body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock{
   grid-row:1/3;grid-column:3;margin:0!important;color:var(--desk-gold)!important;
   font:750 clamp(32px,3.6vw,52px)/1.2 system-ui!important;font-variant-numeric:tabular-nums!important;direction:ltr
 }
-body main #app .morning-main .discussion-panel>.discussion-clock.urgent{color:var(--desk-red)!important}
+body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock.urgent{color:var(--desk-red)!important}
 body main #app .morning-main .discussion-panel>.discussion-order{grid-row:1;grid-column:2;text-align:center;margin:0!important;direction:ltr}
 body main #app .morning-main .discussion-panel>.turns-button{grid-row:2;grid-column:2;color:var(--desk-gold)!important;background:var(--desk-soft)!important;border:0!important;border-radius:12px!important;min-height:44px!important;padding:6px 12px!important;font-size:14px!important}
 body main #app .morning-main .discussion-panel :is(.bot-discussion-feed,.discussion-replies,.actions){grid-column:1/-1}
@@ -3711,11 +3710,11 @@ body #app .watch-seat .discussion-panel h2{font-size:16px!important}
 body #app .watch-seat .discussion-clock{font-size:26px!important}
 body #app .morning-seat[data-offline=true]{border-style:dashed}
 body #app .morning-seat[data-offline=true] small{color:var(--desk-red)}
-body main #app .morning-main .discussion-panel>.discussion-clock{
+body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock{
  --diameter:clamp(73px,11vh,98px);display:grid;place-items:center;min-width:var(--diameter);min-height:var(--diameter);border-radius:50%;
  font-size:clamp(21px,3vh,29px)!important;background:radial-gradient(closest-side,var(--desk-panel) 89%,transparent 91%),conic-gradient(var(--desk-gold) var(--time-left,100%),var(--desk-line) 0)
 }
-body main #app .morning-main .discussion-panel>.discussion-clock.urgent{background:radial-gradient(closest-side,var(--desk-panel) 87%,transparent 89%),conic-gradient(var(--desk-red) var(--time-left),var(--desk-line) 0);outline:1px solid var(--desk-red);outline-offset:2px}
+body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock.urgent{background:radial-gradient(closest-side,var(--desk-panel) 87%,transparent 89%),conic-gradient(var(--desk-red) var(--time-left),var(--desk-line) 0);outline:1px solid var(--desk-red);outline-offset:2px}
 body main #app .up-next{display:block!important;color:var(--desk-sub)!important;line-height:1.65;font-size:13px!important;font-weight:500!important}
 body main #app .phase-bar button.table-toggle{margin-inline-start:auto!important;color:var(--night-gold)!important;background:var(--night-soft)!important;min-height:44px;border-radius:11px;border:1px solid var(--night-line)!important;padding:7px 13px;cursor:pointer;font-size:14px!important}
 @media(max-width:950px),(max-height:480px){body main #app .phase-bar button.table-toggle{display:none!important}}
@@ -3730,7 +3729,7 @@ body main #app .phase-bar button.table-toggle{margin-inline-start:auto!important
  body main #app.table-view .phase-label{font-size:30px!important}
 }
 @media(max-width:360px),(max-height:500px){
- body main #app .morning-main .discussion-panel>.discussion-clock{--diameter:64px;font-size:19px!important}
+ body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock{--diameter:64px;font-size:19px!important}
  body main #app .up-next{font-size:12px!important}
 }
 
@@ -4374,5 +4373,224 @@ body .game-sheet .rule-pager button:disabled{opacity:.55;cursor:default}
  body main.shell #app .studio .studio-grid:has(.studio-wide){min-height:100%;grid-template-columns:1fr;grid-template-rows:auto auto auto}
  body main.shell #app .studio .studio-grid{min-height:100%}
  body main.shell #app .studio .studio-grid .studio-box{padding-block:5px}
+}
+
+/* Compact player-only layouts. Leave overflow available for enlarged text and exceptional notices. */
+body:has(#app>.seat-nav) main.shell{display:flex!important;flex-direction:column;min-height:0!important;height:100dvh!important;padding-block:max(5px,env(safe-area-inset-top)) 0!important}
+body:has(#app>.seat-nav) main.shell .header{margin:0 0 6px!important;min-height:46px!important;flex:none}
+body main.shell #app:has(>.seat-nav){display:flex!important;flex-direction:column;min-height:0;flex:1;overflow-y:auto!important;gap:8px!important;padding:0!important}
+body main.shell #app:has(>.seat-nav)>*{flex-shrink:0!important;min-width:0}
+body main.shell #app:has(>.seat-nav)>.seat-phase{min-height:44px!important;height:auto!important;padding:4px 10px!important}
+body main.shell #app:has(>.seat-nav) .seat-phase:has(~.discussion-panel:not(.seat-inactive) .discussion-clock) #phaseTimer,
+body main.shell #app:has(>.seat-nav) .seat-phase:has(~.discussion-panel.draw-in-progress) #phaseTimer,
+body main.shell #app:has(>.seat-nav) .seat-inactive,
+body main.shell #app:has(>.seat-nav) .seat-grid [hidden],
+body main.shell #app:has(>.seat-nav) .seat-allies,
+body main.shell #app:has(>.seat-nav)>.discussion-panel~.player-day-status:not(.hero){display:none!important}
+body:has(#app>.seat-nav) main.shell #app:has(>.seat-nav)>.seat-nav.player-tools{
+ position:static!important;display:flex!important;align-items:stretch;gap:2px!important;flex:none;padding:4px 0 max(4px,env(safe-area-inset-bottom))!important;margin:auto 0 0!important
+}
+body main.shell #app .seat-nav.player-tools>button{
+ display:flex!important;align-items:center;justify-content:center;flex-direction:column;gap:4px;position:relative;min-width:0!important;flex:1;padding:3px 1px!important;margin:0!important;min-height:50px!important;line-height:1.4!important
+}
+body main.shell #app .seat-nav.player-tools>button:first-child{flex:1.25}
+body main.shell #app .seat-nav.player-tools button,body main.shell #app .seat-nav.player-tools button .ui-label{font-size:12px!important;gap:3px!important;line-height:1.5!important}
+body main.shell #app .seat-nav.player-tools button>.ui-label{display:flex!important;align-items:center;justify-content:center;flex-direction:column}
+.seat-unread{position:absolute;top:2px;inset-inline-start:22%;border-radius:50%;width:10px;height:10px;background:#db3546}
+.seat-menu{display:grid;gap:8px}
+.seat-menu label{display:flex;align-items:center;gap:10px;min-height:44px}
+.seat-menu input{height:22px;width:22px}
+.seat-card-view .personal-role-card.compact{margin:auto;height:min(62dvh,410px);width:min(100%,41dvh,273px)}
+body main.shell #app:has(>.seat-nav) #mafiaTeamIntro[open]{position:fixed!important;inset:0!important;margin:auto!important;max-height:85dvh!important;width:min(90vw,370px)!important;overflow:auto!important;box-shadow:0 10px 40px #0005}
+#mafiaTeamIntro::backdrop{background:#0007}
+body main.shell #app:has(>.seat-nav) :is(.seat-pager,.seat-notes,.seat-switch){display:flex;align-items:center;justify-content:space-between;gap:6px;grid-column:1/-1}
+body main.shell #app:has(>.seat-nav) :is(.seat-pager,.seat-notes,.seat-switch) button,
+body main.shell #app:has(>.seat-nav) .turns-button{
+ border-radius:12px!important;background:var(--desk-soft)!important;color:var(--desk-gold)!important;min-height:44px!important;
+ padding:4px 9px!important;font-size:13px!important;border:1px solid var(--seat-line)!important;line-height:1.45!important;min-width:0;margin:0!important
+}
+.seat-notes button,.seat-switch button{flex:1}
+body main.shell #app:has(>.seat-nav) .seat-switch [aria-pressed=true]{background:var(--seat-tint)!important;border-color:var(--seat-rim)!important}
+.seat-pager bdi{font-size:12px;color:var(--seat-secondary)}
+.seat-pager button:disabled{opacity:.45}
+body main.shell #app:has(>.seat-nav)>.card.seat-targets:not(.seat-inactive){margin:0!important;padding:10px!important;display:block!important;width:100%!important;text-align:start!important;overflow:visible!important}
+body main.shell #app:has(>.seat-nav) .seat-targets .ballot-head{padding:0 0 8px;margin:0;position:static!important}
+body main.shell #app:has(>.seat-nav) .seat-targets .seat-grid:not(.seat-inactive){
+ display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;margin:8px 0 0!important
+}
+body main.shell #app:has(>.seat-nav) .seat-targets .seat-grid button.pick{
+ grid-column:auto!important;margin:0!important;padding:5px 6px!important;min-height:clamp(46px,8dvh,58px)!important;gap:5px!important;font-size:14px!important;line-height:1.4!important;white-space:normal!important;position:relative
+}
+body main.shell #app:has(>.seat-nav) .seat-grid button.pick>.ui-label{line-height:1.4!important;font-size:inherit!important}
+body main.shell #app:has(>.seat-nav) .seat-grid button.pick::before{width:26px!important;height:26px!important;font-size:13px!important}
+body main.shell #app:has(>.seat-nav) .seat-grid button.pick[aria-pressed=true]::after{content:"✓";position:absolute;top:-5px;inset-inline-end:-2px;border-radius:50%;background:var(--desk-gold);color:var(--desk-panel);width:18px;text-align:center;font-size:13px}
+body main.shell #app:has(>.seat-nav) .seat-targets>.role-title{font-size:14px!important;line-height:1.45!important;margin:0!important;color:var(--desk-gold)!important}
+body main.shell #app:has(>.seat-nav) .seat-targets>h2{font-size:18px!important;line-height:1.5!important;margin:4px 0!important}
+body main.shell #app:has(>.seat-nav) .seat-targets>p{font-size:13px!important;line-height:1.55!important;margin:5px 0!important}
+body main.shell #app:has(>.seat-nav) .seat-targets>.pick.skip{margin:7px 0 0!important;min-height:44px!important;padding:5px!important;font-size:14px!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel:not(.draw-in-progress){
+ border:1px solid var(--desk-line)!important;border-radius:18px!important;background:var(--desk-panel)!important;
+ padding:clamp(12px,2.5dvh,22px)!important;text-align:start;display:grid!important;grid-template-columns:minmax(0,1fr) auto auto;
+ align-items:center;gap:8px!important;margin:0!important;max-height:none!important;width:100%
+}
+body main.shell #app:has(>.seat-nav)>.discussion-panel[data-turn=mine]{border-color:var(--seat-rim)!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel>h2{grid-area:1/1;font-size:15px!important;color:var(--desk-sub)!important;line-height:1.6!important;margin:0!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel>.discussion-speaker{grid-area:2/1;font-size:clamp(18px,5.3vw,24px)!important;line-height:1.5!important;color:var(--desk-ink)!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel>.discussion-clock{margin:0!important;justify-self:center;align-self:center}
+body main.shell #app:has(>.seat-nav)>.discussion-panel>.discussion-order{grid-area:1/2;text-align:center;direction:ltr;font-size:14px!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel>.turns-button{grid-area:2/2}
+body main.shell #app:has(>.seat-nav)>.discussion-panel>:is(.actions,.bot-discussion-feed,.discussion-replies,p:not(.discussion-order)){grid-column:1/-1;margin:0!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies{border:0!important;border-top:1px solid var(--seat-line)!important;padding:8px 0 0!important;background:transparent!important;border-radius:0!important;text-align:center}
+body main.shell #app:has(>.seat-nav)>.discussion-panel p{font-size:13px!important;line-height:1.65!important;margin:0!important;color:var(--desk-sub)!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies p[role=status]{color:var(--desk-gold)!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel :is(.discussion-replies,.actions) .btn{width:100%!important;min-height:46px!important;margin:6px 0 0!important;padding:7px!important;background:var(--desk-button)!important;color:var(--desk-on-button)!important;font-size:15px!important;border:0!important;border-radius:12px!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel.seat-inactive{display:none!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel:not(:has(.discussion-clock))>h2{grid-column:1/-1}
+
+@media(min-width:580px){
+ body main.shell #app:has(>.seat-nav) .seat-targets .seat-grid:not(.seat-inactive){grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-height:500px){
+ body:has(#app>.seat-nav) main.shell .header{min-height:44px!important;margin:0!important}
+ body main.shell #app:has(>.seat-nav){gap:4px!important}
+ body main.shell #app:has(>.seat-nav)>.seat-nav.player-tools button{min-height:44px!important}
+ body main.shell #app:has(>.seat-nav)>.seat-nav.player-tools button .ui-label{flex-direction:row}
+ body main.shell #app:has(>.seat-nav)>.seat-nav.player-tools button>span[aria-hidden]{display:none}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel:not(.draw-in-progress){padding:8px!important;gap:4px 10px!important}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies{display:flex;align-items:center;justify-content:space-between;padding-top:4px!important;gap:6px}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies button.btn{max-width:45%;margin:0!important}
+}
+
+body main.shell #app:has(>.seat-nav)>.card.seat-inactive{display:none!important}
+@media(min-width:600px) and (max-width:950px) and (max-height:500px){
+ body:has(#app>.seat-nav) main.shell{position:relative}
+ body:has(#app>.seat-nav) main.shell .header{position:relative;z-index:20}
+ body:has(#app>.seat-nav) main.shell .header #roomTag{display:none!important}
+ body main.shell #app:has(>.seat-nav)>.seat-phase{position:absolute!important;inset:5px 25% auto!important;width:auto!important;margin:0!important;height:44px!important;z-index:21!important}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel:not(.seat-inactive):has(.discussion-clock){
+ grid-template-columns:minmax(0,1fr) auto 72px minmax(0,1fr);gap:4px 14px!important;align-items:center
+ }
+ body main.shell #app:has(>.seat-nav)>.discussion-panel>.discussion-replies{grid-column:4!important;grid-row:1/3;display:grid;border:none!important;padding:0!important}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies button.btn{max-width:none}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel[data-turn=mine]>.discussion-replies{grid-row:1}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel[data-turn=mine]>.actions{grid-column:4!important;grid-row:2}
+ body main.shell #app:has(>.seat-nav)>.discussion-panel:not(.seat-inactive) .discussion-speaker{font-size:17px!important}
+ body main.shell #app:has(>.seat-nav)>.seat-targets>.muted{font-size:12px!important;line-height:1.35!important}
+ body main.shell #app:has(>.seat-nav)>.seat-targets>.muted .ui-label{font-size:inherit!important;line-height:inherit!important}
+}
+
+@media(min-height:501px){
+ body main.shell #app:has(>.seat-nav)>.discussion-panel:has(.discussion-clock):not(.seat-inactive){margin-block:auto!important}
+ body:has(#app>.seat-nav) main.shell #app:has(>.discussion-panel:not(.seat-inactive) .discussion-clock)>.seat-nav.player-tools{margin-top:0!important}
+}
+@media(max-width:760px) and (max-height:780px),(max-width:950px) and (max-height:500px){
+ body main.shell #app:has(>.seat-phase)>.recap{gap:6px!important;margin:0!important}
+ body main.shell #app:has(>.seat-phase)>.recap .recap-banner{padding:8px 10px!important;gap:6px!important;min-height:0!important}
+ body main.shell #app:has(>.seat-phase)>.recap .recap-moment{padding:4px 0!important;flex-basis:auto!important}
+ body main.shell #app:has(>.seat-phase)>.recap .recap-banner :is(strong,h3,.recap-kicker){font-size:13px!important;line-height:1.45!important;margin:0!important}
+ body main.shell #app:has(>.seat-phase)>.recap .recap-outcome h2{font-size:21px!important;margin:0!important}
+ body main.shell #app:has(>.seat-phase)>.recap [data-pane-review=result]{gap:6px!important}
+ body main.shell #app:has(>.seat-phase)>.recap .score-podium>div{gap:0!important;padding:3px!important}
+ body main.shell #app:has(>.seat-phase)>.recap .score-podium strong{font-size:17px!important}
+ body main.shell #app:has(>.seat-phase)>.recap .recap-poll{gap:3px!important;padding:7px!important}
+ body main.shell #app:has(>.seat-phase)>.recap .recap-poll :is(h3,p,form,label){font-size:13px!important;line-height:1.45!important;margin:0!important;gap:4px!important}
+ body main.shell #app:has(>.seat-phase)>.recap .recap-poll .btn{padding-inline:8px!important;font-size:13px!important}
+ body main.shell #app:has(>.seat-phase)>.recap+.card.hero{padding:5px!important;display:flex;flex-wrap:wrap;align-items:center;gap:4px;justify-content:center}
+ body main.shell #app:has(>.seat-phase)>.recap+.card.hero p{margin:0!important;font-size:12px!important;line-height:1.5!important}
+}
+@media(min-width:520px) and (max-width:950px) and (max-height:500px){
+ body main.shell #app:has(>.seat-phase)>.recap .recap-banner{display:flex!important;flex-flow:row nowrap!important}
+ body main.shell #app:has(>.seat-phase)>.recap [data-pane-review=result]:not([hidden]){grid-template-columns:1fr 1fr!important}
+}
+
+body .seat-roster>div[hidden],body main #app .player-lobby-roster>span[hidden]{display:none!important}
+body :is(.game-sheet,.player-lobby) .seat-pager{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px}
+body :is(.game-sheet,.player-lobby) .seat-pager button{min-height:44px;background:var(--desk-soft);color:var(--desk-gold);border:1px solid var(--desk-line);border-radius:10px;padding:5px 10px;font:500 14px Alexandria,system-ui}
+body main.shell #app:has(>.seat-nav) .seat-targets .seat-grid button.pick .ui-label{font-size:14px!important;line-height:1.4!important}
+@media(max-width:760px) and (max-height:780px),(max-width:950px) and (max-height:500px){
+ body:has(#app>:is(.seat-join,.player-lobby,.night-entry,.watch-seat,.seat-phase~.recap)) main.shell{padding-block:5px!important}
+ body:has(#app>:is(.seat-join,.player-lobby,.night-entry,.watch-seat,.seat-phase~.recap)) main.shell .header{margin:0 0 5px!important;padding-block:0!important}
+ body main.shell #app .seat-join::before,.seat-welcome::before{display:none!important}
+ body main.shell #app .seat-join .role-badge{display:none!important}
+ body main.shell #app .card.seat-join,body main.shell #app:has(>.seat-phase)>.card.player-lobby{padding:12px!important;margin:0 auto!important}
+ body main.shell #app .card.seat-join .input{padding:6px!important;min-height:48px!important;height:48px!important}
+ body main.shell #app .card.seat-join :is(label,p),body main.shell #app .player-lobby>p{font-size:13px!important;line-height:1.5!important;margin:6px 0!important}
+ body main.shell #app .card.seat-join .btn{min-height:46px!important;padding:5px 10px!important;margin:7px 0 0!important}
+ body main.shell #app .player-lobby .counter{font-size:25px!important;margin:4px!important}
+ body main.shell #app .player-lobby .seat-welcome h2{margin:0!important;font-size:21px!important}
+ body main.shell #app .night-entry.public-entry{gap:6px!important;padding-bottom:0!important}
+ body main.shell #app .night-entry .night-welcome .home-carousel{max-width:270px!important}
+ body main.shell #app .night-entry .home-carousel-stage{height:clamp(120px,22dvh,166px)!important}
+ body main.shell #app .night-entry .night-welcome h1{margin:0!important;font-size:20px!important}
+ body main.shell #app .night-entry .night-welcome .resume-eyebrow{display:none}
+ body main.shell #app .night-entry .card .btn,body main.shell #app .night-entry summary{min-height:45px!important;padding:4px!important}
+ body main.shell #app .night-entry:has(details[open]) .night-welcome{display:none}
+ body main.shell #app .watch-seat{gap:6px}
+ body main.shell #app .watch-seat :is(.watch-pass,.watch-poll,.watch-count b){padding:6px 10px}
+ body main.shell #app .watch-seat .watch-pass h2{font-size:18px!important}
+ body main.shell #app .watch-seat details{padding:0 8px}
+ body main.shell #app .watch-seat:not(:has(.discussion-panel)) details:not([open]){min-height:44px}
+ body main.shell #app .watch-seat>p{font-size:13px!important}
+ body main.shell #app .watch-seat .watch-poll small{margin:4px 0;font-size:12px!important}
+ body main.shell #app .watch-seat .watch-poll h3{margin:0 0 4px!important;font-size:15px!important}
+}
+@media(min-width:520px) and (max-width:950px) and (max-height:500px){
+ body main.shell #app .night-entry.public-entry{max-width:820px!important;grid-template-columns:1fr 1fr;align-items:center}
+ body main.shell #app .night-entry>header{grid-column:1/-1}
+ body main.shell #app .night-entry .night-welcome{display:block!important}
+ body main.shell #app .card.seat-join{display:grid!important;grid-template-columns:1fr 1fr;gap:4px 12px;width:100%!important;max-width:720px!important}
+ body main.shell #app .seat-join>h2,body main.shell #app .seat-join #joinFeedback{grid-column:1/-1;margin:0!important}
+ body main.shell #app .seat-join:has(.room-entry-actions) label[for=playerName]{grid-area:2/2}
+ body main.shell #app .seat-join:has(.room-entry-actions) #playerName{grid-area:3/2}
+ body main.shell #app .seat-join .entry-hint{grid-column:1/-1}
+ body main.shell #app .seat-join .btn[onclick="joinRoom()"]{grid-column:1}
+ body main.shell #app .player-lobby .player-lobby-roster{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+ body main.shell #app .player-lobby .seat-welcome{display:flex;align-items:center;justify-content:center;gap:10px}
+ body main.shell #app .player-lobby .seat-welcome .role-title{margin:0!important}
+ body main.shell #app .player-lobby>.counter,body main.shell #app .player-lobby>p.muted{display:inline;font-size:14px!important}
+ body main.shell #app .watch-seat{grid-template-columns:1fr 1fr;align-items:center;max-width:none}
+ body main.shell #app .watch-seat .watch-poll{grid-column:2;grid-row:1/3}
+}
+
+
+body main.shell #app:has(>.seat-nav) .seat-inactive.seat-grid{display:none!important}
+body main.shell #app:has(>.seat-nav)>.card.seat-targets.seat-inactive{display:none!important}
+body main.shell #app:has(>.seat-nav) .seat-grid .pick .ui-label{font-weight:500!important}
+body main.shell #app:has(>.seat-nav)>.discussion-panel .turns-button .ui-label,
+body main.shell #app:has(>.seat-nav) .seat-pager button .ui-label{font-size:13px!important}
+@media(max-height:500px) and (min-width:520px){
+ body main.shell #app:has(>.seat-nav)>.card.seat-targets:not(.seat-ballot,.seat-inactive){
+ display:grid!important;grid-template-columns:minmax(130px,24%) 1fr;align-items:center;column-gap:10px;padding:6px!important
+ }
+ body main.shell #app:has(>.seat-nav) .seat-targets:not(.seat-ballot)>:not(.seat-grid){grid-column:1}
+ body main.shell #app:has(>.seat-nav) .seat-targets:not(.seat-ballot)>.seat-grid:not(.seat-inactive){grid-column:2;grid-row:1/6;grid-template-columns:repeat(3,minmax(0,1fr));margin-top:0!important}
+ body main.shell #app:has(>.seat-nav) .seat-targets>p{font-size:12px!important;line-height:1.35!important;margin:2px 0!important}
+ body main.shell #app:has(>.seat-nav) .seat-targets>h2{font-size:15px!important;line-height:1.25!important;margin:2px 0!important}
+ body main.shell #app:has(>.seat-nav) .seat-targets>.role-title{font-size:12px!important}
+ body main.shell #app:has(>.seat-nav) .seat-targets>.pick.skip{margin:2px 0!important}
+ body main.shell #app:has(>.seat-nav) .trial-stage{padding:10px!important}
+ body main.shell #app:has(>.seat-nav) .trial-stage .accused-name{font-size:28px!important}
+ body main.shell #app:has(>.seat-nav) .trial-stage p{margin:2px!important}
+ body main.shell #app:has(>.seat-nav) #playerStepStatus{display:none!important}
+}
+
+body .game-sheet .seat-grid .pick[hidden]{display:none!important}
+body .seat-roster>div{line-height:1.45}
+@media(min-width:520px) and (max-width:950px) and (max-height:500px){
+ body main.shell #app:has(>.seat-nav)>.investigation-results{padding:8px!important;margin:0!important}
+ body main.shell #app:has(>.seat-nav)>.investigation-results header{margin:0!important}
+ body main.shell #app:has(>.seat-nav)>.investigation-results h2{font-size:16px!important;line-height:1.45!important;margin:0!important}
+ body main.shell #app:has(>.seat-nav) .investigation-result{padding:6px 12px;margin:3px 0 0;gap:2px 10px;grid-template-columns:1fr 1fr;align-items:center}
+ body main.shell #app:has(>.seat-nav) .investigation-result :is(.investigation-verdict,.investigated-name){font-size:17px!important;line-height:1.45!important}
+ body main.shell #app:has(>.seat-nav) .investigation-result small{grid-column:1/-1}
+}
+
+body main.shell #app:has(>.seat-nav)>.discussion-panel:not(.seat-inactive):has(.discussion-clock){align-items:center;align-content:center}
+body main.shell #app:has(>.seat-nav)>.discussion-panel .discussion-replies p{font-size:13px!important}
+@media(max-height:700px){
+ body main.shell #app:has(>.seat-nav) .investigation-results header{margin-bottom:4px}
+ body main.shell #app:has(>.seat-nav) .investigation-result{padding:7px;gap:3px}
+ body main.shell #app:has(>.seat-nav) .investigation-results .investigated-name{font-size:19px!important}
+ body main.shell #app:has(>.seat-nav) .seat-notes button{padding:4px!important}
 }
 

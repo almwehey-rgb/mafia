@@ -67,7 +67,7 @@ function watchSeat(){
     <div class="watch-poll"><h3>${t('من تتوقّع يفوز؟','Who will win?')}</h3>
     <div>${options.map(([key,label])=>`<button type="button" data-pick="${key}" aria-pressed="${watchState.pick===key}" onclick="predictWinner(this)">${label}</button>`).join('')}</div>
     <small>${t('توقّع خاص على جهازك، ما يأثر على النتيجة.','Private prediction on this device only.')}</small></div>
-    <details open data-disclosure-key="watch-events"><summary>${t('الأحداث المعلنة','Public events')}</summary>${watchTimeline()||eventCards()||t('بانتظار الحدث التالي','Waiting for the next event')}</details>
+    <details ${compactSeat.matches&&innerHeight<780?'':'open'} data-disclosure-key="watch-events"><summary>${t('الأحداث المعلنة','Public events')}</summary>${watchTimeline()||eventCards()||t('بانتظار الحدث التالي','Waiting for the next event')}</details>
     <details data-disclosure-key="watch-players"><summary>${t('اللاعبون','Players')} (${game.players.length})</summary><div class="players">${playerList()}</div></details>
   </section>`;
 }

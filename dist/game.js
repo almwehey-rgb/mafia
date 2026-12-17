@@ -901,7 +901,7 @@ function watchSeat(){
     <div class="watch-poll"><h3>${t('من تتوقّع يفوز؟','Who will win?')}</h3>
     <div>${options.map(([key,label])=>`<button type="button" data-pick="${key}" aria-pressed="${watchState.pick===key}" onclick="predictWinner(this)">${label}</button>`).join('')}</div>
     <small>${t('توقّع خاص على جهازك، ما يأثر على النتيجة.','Private prediction on this device only.')}</small></div>
-    <details open data-disclosure-key="watch-events"><summary>${t('الأحداث المعلنة','Public events')}</summary>${watchTimeline()||eventCards()||t('بانتظار الحدث التالي','Waiting for the next event')}</details>
+    <details ${compactSeat.matches&&innerHeight<780?'':'open'} data-disclosure-key="watch-events"><summary>${t('الأحداث المعلنة','Public events')}</summary>${watchTimeline()||eventCards()||t('بانتظار الحدث التالي','Waiting for the next event')}</details>
     <details data-disclosure-key="watch-players"><summary>${t('اللاعبون','Players')} (${game.players.length})</summary><div class="players">${playerList()}</div></details>
   </section>`;
 }
@@ -2464,11 +2464,11 @@ function renderPlayerContent() {
   if (game.phase === 'lobby') {
     const roster=game.players.map(player=>`<span class="${player.id===me?.id?'seat-self':''}">${player.connected||player.isBot?'●':'○'} <b class="seat-id">${seatNumber(player.id)}</b><bdi>${escapeHtml(player.name)}</bdi>${player.id===me?.id?' '+discussionText('(أنت)','(You)'):''}</span>`).join('');
     $('#app').innerHTML = `<div class="card hero player-lobby"><div class="seat-welcome"><div class="role-title">${discussionText('✅ أنت داخل الغرفة','✅ You are in the room')}</div><h2>${escapeHtml(me?.name || '')}</h2></div><p data-no-translate>${discussionText('المضيف يجهّز التشكيلة. بتوصلك بطاقتك هنا، ومقعدك محفوظ لو انقطع الاتصال مؤقتًا.','The host is preparing the game. Your role appears here when the match starts, and a brief disconnect keeps your seat.')}</p><div class="counter">${game.players.length}</div><p class="muted" data-no-translate>${discussionText('لاعبون داخل الغرفة','Players in the room')}</p><div class="player-lobby-roster" aria-label="${discussionText('أسماء اللاعبين','Player names')}">${roster}</div>${me?.isHost?'<button class="btn gold" onclick="toggleDelegatedHost()">👑 فتح تحكم المضيف</button>':''}</div>`;
+    pageSeatList(document.querySelector('.player-lobby-roster'),':scope > span',innerHeight<=500?6:innerHeight<700?8:12);
     return;
   }
   if (!me) { $('#app').innerHTML = '<div class="card hero"><h2>فقدنا جلسة اللاعب</h2><button class="btn" onclick="home()">دخول من جديد</button></div>'; return; }
   if (!me.alive) { delegatedHostMode=false; if(document.querySelector('.game-sheet'))closeSheet(); renderSpectator(); return; }
-  setTimeout(mountPlayerTools, 0);
   if (game.phase === 'paused') { $('#app').innerHTML = `${phaseBar()}<div class="card hero"><div class="role-title">⏸️ المباراة متوقفة</div><p>المضيف سيكمل المباراة من المرحلة نفسها.</p></div>`; return; }
   if (game.phase === 'finished') {
     $('#app').innerHTML = `${phaseBar()}${matchReviewCard()}<div class="card hero">${game.matchReview ? "" : `<div class="role-title">${winnerTitle()}</div>`}<p>دورك: ${roleNames[me.role]}</p><p class="muted">${me.isHost ? discussionText('افتح تحكم المضيف لإعادة المباراة.','Open host controls to play again.') : discussionText('انتظر المضيف لإعادة المباراة.','Wait for the host to play again.')}</p></div>`;
@@ -2497,6 +2497,10 @@ window.addEventListener('resize',syncVisibleViewport);
 syncVisibleViewport();
 function mountPlayerTools(){
   if(!game?.me?.alive||['lobby','reveal','finished'].includes(game.phase)||document.querySelector('.player-tools'))return;
+  if(document.querySelector('#app > .seat-phase') && compactSeat.matches){
+    mountCompactSeat();
+    return;
+  }
   const canChat=chatAllowed();
   const tools=document.createElement('div');tools.className='player-tools';tools.innerHTML=`${game.me.isHost?'<button type="button" onclick="toggleDelegatedHost()">👑 إدارة الغرفة / Host controls</button>':''}<button type="button" class="seat-roster-button" onclick="showSeatRoster()">👤 اللاعبون / Players</button><button type="button" onclick="openWill()">📜 وصيتي / My will</button>${canChat?`<button type="button" data-chat-button onclick="openChat()">💬 محادثة / Chat ${chatHasUnread()?' 🔴':''}</button>`:''}<button type="button" onclick="openReport()">🚩 إبلاغ المضيف / Report to host</button>`;document.querySelector('#app').appendChild(tools);
 }
@@ -2507,8 +2511,9 @@ function showSeatRoster(){
     <p>${t('داخل اللعب','Still playing')} <bdi dir="ltr">${players.filter(p=>p.alive).length} / ${players.length}</bdi></p>
     ${players.map(p=>`<div><bdi><span class="seat-id">${seatNumber(p.id)}</span> ${escapeHtml(p.name)}${p.id===game.me.id?t(' (أنت)',' (You)'):''}</bdi><span>${!p.alive?t('خارج اللعب','Out'):p.connected||p.isBot?t('متصل','Online'):t('غير متصل','Offline')}</span></div>`).join('')}
   </section>`);
+  pageSeatList(document.querySelector('.seat-roster'),':scope > div',Math.max(2,Math.floor((innerHeight-235)/58)));
 }
-function toggleDelegatedHost(){delegatedHostMode=!delegatedHostMode;document.querySelector('.player-tools')?.remove();delegatedHostMode?renderHost():renderPlayer()}
+function toggleDelegatedHost(){if(document.querySelector('.game-sheet'))closeSheet();delegatedHostMode=!delegatedHostMode;document.querySelector('.player-tools')?.remove();delegatedHostMode?renderHost():renderPlayer()}
 let sheetReturnFocus=null;
 function closeSheet(){stopRoomScanner();stopChatPolling();const sheet=document.querySelector('.game-sheet');if(!sheet)return;sheet.querySelector('.studio-summary')?.ruleResize?.disconnect();const qrRoom=sheet.classList.contains('room-qr-sheet')?sheet.dataset.roomCode:null;sheet.remove();document.querySelector('.shell')?.removeAttribute('inert');document.querySelector('.utility-bar')?.removeAttribute('inert');const qrTrigger=qrRoom&&game?.phase==='lobby'&&String(game.code)===qrRoom?document.querySelector('.room-qr-trigger'):null;if(qrTrigger)qrTrigger.focus();else if(sheetReturnFocus?.isConnected)sheetReturnFocus.focus();sheetReturnFocus=null;}
 function openSheet(title,body){closeSheet();sheetReturnFocus=document.activeElement;const sheet=document.createElement('div');sheet.className='game-sheet';sheet.innerHTML=`<div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="toolbar"><h2 id="sheetTitle">${title}</h2><button aria-label="إغلاق / Close" class="close-sheet" onclick="closeSheet()">×</button></div>${body}</div>`;document.body.appendChild(sheet);document.querySelector('.shell')?.setAttribute('inert','');document.querySelector('.utility-bar')?.setAttribute('inert','');sheet.querySelector('.close-sheet').focus();
@@ -2523,10 +2528,243 @@ function openSheet(title,body){closeSheet();sheetReturnFocus=document.activeElem
  });}
 function openWill(){openSheet('📜 وصيتي',`<p class="muted">اكتب ملاحظاتك. تظهر وصيتك بعد موتك إذا كان كشف الأدوار مفعّلًا.</p><label for="willText">${discussionText('وصيتك','Your will')}</label><textarea class="input will-input" id="willText" maxlength="500">${escapeHtml(game.me.willText||'')}</textarea><button class="btn red wide" onclick="saveWill()">حفظ الوصية</button>`)}
 async function saveWill(){try{game=await api({action:'saveWill',code:game.code,id:playerId,playerToken,text:$('#willText').value});closeSheet();renderPlayer()}catch{alert('تعذر حفظ الوصية')}}
+// Only the active player's phone layout is paged. The host and spectator use their own controls.
+const compactSeat=window.matchMedia?.('(max-width:760px), (max-height:500px) and (max-width:950px)')||{matches:false};
+let lastBuzzTurn='', seatFrame=0;
+let seatState={};
+function signalPlayerTurn(view){
+  if(!view.id||view.status!=='active'||view.speakerId!==playerId||openingDrawActive(view))return;
+  const turn=[game.code,game.matchId,game.round,playerId,view.id,view.index].join(':');
+  if(lastBuzzTurn===turn)return;
+  lastBuzzTurn=turn;
+  if(document.visibilityState==='visible'&&navigator.vibrate&&localStorage.getItem('mafia-turn-buzz')==='1'
+    &&!window.deviceLink?.muted()&&!window.deviceTools?.saving()&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches)navigator.vibrate(90);
+}
+function seatSheetKey(){
+  return JSON.stringify([actionContext(),game?.me?.role,game?.me?.acknowledged,game?.me?.alive,mafiaTeamKey()]);
+}
+function syncSeatSheet(){
+  const sheet=document.querySelector('.game-sheet[data-seat-context]');
+  if(sheet&&sheet.dataset.seatContext!==seatSheetKey())closeSheet();
+}
+function seatSheet(title,contents){
+  openSheet(title,contents);
+  document.querySelector('.game-sheet').dataset.seatContext=seatSheetKey();
+}
+function pageSeatList(list,selector,limit){
+  if(!compactSeat.matches||!list)return;
+  const rows=[...list.querySelectorAll(selector)];
+  if(rows.length<=limit)return;
+  const t=discussionText,pager=document.createElement('nav');
+  pager.className='seat-pager';
+  pager.setAttribute('data-no-translate','');
+  pager.innerHTML='<button type="button">'+t('السابق','Previous')+'</button><bdi role="status"></bdi><button type="button">'+t('التالي','Next')+'</button>';
+  list.after(pager);
+  const pages=Math.ceil(rows.length/limit);
+  let page=0;
+  function select(index){
+    page=index;
+    rows.forEach((row,i)=>row.hidden=Math.floor(i/limit)!==page);
+    pager.firstElementChild.disabled=page===0;
+    pager.lastElementChild.disabled=page===pages-1;
+    pager.children[1].textContent=t(`صفحة ${page+1} من ${pages}`,`Page ${page+1} of ${pages}`);
+  }
+  pager.firstElementChild.onclick=()=>select(page-1);
+  pager.lastElementChild.onclick=()=>select(page+1);
+  select(0);
+}
+function viewSeatCard(){
+  if(!game?.me?.alive||!roleAcknowledged())return;
+  seatSheet(discussionText('بطاقتي','My card'),'<div class="seat-card-view">'+personalRoleCard(true)+'</div>');
+}
+function viewSeatTeam(){
+  if(!mafiaTeamKey())return;
+  const t=discussionText;
+  const members=game.me.mafiaTeam.filter(p=>p.id!==playerId).map(p=>'<p><bdi>'+escapeHtml(p.name)+'</bdi>'+(p.alive===false?t(' · خارج المباراة',' · Out'):'')+'</p>').join('');
+  seatSheet(t('فريقي','My team'),'<div class="seat-menu" data-no-translate>'+ (members||t('أنت عضو المافيا الوحيد','You are the only Mafia member'))+
+    (chatAllowed()?'<button class="btn gold" onclick="openChat()">'+t('محادثة الفريق','Team chat')+'</button>':'')+'</div>');
+}
+function viewSeatMenu(){
+  const t=discussionText;
+  seatSheet(t('المزيد','More'),`<div class="seat-menu" data-no-translate>
+    ${game.me.isHost?'<button class="btn" onclick="toggleDelegatedHost()">'+t('إدارة الغرفة','Host controls')+'</button>':''}
+    <button class="btn" onclick="openWill()">${t('وصيتي','My will')}</button>
+    <button class="btn" onclick="openReport()">${t('إبلاغ المضيف','Report to host')}</button>
+    ${navigator.vibrate?`<label><input type="checkbox" onchange="localStorage.setItem('mafia-turn-buzz',this.checked?'1':'0')" ${localStorage.getItem('mafia-turn-buzz')==='1'?'checked':''}> ${t('اهتزاز عند دوري بالكلام','Vibrate on my turn')}</label>`:''}
+  </div>`);
+}
+function updateSeatChat(){
+  const dot=document.querySelector('.seat-unread');
+  if(dot)dot.hidden=!chatHasUnread();
+}
+function mountCompactSeat(){
+  const app=$('#app'),t=discussionText;
+  const key=seatSheetKey();
+  if(seatState.key!==key)seatState={key,offset:0,pane:0};
+  const tools=document.createElement('div');
+  tools.className='player-tools seat-nav';
+  const team=mafiaTeamKey();
+  const count=alivePlayers().length;
+  tools.innerHTML=`<button type="button" class="seat-roster-button" onclick="showSeatRoster()">👤 ${t('اللاعبون','Players')} ${count}</button>
+    <button type="button" onclick="viewSeatCard()">🎴 ${t('بطاقتي','My card')}</button>
+    ${team||chatAllowed()?`<button type="button" onclick="${team?'viewSeatTeam()':'openChat()'}">💬 ${team?t('فريقي','Team'):t('محادثة','Chat')}<i class="seat-unread" aria-label="${t('رسائل جديدة','New messages')}" hidden></i></button>`:''}
+    <button type="button" onclick="viewSeatMenu()"><span aria-hidden="true">•••</span>${t('المزيد','More')}</button>`;
+  app.querySelector(':scope > .role-reference')?.remove();
+  app.querySelector(':scope > .mafia-team-reference')?.remove();
+  app.append(tools);
+  updateSeatChat();
+  // Keep the one-time introduction separate from the target list.
+  const intro=app.querySelector('#mafiaTeamIntro');
+  if(intro){
+    if(!document.querySelector('.game-sheet')){
+      const dialog=document.createElement('dialog');
+      dialog.id=intro.id;
+      dialog.className=intro.className;
+      dialog.setAttribute('data-no-translate','');
+      dialog.innerHTML=intro.innerHTML;
+      intro.replaceWith(dialog);
+      dialog.oncancel=dismissMafiaTeamIntro;
+      dialog.showModal();
+    }else intro.remove();
+  }
+  const ballot=app.querySelector('.seat-ballot');
+  const main=app.querySelector(':scope > .card:has(>.seat-grid):not(#leaderElectionCard)')||ballot;
+  if(main){
+    main.classList.add('seat-targets');
+    const grids=[...main.querySelectorAll(':scope > .seat-grid')];
+    if(grids.length>1)seatTabs(main,grids,grids.map(grid=>grid.previousElementSibling.textContent),true);
+    for(const grid of grids)installSeatPager(grid);
+  }
+  const panel=app.querySelector(':scope > .discussion-panel');
+  if(panel&&main){
+    const label=game.me.role==='lawyer'?t('اختر الحماية','Protect'):t('اختر السجين','Jail');
+    seatTabs(app,[panel,main],[t('النقاش','Discussion'),label]);
+  }
+  const results=app.querySelector(':scope > :is(.investigation-results,.tracker-results)');
+  if(panel&&results)seatTabs(app,[panel,results],[t('النقاش','Discussion'),t('نتيجتي الخاصة','My result')]);
+  collectSeatNotes(app);
+  app.scrollTop=0;
+  scheduleSeatLayout();
+}
+function seatTabs(parent,panes,labels,replaceTitles=false){
+  const tabs=document.createElement('div');
+  tabs.className='seat-switch';
+  if(replaceTitles)for(const pane of panes)pane.previousElementSibling.remove();
+  parent.insertBefore(tabs,panes[0]);
+  const select=i=>{
+    seatState.pane=i;
+    panes.forEach((pane,j)=>{
+      (pane.classList.contains('discussion-panel')?parent.querySelector('.discussion-panel'):pane)?.classList.toggle('seat-inactive',i!==j);
+      tabs.children[j].setAttribute('aria-pressed',String(i===j));
+    });
+    scheduleSeatLayout();
+  };
+  labels.forEach((label,i)=>{
+    const button=document.createElement('button');
+    button.textContent=label;
+    button.onclick=()=>select(i);
+    tabs.append(button);
+  });
+  select(Math.min(seatState.pane,panes.length-1));
+}
+function collectSeatNotes(app){
+  const t=discussionText;
+  const actions=document.createElement('div');
+  actions.className='seat-notes';
+  function add(node,label){
+    if(!node)return;
+    const button=document.createElement('button');
+    button.type='button';
+    button.textContent=label;
+    button.onclick=()=>seatSheet(label,node.innerHTML);
+    actions.append(button);
+    node.remove();
+  }
+  add(app.querySelector(':scope > #eliminationNotice'),t('المستبعدون','Eliminations'));
+  add(app.querySelector('.player-day-status.hero'),t('أحداث الصباح','Morning events'));
+  const leader=app.querySelector('#leaderElectionCard');
+  if(leader&&!game.me.leaderElection&&!leader.querySelector('[onclick="setBossDiscussionClaim()"]'))add(leader,t('الزعامة','Leadership'));
+  const recruit=app.querySelector('[onclick="openRecruitmentTargets()"]')?.closest('.card');
+  add(recruit,t('ليلة الخيانة','Recruit'));
+  const summary=app.querySelector('#voteSummaryNotice button');
+  if(summary){
+    const button=document.createElement('button');
+    button.textContent=t('نتائج التصويت','Results');
+    button.onclick=()=>openSheet(t('نتائج التصويت','Voting results'),voteSummaryCard(true));
+    actions.append(button);
+    summary.parentElement.remove();
+  }
+  if(actions.childElementCount)app.querySelector('.seat-nav').before(actions);
+}
+function installSeatPager(grid){
+  const t=discussionText;
+  const nav=document.createElement('div');
+  nav.className='seat-pager';
+  nav.setAttribute('data-no-translate','');
+  nav.innerHTML=`<button type="button">${t('السابق','Previous')}</button><bdi role="status"></bdi><button type="button">${t('التالي','Next')}</button>`;
+  grid.append(nav);
+  const [prev,next]=nav.querySelectorAll('button');
+  const shift=dir=>{
+    seatState.offset=(grid.page+dir)*grid.capacity;
+    showSeatPage(grid);
+    if(document.activeElement===document.body)(dir>0?prev:next).focus({preventScroll:true});
+  };
+  prev.onclick=()=>shift(-1);
+  next.onclick=()=>shift(1);
+}
+function showSeatPage(grid){
+  const picks=grid.querySelectorAll('.pick'),size=grid.capacity;
+  const pages=Math.ceil(picks.length/size);
+  const page=grid.page=Math.min(Math.floor(seatState.offset/size),pages-1);
+  picks.forEach((b,i)=>b.hidden=Math.floor(i/size)!==page);
+  const nav=grid.querySelector('.seat-pager');
+  nav.hidden=pages<=1;
+  nav.firstElementChild.disabled=page===0;
+  nav.lastElementChild.disabled=page===pages-1;
+  nav.children[1].textContent=discussionText(`صفحة ${page+1} من ${pages}`,`Page ${page+1} of ${pages}`);
+}
+function scheduleSeatLayout(){
+  if(seatFrame)return;
+  seatFrame=requestAnimationFrame(()=>{
+    seatFrame=0;
+    const app=document.querySelector('#app:has(>.seat-nav)');
+    if(!app)return;
+    const grid=[...app.querySelectorAll('.seat-targets .seat-grid')].find(g=>g.offsetWidth);
+    if(!grid)return;
+    const columns=getComputedStyle(grid).gridTemplateColumns.split(' ').length;
+    const picks=[...grid.querySelectorAll('.pick')];
+    if(!picks.length)return;
+    grid.capacity=picks.length;
+    showSeatPage(grid);
+    // Reserve space for the pager and measure real rendered rows, including wrapped names.
+    if(app.scrollHeight>app.clientHeight+1){
+      const rowGap=parseFloat(getComputedStyle(grid).rowGap)||0;
+      const available=grid.offsetHeight-(app.scrollHeight-app.clientHeight)-46;
+      const rows=[];
+      for(let i=0;i<picks.length;i+=columns)rows.push(picks[i].offsetHeight+rowGap);
+      let count=rows.length-1;
+      while(count>1){
+        let fits=true;
+        for(let i=0;i<rows.length;i+=count){
+          if(rows.slice(i,i+count).reduce((a,b)=>a+b,0)>available){fits=false;break;}
+        }
+        if(fits)break;
+        count--;
+      }
+      grid.capacity=columns*Math.max(1,count);
+      showSeatPage(grid);
+    }
+  });
+}
+compactSeat.addEventListener?.('change',()=>{
+  if(document.querySelector('#app > .seat-phase ~ .player-tools, #app > .player-lobby'))renderPlayer();
+});
+window.addEventListener('resize',scheduleSeatLayout);
+document.fonts?.ready?.then(scheduleSeatLayout);
 let unreadChat=false,chatNoticeAt=0,chatNoticePending=false;
 function chatReadKey(){return `mafia-chat-read-${game?.code}-${playerId}-${game?.round}-${'mafia'}`;}
 function chatHasUnread(){return unreadChat&&chatAllowed();}
-function markChatRead(messages){const latest=messages?.at(-1);if(latest)localStorage.setItem(chatReadKey(),String(latest.id));unreadChat=false;document.querySelector('[data-chat-button]')?.replaceChildren(document.createTextNode('💬 محادثة / Chat'));}
+function markChatRead(messages){const latest=messages?.at(-1);if(latest)localStorage.setItem(chatReadKey(),String(latest.id));unreadChat=false;updateSeatChat();document.querySelector('[data-chat-button]')?.replaceChildren(document.createTextNode('💬 محادثة / Chat'));}
 async function pollChatNotification(){
  if(!chatAllowed()||document.querySelector('.chat-list')||chatNoticePending||Date.now()-chatNoticeAt<5000)return;
  chatNoticeAt=Date.now();chatNoticePending=true;const key=chatReadKey(),epoch=pollingEpoch;
@@ -2534,6 +2772,7 @@ async function pollChatNotification(){
   if(epoch!==pollingEpoch||key!==chatReadKey()||!chatAllowed())return;
   const seen=Number(localStorage.getItem(key)||0);
   unreadChat=(result.messages||[]).some(m=>Number(m.id)>seen&&m.author_id!==playerId);
+  updateSeatChat();
   const button=document.querySelector('[data-chat-button]');if(button)button.textContent=unreadChat?'💬 محادثة / Chat •':'💬 محادثة / Chat';
  }catch{}finally{chatNoticePending=false;}
 }
@@ -2648,7 +2887,9 @@ function recruitmentOfferCard(){
 function openRecruitmentTargets(){
   if(!game.me?.recruitment?.canOffer)return;
   const team=new Set((game.me.mafiaTeam||[]).map(p=>p.id));
-  openSheet(discussionText('اختيار هدف التجنيد','Choose recruitment target'),`<p data-no-translate>${game.enabledRoles?.mafia_recruit_all_roles?discussionText('كل الأدوار خارج المافيا قابلة للتجنيد إذا لم تكن مسجونة.','All non-Mafia roles can be recruited if not jailed.'):discussionText('اختيار صاحب دور خاص يفشل ويستهلك المحاولة بدون كشف دوره.','Choosing a special role spends the attempt without revealing their role.')}</p>${choiceButtons(alivePlayers().filter(p=>!team.has(p.id)),'confirmRecruitmentTarget',{icon:'🤝'})}`);
+  seatSheet(discussionText('اختيار هدف التجنيد','Choose recruitment target'),`<p data-no-translate>${game.enabledRoles?.mafia_recruit_all_roles?discussionText('كل الأدوار خارج المافيا قابلة للتجنيد إذا لم تكن مسجونة.','All non-Mafia roles can be recruited if not jailed.'):discussionText('اختيار صاحب دور خاص يفشل ويستهلك المحاولة بدون كشف دوره.','Choosing a special role spends the attempt without revealing their role.')}</p>${choiceButtons(alivePlayers().filter(p=>!team.has(p.id)),'confirmRecruitmentTarget',{icon:'🤝'})}`);
+  const grid=document.querySelector('.game-sheet .seat-grid');
+  pageSeatList(grid,'.pick',innerHeight<500?4:innerHeight<700?6:10);
 }
 function confirmRecruitmentTarget(target){confirmSensitiveAction('offerRecruitment',target,'recruit')}
 function updateRecruitmentClock(){
@@ -2767,7 +3008,7 @@ function renderNight() {
 }
 
 function investigationPanel() {
-  if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
+  if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card tracker-results"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
   if(game.me?.role!=='detective')return '';
   const results=(game.me?.investigationResults||[]).filter(r=>r.round===game.round);
   return `<section class="card investigation-results" data-no-translate aria-label="نتائج التحقيق الخاصة"><header><h2>${discussionText('نتيجة تحقيقك','Your investigation')}</h2><span>${discussionText('خاص بك فقط','Only you can see this')} · ${discussionText('الجولة','Round')} ${game.round}</span></header>${results.map(r=>`<article class="investigation-result ${r.result==='مافيا'?'result-mafia':'result-innocent'}"><strong class="investigated-name">${escapeHtml(r.name)}</strong><b class="investigation-verdict">${r.result==='مافيا'?'✕':'✓'} ${(r.result==='مافيا'?discussionText('الفحص كشف صلة بالمافيا','Appears to be Mafia'):discussionText('الفحص ما كشف أي صلة بالمافيا','Does not appear to be Mafia'))}</b><small>${discussionText('نتيجة الفحص حسب قواعد الغرفة','Investigation result under room rules')}</small></article>`).join('')||`<p class="investigation-empty">${(game.round>detectiveQuestionCount(game.detectiveQuestions)?discussionText('انتهت فرص التحقيق المحددة.','Your investigation rounds are over.'):discussionText('ما عندك نتيجة فحص لهالليلة. قد تكون القدرة معطّلة أو ما تسجّل اختيار.','No result tonight; your ability may have been blocked or no choice was recorded.'))}</p>`}</section>`;
@@ -3230,6 +3471,7 @@ function mafiaTeamPanels(){
  return `${intro}<details class="mafia-team-reference" ${mafiaTeamReferenceOpen?'open':''}><summary onclick="mafiaTeamReferenceOpen=!this.parentElement.open">🤝 فريقي — أعضاء المافيا</summary><ul>${names}</ul><small>خاص بفريق المافيا</small></details>`;
 }
 function renderPlayer(){
+  syncSeatSheet();
   if(presentationMatch)setupTableView($('#app'),false);
   // Keep the private role reveal independent of post-reveal Mafia controls.
   // Those controls must never prevent a newly assigned boss from seeing the card.
@@ -3259,6 +3501,7 @@ function renderPlayer(){
     if(bar)bar.insertAdjacentHTML('afterend',reference);
     else $('#app').insertAdjacentHTML('afterbegin',reference);
   }
+  if(game?.me?.alive&&!game.pendingShot)mountPlayerTools();
 }
 function playerStepStatus() {
   const me=game?.me;

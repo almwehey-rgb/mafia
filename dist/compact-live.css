@@ -692,7 +692,6 @@ body #app .compact-opening-draw .fair-draw-wheel { width:min(180px,24dvh); }
 body #app .draw-wait-note { font-size:13px!important; margin:8px 0 0!important; }
 body:has(#app > .player-tools) #app > .discussion-panel { gap:4px!important; padding:10px!important; }
 body:has(#app > .player-tools) #app .discussion-speaker { margin:0!important; }
-body:has(#app > .player-tools) #app .discussion-clock { margin:4px 0!important; font-size:44px!important; line-height:1.1!important; }
 body:has(#app > .player-tools) #app .discussion-order { margin:0!important; }
 body:has(#app > .player-tools) #app .speaker-queue { margin:0!important; }
 body #app:has(> .discussion-panel) .auto-ready { padding:10px!important; }

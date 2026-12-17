@@ -25,6 +25,7 @@
     "src/client/host-actions.js",
     "src/client/player-view.js",
     "src/client/player-tools.js",
+    "src/client/seat-layout.js",
     "src/client/player-chat.js",
     "src/client/player-actions.js",
     "src/client/journey-ui.js"

@@ -48,6 +48,11 @@ for(const [width,height] of [[390,844],[320,568],[430,932],[844,390]]){
  await page.evaluate(()=>{game.players[1].alive=false;renderPlayer()});
  assert.equal(await pick('p19').getAttribute('data-seat'),'20');
  assert.equal(await pick('p1').count(),0);
+ let next=page.locator('.seat-pager:visible button:last-child');
+ while(!await pick('p19').isVisible()){
+  assert.ok(await next.isEnabled());
+  await next.click();
+ }
  await pick('p19').tap();
  await page.waitForSelector('.pick[data-target="p19"][aria-pressed=true]');
  await page.waitForSelector('.seat-ballot #actionFeedback.success');
@@ -59,7 +64,7 @@ for(const [width,height] of [[390,844],[320,568],[430,932],[844,390]]){
  assert.equal(await pick('SKIP').getAttribute('aria-pressed'),'true');
  assert.equal(await pick('p19').getAttribute('aria-pressed'),'false');
  assert.equal(await page.locator('.pick[aria-pressed=true]').count(),1);
- const small=await page.locator('#app .player-tools button,#app .pick').evaluateAll(buttons=>buttons.filter(b=>b.offsetHeight<44||b.offsetWidth<44).map(b=>b.innerText));
+ const small=await page.locator('#app .player-tools button,#app .pick').evaluateAll(buttons=>buttons.filter(b=>b.getClientRects().length&&(b.offsetHeight<44||b.offsetWidth<44)).map(b=>b.innerText));
  assert.deepEqual(small,[]);
  await page.evaluate(()=>{actionFeedback=null; window.make('vote','detective')});
  await pick('p1').tap();
@@ -71,9 +76,15 @@ for(const [width,height] of [[390,844],[320,568],[430,932],[844,390]]){
  assert.equal(await pick('p1').getAttribute('aria-pressed'),'true');
  await page.evaluate(()=>{window.api=window.okApi;actionFeedback=null;renderPlayer()});
  assert.equal(await pick('p1').getAttribute('aria-pressed'),'true');
- assert.ok(!(await page.locator('.role-reference summary').innerText()).includes('المحقق'));
+ assert.equal(await page.locator('.personal-role-card').count(),0);
+ await page.click('[onclick="viewSeatCard()"]');
+ assert.equal(await page.locator('.personal-role-card').count(),1);
+ await page.click('.close-sheet');
  await page.evaluate(()=>{window.make('night','mafia');game.me.isHost=true;renderPlayer()});
- assert.equal(await page.locator('[data-chat-button]').count(),1);
+ await page.locator('#mafiaTeamIntro button').click({timeout:1000}).catch(async e=>{if(await page.locator('#mafiaTeamIntro').count())throw e});
+ await page.click('[onclick="viewSeatTeam()"]');
+ assert.ok(await page.locator('.game-sheet [onclick="openChat()"]').isVisible());
+ await page.click('.close-sheet');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  console.log('PASS',width,'mobile roster, long list, vote recovery, role privacy and team tools');
 }

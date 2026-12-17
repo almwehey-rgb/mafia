@@ -159,11 +159,11 @@ body #app .watch-seat .discussion-panel h2{font-size:16px!important}
 body #app .watch-seat .discussion-clock{font-size:26px!important}
 body #app .morning-seat[data-offline=true]{border-style:dashed}
 body #app .morning-seat[data-offline=true] small{color:var(--desk-red)}
-body main #app .morning-main .discussion-panel>.discussion-clock{
+body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock{
  --diameter:clamp(73px,11vh,98px);display:grid;place-items:center;min-width:var(--diameter);min-height:var(--diameter);border-radius:50%;
  font-size:clamp(21px,3vh,29px)!important;background:radial-gradient(closest-side,var(--desk-panel) 89%,transparent 91%),conic-gradient(var(--desk-gold) var(--time-left,100%),var(--desk-line) 0)
 }
-body main #app .morning-main .discussion-panel>.discussion-clock.urgent{background:radial-gradient(closest-side,var(--desk-panel) 87%,transparent 89%),conic-gradient(var(--desk-red) var(--time-left),var(--desk-line) 0);outline:1px solid var(--desk-red);outline-offset:2px}
+body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock.urgent{background:radial-gradient(closest-side,var(--desk-panel) 87%,transparent 89%),conic-gradient(var(--desk-red) var(--time-left),var(--desk-line) 0);outline:1px solid var(--desk-red);outline-offset:2px}
 body main #app .up-next{display:block!important;color:var(--desk-sub)!important;line-height:1.65;font-size:13px!important;font-weight:500!important}
 body main #app .phase-bar button.table-toggle{margin-inline-start:auto!important;color:var(--night-gold)!important;background:var(--night-soft)!important;min-height:44px;border-radius:11px;border:1px solid var(--night-line)!important;padding:7px 13px;cursor:pointer;font-size:14px!important}
 @media(max-width:950px),(max-height:480px){body main #app .phase-bar button.table-toggle{display:none!important}}
@@ -178,7 +178,7 @@ body main #app .phase-bar button.table-toggle{margin-inline-start:auto!important
  body main #app.table-view .phase-label{font-size:30px!important}
 }
 @media(max-width:360px),(max-height:500px){
- body main #app .morning-main .discussion-panel>.discussion-clock{--diameter:64px;font-size:19px!important}
+ body main #app :is(.morning-main .discussion-panel, .seat-phase ~ .discussion-panel)>.discussion-clock{--diameter:64px;font-size:19px!important}
  body main #app .up-next{font-size:12px!important}
 }
 

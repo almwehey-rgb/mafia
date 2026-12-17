@@ -318,6 +318,7 @@ function mafiaTeamPanels(){
  return `${intro}<details class="mafia-team-reference" ${mafiaTeamReferenceOpen?'open':''}><summary onclick="mafiaTeamReferenceOpen=!this.parentElement.open">🤝 فريقي — أعضاء المافيا</summary><ul>${names}</ul><small>خاص بفريق المافيا</small></details>`;
 }
 function renderPlayer(){
+  syncSeatSheet();
   if(presentationMatch)setupTableView($('#app'),false);
   // Keep the private role reveal independent of post-reveal Mafia controls.
   // Those controls must never prevent a newly assigned boss from seeing the card.
@@ -347,6 +348,7 @@ function renderPlayer(){
     if(bar)bar.insertAdjacentHTML('afterend',reference);
     else $('#app').insertAdjacentHTML('afterbegin',reference);
   }
+  if(game?.me?.alive&&!game.pendingShot)mountPlayerTools();
 }
 function playerStepStatus() {
   const me=game?.me;

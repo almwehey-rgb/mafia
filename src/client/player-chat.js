@@ -1,7 +1,7 @@
 let unreadChat=false,chatNoticeAt=0,chatNoticePending=false;
 function chatReadKey(){return `mafia-chat-read-${game?.code}-${playerId}-${game?.round}-${'mafia'}`;}
 function chatHasUnread(){return unreadChat&&chatAllowed();}
-function markChatRead(messages){const latest=messages?.at(-1);if(latest)localStorage.setItem(chatReadKey(),String(latest.id));unreadChat=false;document.querySelector('[data-chat-button]')?.replaceChildren(document.createTextNode('💬 محادثة / Chat'));}
+function markChatRead(messages){const latest=messages?.at(-1);if(latest)localStorage.setItem(chatReadKey(),String(latest.id));unreadChat=false;updateSeatChat();document.querySelector('[data-chat-button]')?.replaceChildren(document.createTextNode('💬 محادثة / Chat'));}
 async function pollChatNotification(){
  if(!chatAllowed()||document.querySelector('.chat-list')||chatNoticePending||Date.now()-chatNoticeAt<5000)return;
  chatNoticeAt=Date.now();chatNoticePending=true;const key=chatReadKey(),epoch=pollingEpoch;
@@ -9,6 +9,7 @@ async function pollChatNotification(){
   if(epoch!==pollingEpoch||key!==chatReadKey()||!chatAllowed())return;
   const seen=Number(localStorage.getItem(key)||0);
   unreadChat=(result.messages||[]).some(m=>Number(m.id)>seen&&m.author_id!==playerId);
+  updateSeatChat();
   const button=document.querySelector('[data-chat-button]');if(button)button.textContent=unreadChat?'💬 محادثة / Chat •':'💬 محادثة / Chat';
  }catch{}finally{chatNoticePending=false;}
 }
@@ -123,7 +124,9 @@ function recruitmentOfferCard(){
 function openRecruitmentTargets(){
   if(!game.me?.recruitment?.canOffer)return;
   const team=new Set((game.me.mafiaTeam||[]).map(p=>p.id));
-  openSheet(discussionText('اختيار هدف التجنيد','Choose recruitment target'),`<p data-no-translate>${game.enabledRoles?.mafia_recruit_all_roles?discussionText('كل الأدوار خارج المافيا قابلة للتجنيد إذا لم تكن مسجونة.','All non-Mafia roles can be recruited if not jailed.'):discussionText('اختيار صاحب دور خاص يفشل ويستهلك المحاولة بدون كشف دوره.','Choosing a special role spends the attempt without revealing their role.')}</p>${choiceButtons(alivePlayers().filter(p=>!team.has(p.id)),'confirmRecruitmentTarget',{icon:'🤝'})}`);
+  seatSheet(discussionText('اختيار هدف التجنيد','Choose recruitment target'),`<p data-no-translate>${game.enabledRoles?.mafia_recruit_all_roles?discussionText('كل الأدوار خارج المافيا قابلة للتجنيد إذا لم تكن مسجونة.','All non-Mafia roles can be recruited if not jailed.'):discussionText('اختيار صاحب دور خاص يفشل ويستهلك المحاولة بدون كشف دوره.','Choosing a special role spends the attempt without revealing their role.')}</p>${choiceButtons(alivePlayers().filter(p=>!team.has(p.id)),'confirmRecruitmentTarget',{icon:'🤝'})}`);
+  const grid=document.querySelector('.game-sheet .seat-grid');
+  pageSeatList(grid,'.pick',innerHeight<500?4:innerHeight<700?6:10);
 }
 function confirmRecruitmentTarget(target){confirmSensitiveAction('offerRecruitment',target,'recruit')}
 function updateRecruitmentClock(){
@@ -242,7 +245,7 @@ function renderNight() {
 }
 
 function investigationPanel() {
-  if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
+  if(game.me?.role==='tracker') { const r=(game.me.trackerResults||[]).filter(x=>x.round===game.round); return `<section class="card tracker-results"><h2>🦉 نتيجة التتبّع</h2>${r.length?r.map(x=>`<p>${escapeHtml(x.name)}: ${x.attacked?'نفّذ قدرة هجومية ليلية':'لم ينفّذ قدرة هجومية ليلية'}</p>`).join(''):'<p>ما عندك نتيجة تتبّع لهذه الليلة.</p>'}</section>`; }
   if(game.me?.role!=='detective')return '';
   const results=(game.me?.investigationResults||[]).filter(r=>r.round===game.round);
   return `<section class="card investigation-results" data-no-translate aria-label="نتائج التحقيق الخاصة"><header><h2>${discussionText('نتيجة تحقيقك','Your investigation')}</h2><span>${discussionText('خاص بك فقط','Only you can see this')} · ${discussionText('الجولة','Round')} ${game.round}</span></header>${results.map(r=>`<article class="investigation-result ${r.result==='مافيا'?'result-mafia':'result-innocent'}"><strong class="investigated-name">${escapeHtml(r.name)}</strong><b class="investigation-verdict">${r.result==='مافيا'?'✕':'✓'} ${(r.result==='مافيا'?discussionText('الفحص كشف صلة بالمافيا','Appears to be Mafia'):discussionText('الفحص ما كشف أي صلة بالمافيا','Does not appear to be Mafia'))}</b><small>${discussionText('نتيجة الفحص حسب قواعد الغرفة','Investigation result under room rules')}</small></article>`).join('')||`<p class="investigation-empty">${(game.round>detectiveQuestionCount(game.detectiveQuestions)?discussionText('انتهت فرص التحقيق المحددة.','Your investigation rounds are over.'):discussionText('ما عندك نتيجة فحص لهالليلة. قد تكون القدرة معطّلة أو ما تسجّل اختيار.','No result tonight; your ability may have been blocked or no choice was recorded.'))}</p>`}</section>`;

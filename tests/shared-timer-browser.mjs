@@ -51,6 +51,27 @@ try{
    await compare(1000,paused?(phase==='day'?'0:23':'23'):phase==='day'?'0:26':phase==='night'?'27':'23');
  }
  await compare(23000,'0');
+ await Promise.all(clients.map(p=>p.evaluate(()=>{
+   displayTestClock('day');
+   game.lawyerReady=game.jailerReady=true;
+   game.discussion={id:'turns',mode:'turns',seconds:30,cursor:0,order:['p1','p2','p0'],
+     turnKinds:['normal','reply','normal'],turnSeconds:[30,15,30],turnStartedAt:Date.now()+discussionClockOffset};
+   game.me?renderPlayer():renderHost();
+ })));
+ for(const [delta,expected,id] of [[0,'0:30','p1'],[20100,'0:10','p1'],[9000,'0:01','p1'],[1000,'0:15','p2'],[15000,'0:30','p0'],[30000,'0:00',null]]){
+   await compare(delta,expected);
+   for(const p of clients){
+     const ring=p.locator('.discussion-clock');
+     assert.equal(await p.evaluate(()=>clientDiscussion().speakerId),id);
+     if(id){
+       assert.equal(await ring.innerText(),expected);
+       assert.equal(await ring.evaluate(el=>el.classList.contains('urgent')),['0:10','0:01'].includes(expected));
+       assert.ok(await ring.evaluate(el=>getComputedStyle(el).backgroundImage.includes('conic-gradient')));
+     }else assert.equal(await ring.count(),0);
+   }
+   if(id)assert.equal(await clients[1].locator('#phaseTimer').isVisible(),false);
+   assert.equal(await clients[0].locator('[data-discussion-vote]').isEnabled(),!id);
+ }
  console.log('expected / host / phone',JSON.stringify(samples));
  assert.deepEqual(errors,[]);
  assert.ok(samples.every(([want,h,p])=>want===h&&want===p));
