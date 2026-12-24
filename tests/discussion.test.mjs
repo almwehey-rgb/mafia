@@ -10,13 +10,13 @@ const source = stripTypeScriptTypes(readFileSync(new URL('../supabase/functions/
 function fixture(mode = 'turns') {
   let now = 1800000000000;
   let handler;
-  let openingDrawValues = [0], openingDrawReads = 0;
+  let speakerDrawValues = [0], speakerDrawReads = 0;
   const fixtureCrypto = {
     randomUUID: () => webcrypto.randomUUID(),
     subtle: webcrypto.subtle,
     getRandomValues(array) {
       if (array.BYTES_PER_ELEMENT !== 4) return webcrypto.getRandomValues(array);
-      for (let i = 0; i < array.length; i++) array[i] = openingDrawValues[Math.min(openingDrawReads++, openingDrawValues.length - 1)];
+      for (let i = 0; i < array.length; i++) array[i] = speakerDrawValues[Math.min(speakerDrawReads++, speakerDrawValues.length - 1)];
       return array;
     }
   };
@@ -77,7 +77,7 @@ function fixture(mode = 'turns') {
     return {status:response.status,body:await response.json()};
   };
   return {rooms,players,messages,tables,context,call,advance:ms=>{now+=ms;},view:()=>context.testView(rooms[0]),host:{hostToken:'test-host'},
-    setOpeningDraw(...values){openingDrawValues=values;openingDrawReads=0;},get openingDrawReads(){return openingDrawReads;}};
+    setSpeakerDraw(...values){speakerDrawValues=values;speakerDrawReads=0;},get speakerDrawReads(){return speakerDrawReads;}};
 }
 
 test('Reconnect restores the same authenticated seat in active and full rooms without changing identity or role',async()=>{
@@ -113,7 +113,7 @@ test('Bot boss opts in once and can win or lose the opening draw against a human
  for(const sample of [0,1]){
   const f=fixture();f.players[0].role='detective';f.players[3].role='mafia_boss';
   f.players[3].role_state={ack:true,botStyle:'quiet',botMemory:{suspicion:{b:2}}};
-  f.setOpeningDraw(sample);
+  f.setSpeakerDraw(sample);
   const response=await f.call('startDiscussion',f.host);
   assert.equal(response.status,200);
   const draw=response.body.discussion;
@@ -127,7 +127,7 @@ test('Bot boss opts in once and can win or lose the opening draw against a human
   assert.equal(response.body.players.some(p=>p.role||p.discussionClaim),false);
   const repeat=await f.call('startDiscussion',f.host);
   assert.equal(repeat.body.discussion.id,draw.id);
-  assert.equal(f.openingDrawReads,1);
+  assert.equal(f.speakerDrawReads,2,'one draw for the claimants and one for the two other speakers');
  }
 });
 
@@ -450,7 +450,7 @@ test('Boss choice locks once, persists across rounds and resets on rematch',asyn
   assert.equal((await f.call('setDiscussionClaim',{id:'a',playerToken:'token-a',claim})).status,403);
   assert.equal((await f.call('setDiscussionClaim',{...auth,claim})).status,200);
   assert.equal((await f.call('setDiscussionClaim',{...auth,claim:!claim})).status,409);
-  f.setOpeningDraw(1);
+  f.setSpeakerDraw(1);
   for(const round of [1,2,3]){f.rooms[0].round=round;const r=await f.call('startDiscussion',f.host);assert.equal(r.body.discussion.speakerId,claim?'c':'b');}
   f.rooms[0].phase='finished';await f.call('start',{...f.host,mafiaCount:1,detectiveCount:0,enabledRoles:{doctor:false,detective:false,lawyer:false,jailer:false}});
   assert.equal(f.players.some(p=>typeof p.role_state.discussionClaim==='boolean'),false);
@@ -466,7 +466,7 @@ test('Concurrent choices lock once; no choice defaults to undercover for the gam
 test('Opening draw uses equal cryptographic outcomes for detective and opted-in boss and saves the winner',async()=>{
  for(const [draw,expected] of [[0,'b'],[1,'c'],[0xfffffffe,'b'],[0xffffffff,'c']]){
   const f=fixture();f.rooms[0].detective_questions=2;f.players[1].role='detective';f.players[2].role='mafia_boss';
-  f.setOpeningDraw(draw);
+  f.setSpeakerDraw(draw);
   for(const round of [1,2]){
    f.rooms[0].round=round;
    await f.call('setDiscussionClaim',{id:'c',playerToken:'token-c',claim:true});
@@ -478,19 +478,19 @@ test('Opening draw uses equal cryptographic outcomes for detective and opted-in 
    const again=await f.call('startDiscussion',f.host);
    assert.deepEqual(again.body.discussion.order,start.body.discussion.order);
    assert.deepEqual(again.body.discussion.roulette,start.body.discussion.roulette);
-   assert.equal(f.openingDrawReads,round,'repeated starts must not consume another draw');
+   assert.equal(f.speakerDrawReads,round,'repeated starts must not consume another draw');
    assert.equal(start.body.players.some(p=>p.role||p.discussionClaim),false);
   }
  }
 });
 test('Concurrent opening requests and reconnects share the first saved draw even with different random samples',async()=>{
  const f=fixture();f.players[1].role='detective';f.players[2].role='mafia_boss';f.players[2].role_state.discussionClaim=true;
- f.setOpeningDraw(0,1);
+ f.setSpeakerDraw(0,1);
  const responses=await Promise.all([f.call('startDiscussion',f.host),f.call('startDiscussion',f.host)]);
  for(const response of responses)assert.equal(response.status,200);
  const saved=f.rooms[0].enabled_roles.discussion_state;
  assert.equal(saved.roulette.winner,'b');
- assert.equal(f.openingDrawReads,2,'both concurrent attempts sampled a candidate before the conditional save');
+ assert.equal(f.speakerDrawReads,2,'both concurrent attempts sampled a candidate before the conditional save');
  for(const response of responses){
   assert.equal(response.body.discussion.id,saved.id);
   assert.deepEqual(response.body.discussion.roulette,saved.roulette);
@@ -498,31 +498,31 @@ test('Concurrent opening requests and reconnects share the first saved draw even
  }
  const reconnected=(await f.call('state',{id:'c',playerToken:'token-c'})).body.discussion;
  assert.deepEqual(reconnected.roulette,saved.roulette);
- f.setOpeningDraw(1);
+ f.setSpeakerDraw(1);
  const again=(await f.call('startDiscussion',f.host)).body.discussion;
  assert.deepEqual(again.roulette,saved.roulette);
- assert.equal(f.openingDrawReads,0);
+ assert.equal(f.speakerDrawReads,0);
 });
 test('An undercover boss is excluded from the opening draw',async()=>{
  for(const claim of [false,undefined]){
   const f=fixture();f.players[1].role='detective';f.players[2].role='mafia_boss';f.players[2].role_state.discussionClaim=claim;
-  f.setOpeningDraw(0xffffffff);
+  f.setSpeakerDraw(0xffffffff);
   const discussion=(await f.call('startDiscussion',f.host)).body.discussion;
   assert.equal(discussion.speakerId,'b');
   assert.equal(discussion.roulette,null);
-  assert.equal(f.openingDrawReads,0);
+  assert.equal(f.speakerDrawReads,1,'only the remaining pair is shuffled');
  }
 });
 test('Three opening candidates each can win and rejection sampling removes modulo bias',async()=>{
  for(const [draw,expected] of [[0,'a'],[1,'b'],[2,'c'],[0xfffffffc,'a'],[0xfffffffd,'b'],[0xfffffffe,'c']]){
   const f=fixture();f.players[0].role='detective';f.players[1].role='detective';f.players[2].role='mafia_boss';f.players[2].role_state.discussionClaim=true;
   // 2^32 is not divisible by three: the last uint32 must be discarded.
-  f.setOpeningDraw(0xffffffff,draw);
+  f.setSpeakerDraw(0xffffffff,draw);
   const discussion=(await f.call('startDiscussion',f.host)).body.discussion;
   assert.equal(discussion.speakerId,expected);
   assert.equal(discussion.roulette.winner,expected);
   assert.deepEqual(new Set(discussion.roulette.candidates),new Set(['a','b','c']));
-  assert.equal(f.openingDrawReads,2);
+  assert.equal(f.speakerDrawReads,3,'one rejection and two draws for the three claimants');
  }
 });
 test('Priority lottery lasts the chosen number of rounds, then all living humans qualify',async()=>{
@@ -531,31 +531,106 @@ test('Priority lottery lasts the chosen number of rounds, then all living humans
   await f.call('setDiscussionClaim',{id:'c',playerToken:'token-c',claim:true});
   for(let round=1;round<=count;round++){
    f.rooms[0].round=round;
-   f.setOpeningDraw(round%2?1:0);
+   f.setSpeakerDraw(round%2?1:0);
    assert.equal((await f.call('startDiscussion',f.host)).body.discussion.speakerId,round%2?'c':'b');
   }
-  f.rooms[0].round=count+1;vm.runInContext('Math.random=()=>0',f.context);
+  f.rooms[0].round=count+1;f.setSpeakerDraw(0);
   const after=await f.call('startDiscussion',f.host);assert.equal(after.body.discussion.speakerId,'a');assert.equal(after.body.discussion.roulette,null);
-  for(const [draw,id] of [[0.5,'b'],[0.99,'c']]){
-   f.rooms[0].round++;vm.runInContext(`Math.random=()=>${draw}`,f.context);
+  for(const [draw,id] of [[1,'b'],[2,'c']]){
+   f.rooms[0].round++;f.setSpeakerDraw(draw);
    assert.equal((await f.call('startDiscussion',f.host)).body.discussion.speakerId,id);
   }
  }
 });
 test('Remaining speakers shuffle after priority pair and roulette never labels real versus fake',async()=>{
  const orders=[];
- for(const draw of [0,0.9]){
+ for(const draw of [0,1]){
   const f=fixture();f.players[0].role='detective';f.players[1].role='mafia_boss';f.players[1].role_state.discussionClaim=true;f.players[3].is_bot=false;
-  vm.runInContext(`Math.random=()=>${draw}`,f.context);
+  f.setSpeakerDraw(0,draw);
   const d=(await f.call('startDiscussion',f.host)).body.discussion;
   assert.deepEqual(new Set(d.order.slice(0,2)),new Set(['a','b']));
   assert.deepEqual(new Set(d.roulette.candidates),new Set(d.order.slice(0,2)));orders.push(d.order.slice(2));
  }
  assert.notDeepEqual(orders[0],orders[1]);
 });
+test('Changing the real detective’s investigation never gives its target speaking priority',async()=>{
+ const queues=[];
+ for(const target of ['c','d','e','b']){
+  const f=fixture();f.rooms[0].phase='night';
+  for(const id of ['d','e'])f.players.push({...structuredClone(f.players[2]),id,name:id,session_token:'token-'+id});
+  f.players[0].role='detective';f.players[1].role='mafia_boss';f.players[1].role_state.discussionClaim=true;
+  f.players[0].action_target=null;
+  f.players[2].role='framed_citizen';
+  const officer={id:'a',playerToken:'token-a'};
+  assert.equal((await f.call('act',{...officer,target})).status,200);
+  assert.equal((await f.call('resolveNight',f.host)).status,200);
+  const result=(await f.call('state',officer)).body.me.investigationResults[0];
+  assert.equal(result.name,target);
+  f.setSpeakerDraw(1,2,0);
+  const d=(await f.call('startDiscussion',f.host)).body.discussion;
+  assert.deepEqual(d.order.slice(0,2),['b','a']);
+  assert.deepEqual(d.order.slice(-2),['b','a']);
+  queues.push(d.order);
+ }
+ for(const queue of queues)assert.deepEqual(queue,['b','a','e','d','c','b','a']);
+});
+test('New round prefers fresh positions and pairs, ignoring replies, deaths and closing statements',async()=>{
+ const f=fixture();
+ for(const id of ['d','e','f','g'])f.players.push({...structuredClone(f.players[2]),id,name:id,session_token:'token-'+id});
+ f.players[0].role='detective';f.players[1].role='mafia_boss';f.players[1].role_state.discussionClaim=true;
+ const first=(await f.call('startDiscussion',f.host)).body.discussion;
+ assert.deepEqual(first.order,['a','b','c','d','e','f','g','a','b']);
+ f.advance(6000);
+ assert.equal((await f.call('requestDiscussionReply',{id:'e',playerToken:'token-e',discussionId:first.id})).status,200);
+ f.players.find(p=>p.id==='g').alive=false;
+ f.rooms[0].round++;
+ // Keep the same lottery winner. Reject the identical order, then a rotation
+ // with two repeated pairs, in favor of a draw with no repeated slots or pairs.
+ f.setSpeakerDraw(0, 0,0,0, 2,2,0, 1,2,1);
+ const next=(await f.call('startDiscussion',f.host)).body.discussion;
+ assert.equal(next.roulette.winner,first.roulette.winner);
+ assert.deepEqual(next.order,['a','b','d','f','c','e','a','b']);
+ assert.equal(f.speakerDrawReads,10);
+ assert.deepEqual((await f.call('startDiscussion',f.host)).body.discussion.order,next.order);
+ assert.deepEqual((await f.call('state',{id:'e',playerToken:'token-e'})).body.discussion.order,next.order);
+ assert.equal(f.speakerDrawReads,10);
+});
+test('Ordinary shuffles cover every three-person order and never force two people to alternate',()=>{
+ const f=fixture(), draw=f.context.drawRegularSpeakers;
+ const orders=new Set();
+ for(let i=0;i<3;i++)for(let j=0;j<2;j++){
+  f.setSpeakerDraw(i,j);
+  orders.add(draw(['a','b','c']).join(''));
+ }
+ assert.equal(orders.size,6);
+ const last={mode:'turns',order:['a','b']};
+ for(const sample of [0,1]){
+  f.setSpeakerDraw(sample);
+  assert.equal(draw(last.order,last).join(''),sample?'ba':'ab');
+  assert.equal(f.speakerDrawReads,1);
+ }
+ assert.equal(draw([],last).length,0);
+ assert.equal(draw(['a'],last).join(''),'a');
+});
+test('A twelve-player room never rerolls its claimants or loops on a repeated draw',async()=>{
+ const f=fixture();
+ for(let i=3;i<12;i++){
+  const id='p'+i;
+  f.players.push({...structuredClone(f.players[2]),id,name:id,session_token:'token-'+id});
+ }
+ f.players[0].role='detective';f.players[1].role='mafia_boss';f.players[1].role_state.discussionClaim=true;
+ await f.call('startDiscussion',f.host);
+ f.rooms[0].round++;f.setSpeakerDraw(1,0);
+ const d=(await f.call('startDiscussion',f.host)).body.discussion;
+ assert.equal(d.roulette.winner,'b');assert.equal(d.firstSpeakerId,'b');
+ assert.equal(f.speakerDrawReads,1+6*9);
+ assert.equal(new Set(d.order.slice(0,12)).size,12);
+ assert.equal(d.order.includes('bot'),false);
+ assert.deepEqual(d.order.slice(12),['b','a']);
+});
 test('Eliminated priority speakers fall back to living humans without exposing roles',async()=>{
  const f=fixture();f.rooms[0].detective_questions=2;f.players[1].role='detective';f.players[1].alive=false;f.players[2].role='mafia_boss';
- vm.runInContext('Math.random=()=>0.99',f.context);
+ f.setSpeakerDraw(1);
  const r=await f.call('startDiscussion',f.host);
  assert.equal(r.body.discussion.speakerId,'c');assert.deepEqual(r.body.discussion.order,['c','a']);
  assert.equal(r.body.players.some(p=>p.role||p.discussionClaim),false);

@@ -2247,6 +2247,53 @@ function openingDrawIndex(count: number) {
   return sample[0] % count;
 }
 
+// Forward Fisher–Yates. Draw the priority group separately so its lottery
+// stays independent of the regular speakers and any previous round.
+function shuffleSpeakerIds(ids: string[]) {
+  const order = [...ids];
+  for (let i = 0; i < order.length - 1; i++) {
+    const j = i + openingDrawIndex(order.length - i);
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+}
+
+function drawRegularSpeakers(ids: string[], previous?: { mode: string; order: string[]; turnKinds?: string[] }) {
+  let best = shuffleSpeakerIds(ids);
+  // With two speakers avoiding a repeat would force a predictable alternation.
+  if (ids.length < 3 || previous?.mode !== "turns" || !Array.isArray(previous.order)) return best;
+
+  // Compare only surviving regular speakers, ignoring replies and closing turns.
+  const eligible = new Set(ids);
+  const positions = new Map<string, number>();
+  previous.order.forEach((id, i) => {
+    if (eligible.has(id) && !positions.has(id) && (previous.turnKinds?.[i] ?? "normal") === "normal") {
+      positions.set(id, positions.size);
+    }
+  });
+  if (positions.size < 3) return best;
+
+  // Prefer fewer repeated slots and consecutive pairs. Sampling a small,
+  // bounded set of orders avoids fixed rotations, even near the end of a game.
+  function repeats(order: string[]) {
+    let score = 0;
+    for (let i = 0; i < order.length; i++) {
+      const before = positions.get(order[i]);
+      if (before === i) score++;
+      if (i > 0 && before !== undefined && positions.get(order[i - 1]) === before - 1) score++;
+    }
+    return score;
+  }
+  let score = repeats(best);
+  const attempts = Math.min(6, ids.length - 1);
+  for (let attempt = 1; attempt < attempts && score > 0; attempt++) {
+    const candidate = shuffleSpeakerIds(ids);
+    const next = repeats(candidate);
+    if (next < score) { best = candidate; score = next; }
+  }
+  return best;
+}
+
 async function routeStartDiscussion(context:RoomRouteContext) {
   let {body, action, ip, started, code, room, players, me, host, authenticatedSpectator}=context;
   {
@@ -2275,25 +2322,24 @@ async function routeStartDiscussion(context:RoomRouteContext) {
       const priority = room.round <= openingRounds ? prioritySpeakers : [];
       // Give bot claimants their opening turns without adding idle turns for other bots.
       const speakers = alive.filter((p) => !p.is_bot || priority.includes(p));
-      const candidates = priority.length ? priority : speakers;
-      const starter = candidates.length ? (priority.length > 1 ? candidates[openingDrawIndex(candidates.length)] : randomItem(candidates)) : undefined;
-      const opening = starter ? [starter, ...shuffle(priority.filter(p=>p.id!==starter.id))] : [];
-      const openingIds = new Set(opening.map(p=>p.id));
-      const remaining = speakers.filter(p=>!openingIds.has(p.id));
-      for(let i=0;i<remaining.length-1;i++){const j=i+Math.floor(Math.random()*(remaining.length-i));[remaining[i],remaining[j]]=[remaining[j],remaining[i]];}
-      const discussionOrder = [...opening, ...remaining].map(p=>p.id);
+      const opening = shuffleSpeakerIds(priority.map(p => p.id));
+      const openingIds = new Set(opening);
+      const remaining = speakers.map(p => p.id).filter(id => !openingIds.has(id));
+      const previous = room.enabled_roles?.discussion_state;
+      const compare = settings.discussion_mode === "turns" && previous?.round === room.round - 1;
+      const discussionOrder = [...opening, ...drawRegularSpeakers(remaining, compare ? previous : undefined)];
       // Public claimants get one closing reply each, after every regular turn.
       // Preserve their speaking order; never publish which claim is genuine.
       const claimantIds = new Set(prioritySpeakers.map(p=>p.id));
       const closingOrder = settings.discussion_mode === "turns"
         ? discussionOrder.filter(id=>claimantIds.has(id)) : [];
       const order = [...discussionOrder, ...closingOrder];
-      const roulette = settings.discussion_mode === "turns" && priority.length > 1 ? { candidates: shuffle(opening).map(p=>p.id), winner:starter.id, at:now, duration:6000 } : null;
+      const roulette = settings.discussion_mode === "turns" && priority.length > 1 ? { candidates: shuffle([...opening]), winner:opening[0], at:now, duration:6000 } : null;
       const choices = settings.discussion_mode === "turns" ? [15,30,45,60,90,120] : [30,60,120,180,300,600,900,1800,3600];
       const seconds = body.seconds === undefined ? (settings.discussion_mode === "turns" ? settings.speaker_seconds : settings.discussion_seconds) : Number(body.seconds);
       if (!choices.includes(seconds)) return out({ error: "INVALID_DURATION" }, 400);
       const speakingAt = now + (roulette?.duration || 0);
-      const state = { id: crypto.randomUUID(), version: 0, round: room.round, mode: settings.discussion_mode, seconds, order, turnSeconds: order.map(()=>seconds), turnKinds: order.map((_,i)=>i < discussionOrder.length ? 'normal' : 'closing'), roulette, firstSpeakerId: starter?.id || order[0] || null, cursor: 0, turnStartedAt: speakingAt, endsAt: speakingAt + seconds * 1000, pausedAt: null, finished: false, botLines: botDiscussionLines(room, players) };
+      const state = { id: crypto.randomUUID(), version: 0, round: room.round, mode: settings.discussion_mode, seconds, order, turnSeconds: order.map(()=>seconds), turnKinds: order.map((_,i)=>i < discussionOrder.length ? 'normal' : 'closing'), roulette, firstSpeakerId: order[0] || null, cursor: 0, turnStartedAt: speakingAt, endsAt: speakingAt + seconds * 1000, pausedAt: null, finished: false, botLines: botDiscussionLines(room, players) };
       // Only the first request that still sees this round's original settings
       // can save a result. All callers reload that same authoritative draw.
       const { error } = await db.from("mafia_rooms").update({ enabled_roles: { ...room.enabled_roles, discussion_state: state } }).eq("code", code).eq("phase", "day").eq("round", room.round).eq("enabled_roles", JSON.stringify(room.enabled_roles));
