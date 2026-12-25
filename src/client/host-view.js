@@ -220,7 +220,7 @@ function renderHostContent() {
   }
   if (game.phase === 'day') {
     const hasLawyer=game.players.some(player=>player.alive&&player.role==='lawyer'),hasJailer=game.players.some(player=>player.alive&&player.role==='jailer');
-    const ready = (((!hasLawyer||game.lawyerReady) && (!hasJailer||game.jailerReady))||phaseTimeExpired()) && clientDiscussion().complete;
+    const ready = (game.duel || (game.lawyerReady && game.jailerReady) || phaseTimeExpired()) && clientDiscussion().complete;
     const listed=new Set(visibleEliminations().map(p=>p.id));
     const deaths = (game.lastDeaths || []).filter(id=>!listed.has(id)).map((id) => `<div class="event danger-text">☠️ ${escapeHtml(nameOf(id))}</div>`).join('');
     const lawyerState=hasLawyer?`<div class="status ${game.lawyerReady ? '' : 'wait'}">${game.lawyerReady ? 'المحامي جاهز ✅' : 'بانتظار حماية المحامي…'}</div>`:'';
@@ -232,11 +232,12 @@ function renderHostContent() {
       <div class="morning-content">
         <div class="morning-main">
           <section class="morning-results" tabindex="0" aria-label="${t('نتيجة الليل','Night results')}">
-            ${eliminationNotice()}${deaths}${calm}${eventCards()}
-            ${lawyerState||jailerState?`<div class="morning-role-status">${lawyerState}${jailerState}</div>`:''}
+            ${game.duel?`<div class="status" data-no-translate><strong>${duelMatchup()}</strong> · ${t('٣٠ ثانية لكل طرف','30 seconds each')}</div>`:''}
+            ${eliminationNotice()}${deaths}${game.duel?'':calm+eventCards()}
+            ${!game.duel&&(lawyerState||jailerState)?`<div class="morning-role-status">${lawyerState}${jailerState}</div>`:''}
           </section>
           <div class="morning-discussion">${discussionPanel(true)}</div>
-          <footer class="morning-footer"><button class="btn gold wide" data-discussion-vote ${ready?'':'disabled'} onclick="hostAction('startVote')">بدء التصويت</button></footer>
+          <footer class="morning-footer"><button class="btn gold wide" data-discussion-vote ${ready?'':'disabled'} onclick="hostAction('startVote')">${game.duel?t('تصويت المبارزة','Duel vote'):t('بدء التصويت','Start voting')}</button></footer>
         </div>
         <aside class="morning-aside">
           <details class="morning-roster" ${window.matchMedia?.('(min-width:761px)').matches?'open':''} data-disclosure-key="roster-${key}">
@@ -267,7 +268,21 @@ function renderHostContent() {
     return;
   }
   if (game.phase === 'vote') {
-    const alive = alivePlayers().length;
+    const alive = eligibleVoteCount();
+    if(game.duel){
+      const t=discussionText;
+      $('#app').innerHTML=`${phaseBar()}<div class="grid">
+        <div class="card hero" data-no-translate>
+          <div class="role-title">${t('تصويت المبارزة','Duel vote')}</div>
+          <h2>${duelMatchup()}</h2>
+          <div class="counter"><bdi dir="ltr">${game.voteCount} / ${alive}</bdi></div>
+          <p>${t('التصويت لبقية الأحياء. بالتعادل يبقون الاثنين.','Only the other living players vote. Both stay on a tie.')}</p>
+          <button class="btn red wide" ${game.voteCount<alive&&!phaseTimeExpired()?'disabled':''} data-timeout-action="resolveVote" onclick="hostAction('resolveVote')">${t('كشف النتيجة','Reveal result')}</button>
+        </div>
+        <div class="card"><h2 data-no-translate>${t('اللاعبون','Players')}</h2><div class="players">${playerList(false)}</div></div>
+      </div>`;
+      return;
+    }
     $('#app').innerHTML = `${phaseBar()}<div class="grid"><div class="card hero"><div class="role-title">${game.enabledRoles?.public_voting?'🗳️ التصويت العلني':'🗳️ التصويت السري'}</div><div class="counter">${game.voteCount} / ${alive}</div><p>بعد انتهاء المهلة يستطيع المضيف كشف النتيجة؛ غير المصوّت يُحسب ممتنعًا.</p><button class="btn red wide" ${game.voteCount < alive && !phaseTimeExpired() ? 'disabled' : ''} data-timeout-action="resolveVote" onclick="hostAction('resolveVote')">كشف النتيجة</button></div><div class="card"><h2>اللاعبون</h2><div class="players">${playerList(false)}</div></div></div>`;
     return;
   }

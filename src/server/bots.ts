@@ -75,8 +75,9 @@ function botRepliesForPublicMessage(room:any, players:any[], author:any, content
 
 async function botVotes(room: any, players: any[], verdict = false) {
   const alive = players.filter((x) => x.alive);
-  for (const bot of alive.filter((x) => x.is_bot && !x.vote_target && (!verdict || x.id !== room.accused_player))) {
-    const candidates = alive.filter((x) => x.id !== bot.id);
+  const duel = publicDuel(room);
+  for (const bot of alive.filter((x) => x.is_bot && !duel?.ids.includes(x.id) && !x.vote_target && (!verdict || x.id !== room.accused_player))) {
+    const candidates = alive.filter((x) => x.id !== bot.id && (!duel || duel.ids.includes(x.id)));
     const nonMafia = candidates.filter((x) => !mafiaRole(x.role));
     const state=roleState(bot), suspicion=state.botMemory?.suspicion||{};
     const ranked=[...(mafiaRole(bot.role)?nonMafia:candidates)].sort((a,b)=>(Number(suspicion[b.id]||0)-Number(suspicion[a.id]||0)));

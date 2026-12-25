@@ -46,6 +46,11 @@ function clientPhaseRemaining() {
 }
 function firstNightWithoutDetective(){return game?.phase==='night'&&game.round===1&&game.detectiveCount===0&&game.nightReady===true}
 function phaseTimeExpired(){return game?.phase!=='paused'&&clientPhaseRemaining()===0;}
+function eligibleVoteCount(){
+  if(Number.isInteger(game.voteEligibleCount))return game.voteEligibleCount;
+  const excluded=game.phase==='verdict'?[game.accusedPlayer]:game.phase==='vote'?game.duel?.ids:[];
+  return alivePlayers().filter(p=>!excluded?.includes(p.id)).length;
+}
 function canAnnounceMorning() {
   return !game.nightResolutionBlocked && (game.nightReady || phaseTimeExpired());
 }
@@ -83,7 +88,7 @@ function updatePhaseTimer() {
   for(const button of document.querySelectorAll('[data-timeout-action]')) {
     const action=button.dataset.timeoutAction;
     if (action==='resolveNight') button.disabled=!canAnnounceMorning();
-    else button.disabled=!(game?.voteCount>=Math.max(0,alivePlayers().length-(game.phase==='verdict'?1:0))||phaseTimeExpired());
+    else button.disabled=!(game?.voteCount>=eligibleVoteCount()||phaseTimeExpired());
   }
   updateRecruitmentClock();
   updateDiscussionClocks();

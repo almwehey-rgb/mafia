@@ -4,7 +4,11 @@ async function routeResolveVote(context:RoomRouteContext) {
       if (!host) return out({ error: "UNAUTHORIZED" }, 403);
       if (!["nomination", "vote", "verdict"].includes(room.phase)) return out({ error: "INVALID_ACTION" }, 409);
       const alive = players.filter((x) => x.alive);
-      const requiredVoters = room.phase === "verdict" ? alive.filter((x) => x.id !== room.accused_player) : alive;
+      const duel = publicDuel(room);
+      const requiredVoters = eligibleVoters(room, players);
+      if (duel) for (const p of requiredVoters) {
+        if (!duel.ids.includes(p.vote_target)) p.vote_target = null;
+      }
       if (!requiredVoters.every((x) => x.vote_target) && !phaseExpired(room)) return out({ error: "WAITING_VOTES" }, 409);
       const submitted = new Set(requiredVoters.filter(p => p.vote_target).map(p => p.id));
       // Missing votes abstain. Never invent a guilty vote on behalf of a player.
@@ -16,11 +20,12 @@ async function routeResolveVote(context:RoomRouteContext) {
         if (voter.vote_target === "SKIP") abstained++;
         else totals[voter.vote_target] = (totals[voter.vote_target] || 0) + 1;
       }
-      const voteSummary = { round: room.round, phase: room.phase, abstained,
+      const voteSummary = { round: room.round, phase: room.phase, abstained, ...(duel ? {duel} : {}),
         counts: Object.entries(totals).map(([id, count]) => ({ id, name: room.phase === "verdict" ? id : players.find(p => p.id === id)?.name || "", count,
           ...(enabledRoles(room.enabled_roles).public_voting ? { voters: requiredVoters.filter(p => p.vote_target === id).map(p => ({ id: p.id, name: p.name })) } : {})
         })).sort((a,b) => b.count-a.count) };
       room.enabled_roles = { ...room.enabled_roles, vote_summary: voteSummary };
+      if (duel) room.enabled_roles.duel_state = {...room.enabled_roles.duel_state, resolved:true};
       const turn = voteReviewTurn(room, players, requiredVoters, submitted);
       const saveSummary = async (eliminated?:string|null, event?:string) => {
         const target = eliminated && players.find(p => p.id === eliminated);
@@ -92,7 +97,9 @@ async function routeResolveVote(context:RoomRouteContext) {
       }
       if (room.phase !== "vote") return out({ error: "INVALID_ACTION" }, 400);
       const counts: Record<string, number> = {};
-      alive.forEach((x) => counts[x.vote_target] = (counts[x.vote_target] || 0) + 1);
+      // No-shows abstain. They cannot outvote an actual choice in a duel.
+      if (duel) for (const id of duel.ids) counts[id] = totals[id] || 0;
+      else alive.forEach((x) => counts[x.vote_target] = (counts[x.vote_target] || 0) + 1);
       const max = Math.max(...Object.values(counts)), top = Object.keys(counts).filter((id) => counts[id] === max);
       const lawyerTarget = players.find((x) => x.alive && x.role === "lawyer")?.action_target;
       let eliminated: string | null = null, event = "vote_tie";
@@ -101,7 +108,7 @@ async function routeResolveVote(context:RoomRouteContext) {
         else { eliminated = top[0]; event = "vote_eliminated"; }
       } else {
         const judge = alive.find((x) => x.role === "judge" && roleAbilityReady(room,x) && !roleState(x).judgeUsed && top.includes(x.vote_target));
-        if (judge && top.length > 1 && !top.includes("SKIP")) {
+        if (!duel && judge && top.length > 1 && !top.includes("SKIP")) {
           turn.highlights!.push({id:judge.id, kind:judge.vote_target === lawyerTarget ? "judge_saved" : "judge"});
           eliminated = judge.vote_target;
           event = eliminated === lawyerTarget ? "judge_tiebreak_saved" : "judge_tiebreak";

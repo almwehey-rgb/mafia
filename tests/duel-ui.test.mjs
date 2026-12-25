@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import vm from 'node:vm';
+
+const load=path=>readFileSync(new URL('../'+path,import.meta.url),'utf8');
+const code=load('dist/discussion.js')+'\n'+
+ ['view-helpers','phase-ui','seat-layout','player-chat','player-actions','host-view','journey-ui']
+   .map(file=>load('src/client/'+file+'.js')).join('\n').replace(/home\(\);\s*$/, '');
+function fixture(lang='ar'){
+ const app={innerHTML:'',querySelectorAll:()=>[],querySelector:()=>null,
+   insertAdjacentHTML(_where,html){this.innerHTML+=html}};
+ const players=['Ali','Dana','<Sami>','Mona'].map((name,i)=>({id:String(i),name,alive:true}));
+ const game={phase:'day',code:'1254',round:2,matchId:'match',players,me:{...players[0],role:'citizen',duelist:true,canDuel:true},
+   enabledRoles:{allow_no_vote:true,discussion_mode:'off'},discussion:{status:'off',complete:true},voteCount:2,voteEligibleCount:2};
+ const c=vm.createContext({game,playerId:'0',playerToken:'test',localStorage:{getItem:()=>lang},$:()=>app,
+  window:{addEventListener(){}},document:{addEventListener(){},querySelector:()=>null,getElementById:()=>null},Date,
+  setRoomTag(){},mafiaRoleClient:()=>false,roleLabel:()=> 'Citizen',roleBrief:()=>({action:'Observe'}),closeSheet(){},hostToken:''});
+ vm.runInContext(code,c);
+ c.phaseBar=()=>'';c.playerList=()=>'';c.eventCards=()=>'';c.historyCards=()=>'';
+ c.showVictoryEffect=()=>true;c.updateRecruitmentClock=()=>{};
+ c.morningRoster=()=>'';c.seatSheet=(title,body)=>{c.sheet={title,body}};
+ return {c,game,app};
+}
+test('The challenge is private, excludes self and dead seats, and requires a fresh confirmation',async()=>{
+ const {c,game,app}=fixture();
+ game.players[3].alive=false;
+ c.renderDay();
+ assert.doesNotMatch(app.innerHTML,/المبارز|openDuelTargets|confirmDuel/);
+ assert.match(c.privateDayContent(),/openDuelTargets/);
+ assert.deepEqual([...c.duelTargetsContent().matchAll(/data-target="([^"]+)"/g)].map(x=>x[1]),['1','2']);
+ const sent=[];
+ c.playerAction=async (action,target)=>sent.push([action,target]);
+ c.openSeatPrivate=()=>{};
+ c.confirmDuel('3');assert.equal(c.sheet,undefined);
+ c.confirmDuel('2');assert.match(c.sheet.body,/&lt;Sami&gt;/);assert.equal(sent.length,0);
+ c.cancelSensitiveAction();await c.commitSensitiveAction();assert.equal(sent.length,0);
+ c.confirmDuel('2');await c.commitSensitiveAction();
+ assert.deepEqual(sent,[['challengeDuel','2']]);
+ c.confirmDuel('1');game.duel={ids:['0','2']};await c.commitSensitiveAction();
+ assert.equal(sent.length,1);
+ delete game.duel;
+ Object.assign(game.me,{duelUsed:true,canDuel:false,duelTarget:'2'});
+ assert.match(c.privateDayContent(),/&lt;Sami&gt;/);
+ assert.doesNotMatch(c.privateDayContent(),/openDuelTargets/);
+ game.me={...game.players[1],role:'citizen'};
+ assert.doesNotMatch(c.privateDayContent(),/المبارز|openDuelTargets|Sami/);
+});
+test('Defense turns are visible with the usual timer off, no reply requests or automatic ready controls',()=>{
+ const {c,game,app}=fixture('en');
+ game.enabledRoles.automatic_game=true;
+ game.duel={ids:['2','0']};
+ game.discussion={id:'d',duel:true,order:game.duel.ids,mode:'turns',cursor:0,turnStartedAt:Date.now(),seconds:30};
+ c.renderWithNotices(c.renderDay);
+ const html=app.innerHTML;
+ assert.match(html,/Duel · Speaking/);
+ assert.match(html,/&lt;Sami&gt;/);
+ assert.doesNotMatch(html,/requestDiscussionReply|discussion-replies|challenger/);
+ game.discussion.turnStartedAt-=31000;
+ assert.match(c.discussionPanel(false),/Defend yourself/);
+ game.enabledRoles.automatic_game=false;
+ game.me=undefined;
+ c.renderHostContent();
+ assert.match(app.innerHTML,/data-discussion-vote disabled/);
+ game.discussion.turnStartedAt-=31000;
+ c.renderHostContent();
+ assert.doesNotMatch(app.innerHTML,/data-discussion-vote disabled/);
+ assert.match(app.innerHTML,/Both defenses complete/);
+});
+test('Only bystanders vote, in the public duel order, without a skip button. Cancellation restores a normal ballot.',()=>{
+ const {c,game,app}=fixture('en');
+ game.phase='vote';game.duel={ids:['2','0']};
+ c.renderVote();assert.doesNotMatch(app.innerHTML,/castVote/);assert.match(app.innerHTML,/Only the other living players/);
+ game.me=game.players[1];c.playerId='1';
+ c.renderVote();
+ assert.deepEqual([...app.innerHTML.matchAll(/data-target="([^"]+)"/g)].map(x=>x[1]),['2','0']);
+ assert.equal(c.eligibleVoteCount(),2);
+ c.renderHostContent();
+ assert.match(app.innerHTML,/2 \/ 2/);
+ assert.doesNotMatch(app.innerHTML,/disabled/);
+ delete game.duel;delete game.voteEligibleCount;
+ c.renderVote();
+ assert.equal(c.eligibleVoteCount(),4);
+ assert.match(app.innerHTML,/data-target="SKIP"/);
+ assert.match(app.innerHTML,/data-target="3"/);
+});
+test('A tied duel result names both competitors even if neither received a vote',()=>{
+ const {c,game}=fixture('en');
+ game.phase='night';game.voteSummary={phase:'vote',round:1,duel:{ids:['0','2']},abstained:2,counts:[]};
+ const result=c.voteSummaryCard(true);
+ assert.match(result,/Ali/);assert.match(result,/&lt;Sami&gt;/);assert.match(result,/Tie/);
+});

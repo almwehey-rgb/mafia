@@ -2,7 +2,8 @@ async function reconcileDeparture(room:any,players:any[]) {
   if(!room.enabled_roles?.departure_pending)return false;
   requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
   const settings={...room.enabled_roles};delete settings.departure_pending;
-  await persist(db.from('mafia_rooms').update({enabled_roles:settings}).eq('code',room.code));
+  const duelPatch = await cancelDepartedDuel(room,players,settings);
+  await persist(db.from('mafia_rooms').update({enabled_roles:settings,...duelPatch}).eq('code',room.code));
   if(!['lobby','finished'].includes(room.phase)){
     await promoteMafia(room.code);await checkWin(room.code);
   }

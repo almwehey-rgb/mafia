@@ -40,7 +40,7 @@ async function handleRequest(request:Request) {
     // additionally check this value again under the database room lock.
     const generationFree = ["state","adminState","messages","spectatorState","join","joinSpectator","claimSeat","redeemAdminInvite","moderationLog","listSnapshots","systemStatus","leave"];
     if (!generationFree.includes(action) && (!Number.isSafeInteger(body.lifecycleVersion) || body.lifecycleVersion !== (room.lifecycle_version || 0))) return out({error:"STALE_GAME"},409);
-    if(['resolveNight','resolveVote','beginNight','startVote','advanceVerdict','lastShot','expelPlayer','endGame','transferHost','electMafiaLeader','offerRecruitment','answerRecruitment'].includes(action) || (enabledRoles(room.enabled_roles).mafia_recruitment&&['act','togglePause'].includes(action))) {
+    if(['resolveNight','resolveVote','beginNight','startVote','advanceVerdict','lastShot','expelPlayer','endGame','transferHost','electMafiaLeader','offerRecruitment','answerRecruitment','challengeDuel'].includes(action) || (enabledRoles(room.enabled_roles).mafia_recruitment&&['act','togglePause'].includes(action))) {
       requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
     }
     let authenticatedSpectator:any=null;
@@ -57,7 +57,7 @@ async function handleRequest(request:Request) {
     if (["createAdminInvite", "revokeAdminAccess"].includes(action)) return await routeCreateAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "redeemAdminInvite") return await routeRedeemAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "adminState") return await routeAdminState({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
-    if (room.enabled_roles?.pending_shot && room.phase !== "finished" && ["act","offerRecruitment","answerRecruitment","vote","resolveVote","resolveNight","startVote","startDiscussion","requestDiscussionReply","passDiscussion","finishDiscussion","advanceVerdict","togglePause","jail","lawyerProtect"].includes(action)) return out({ error: "WAITING_LAST_SHOT" }, 409);
+    if (room.enabled_roles?.pending_shot && room.phase !== "finished" && ["act","offerRecruitment","answerRecruitment","vote","resolveVote","resolveNight","startVote","startDiscussion","requestDiscussionReply","challengeDuel","passDiscussion","finishDiscussion","advanceVerdict","togglePause","jail","lawyerProtect"].includes(action)) return out({ error: "WAITING_LAST_SHOT" }, 409);
     if (action === "persuasionVote") return await castPersuasion(room,players,me,body);
     if (action === "lastShot") return await routeLastShot({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
 
@@ -107,7 +107,7 @@ async function handleRequest(request:Request) {
     if (action === "electMafiaLeader") return await routeElectMafiaLeader({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "acknowledgeRole") return await routeAcknowledgeRole({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if(action==='readyPhase'){
-      if(!room.enabled_roles?.automatic_game||!me?.alive||!['day','trial'].includes(room.phase)||(room.phase==='trial'&&me.id!==room.accused_player))return out({error:'INVALID_ACTION'},409);
+      if(publicDuel(room)||!room.enabled_roles?.automatic_game||!me?.alive||!['day','trial'].includes(room.phase)||(room.phase==='trial'&&me.id!==room.accused_player))return out({error:'INVALID_ACTION'},409);
       await patchRoleState(code,me,{phaseReady:`${room.round}:${room.phase}`});
       ({room,players}=await load(code));return out(publicView(room,players,me.id,host));
     }
@@ -128,6 +128,7 @@ async function handleRequest(request:Request) {
     if (action === 'requestDiscussionReply') return await routeRequestDiscussionReply({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "controlDiscussion") return await routeControlDiscussion({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "passDiscussion" || action === "finishDiscussion") return await routePassDiscussion({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
+    if (action === "challengeDuel") return await routeChallengeDuel({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "startVote") return await routeStartVote({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "advanceVerdict") return await routeAdvanceVerdict({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "vote") return await routeVote({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});

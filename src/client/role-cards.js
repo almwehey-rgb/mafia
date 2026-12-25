@@ -45,6 +45,30 @@ function retryRoleArt(img){
  delete img.dataset.full;
  img.src=fallback;
 }
+// The Duelist is a private extra card. It never enters the main role list or count.
+function duelistCardButton(personal=true){
+ const t=discussionText;
+ const label=personal&&game.me.duelUsed?t('المبارز · استُخدمت','Duelist · Used'):t('المبارز · قدرة إضافية','Duelist · Bonus');
+ return `<button type="button" class="duelist-bonus" aria-haspopup="dialog" onclick="showDuelistCard(${personal})" data-no-translate>
+   <img src="${roleCardAsset('duelist',true)}" alt="" width="24" height="36">
+   <span>${label}</span><span aria-hidden="true">${t('‹','›')}</span>
+ </button>`;
+}
+function showDuelistCard(personal){
+ if(personal){
+   if(!game?.me?.alive||!game.me.duelist||(!roleAcknowledged()&&disclosedCard!==cardAssignment()))return;
+ }else if(cardsUseKidsMode())return;
+ const t=discussionText;
+ const status=personal?(game.me.duelUsed?t('استُخدمت قدرتك','Bonus used'):t('لك مبارزة واحدة','One duel available')):t('من ٣ لاعبين فأكثر','3 or more players');
+ const ability=personal?t('بطاقتك الأساسية وفريقك ما يتغيرون بالمبارزة. القدرة تظل معاك حتى لو تبدّل دورك.','The duel leaves your role and team unchanged. You keep the bonus even if your role changes.'):t('تُسحب للاعب بشري واحد عشوائيًا من الشعب أو المافيا فوق دوره الأساسي.','One randomly chosen Village or Mafia player gets this bonus alongside their main card. Bots and independents cannot receive it.');
+ const use=personal?t('بالنهار افتح «معلوماتي الخاصة» واختر خصمك قبل التصويت. تظهر أسماؤكم بدون إعلان من طلب المبارزة.','By day, open “My private info” and choose an opponent before voting. Both names appear without revealing who challenged whom.'):t('مرة بالقيم يختار المبارز خصمًا بالنهار. يشوف الكل الاسمين بدون ما يعرفون من طلب المبارزة.','Once per match, the holder secretly picks an opponent by day. Everyone sees the pair, but the challenger stays anonymous.');
+ const ballot=t('لكل طرف ٣٠ ثانية للدفاع، وباقي اللاعبين يصوّتون لإخراج أحدهما. إذا تعادلوا ما يطلع أحد. حماية المحامي تسري.','Each gets 30 seconds to speak. The other players vote one out. A tie eliminates neither. Lawyer protection applies.');
+ const body=`<div class="duelist-details" data-no-translate>
+   <img src="${roleCardAsset('duelist')}" alt="${t('بطاقة المبارز','Duelist card')}" width="512" height="768" onerror="this.onerror=null;this.src='${roleCardAsset('duelist',true)}'">
+   <div><strong>${status}</strong><p>${ability}</p>${personal&&game.me.duelUsed?'':'<p>'+use+'</p>'}<p>${ballot}</p></div>
+ </div>`;
+ (personal?seatSheet:openSheet)(t('المبارز · قدرة إضافية','Duelist · Bonus ability'),body);
+}
 function interactiveRoleCard(role, {personal=false, compact=false, image='', open=false, review=false, count=0}={}) {
  if(review)open=reviewCardViews.get(role)===true;
  const label=escapeHtml(roleLabel(role));
@@ -63,7 +87,8 @@ function interactiveRoleCard(role, {personal=false, compact=false, image='', ope
  const identity=`<header class="role-identity"><h2>${escapeHtml(title)}</h2><span>${escapeHtml(detailedRoleRules[role]?.[0]||'')}</span>${review?`<span class="review-role-count" data-no-translate aria-label="${discussionText('عدد اللاعبين','Player count')}">× ${count}</span>`:''}</header>`;
  const {timing,action,win}=roleBrief(role,personal);
  const brief=`<div class="personal-card-properties role-brief"><div class="brief-portrait" style="background-image:url('${roleCardAsset(role,!kids,kids)}')"></div><div class="brief-identity"><strong>${escapeHtml(title.replace(/^[^\p{L}]+/u,''))}</strong><span>${escapeHtml(kids&&mafiaRoleClient(role)?'الفريق الغامض':teamName)}</span></div><div class="brief-action"><b>${escapeHtml(timing)}</b><span>${escapeHtml(action)}</span></div><div class="brief-win"><b>الفوز</b><span>${escapeHtml(win)}</span></div></div>`;
- const guide=`<button type="button" class="brief-guide" aria-haspopup="dialog" onclick="showRoleGuide('${role}',${personal})">التفاصيل</button>`;
+ const details=`<button type="button" class="brief-guide" aria-haspopup="dialog" onclick="showRoleGuide('${role}',${personal})">التفاصيل</button>`;
+ const guide=personal&&game.me?.duelist?`<div class="duelist-actions">${duelistCardButton()}${details}</div>`:details;
  const article=`<article class="role-reader turning-role ${kids?'kids-role-card':''} ${personal?'personal-role-card':''} ${compact?'compact':''}" ${review?`data-review-role="${role}"`:''} data-view="${open?'details':'image'}" style="--role-art:none" role="button" tabindex="0" aria-label="${label}، اضغط لقلب الكرت" aria-pressed="${open}" onclick="selectRoleView(this,this.dataset.view!=='details')" onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();selectRoleView(this,this.dataset.view!=='details')}"><div class="role-turn-inner"><div class="role-image-view" aria-hidden="${open}"><img src="${preview}" ${preview===image?'':`data-full="${image}"`} alt="${label}" width="512" height="768" loading="${reveal?'eager':'lazy'}" fetchpriority="${reveal?'high':'auto'}" decoding="async" onload="roleArtReady(this)" onerror="retryRoleArt(this)"><span class="role-art-label" aria-hidden="true">${escapeHtml(title)}</span>${teamCapsule}${personal?'':'<span class="role-turn-hint">اضغط الكرت لقراءة الدور ↻</span>'}</div><div class="role-details-view" aria-hidden="${!open}">${brief}</div></div></article>${guide}`;
  return `<section class="role-presentation ${review?'review-role-presentation':''}">${personal?article+team:identity+team+article}</section>`;
 }
@@ -78,7 +103,7 @@ function mountHomeCharacters() {
  homeGalleryObserver.observe(gallery);
 }
 let homeCardIndex=0, homeCardPointer=null, homeCardWheelAt=0;
-const homeCardRoles=['mafia_boss','detective','mafia','citizen','framed_citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
+const homeCardRoles=['mafia_boss','detective','mafia','duelist','citizen','framed_citizen','jailer','lawyer','vigilante','revealer','witch','cupid','escort','serial_killer','jester','doctor'];
 function homeCardOffset(index,position){
  const count=homeCardRoles.length;
  return ((index-position+count*1.5)%count+count)%count-count/2;
@@ -132,5 +157,5 @@ function previewHomeRole(role){openSheet('شرح الشخصية',interactiveRole
 function showGuide() {
   setRoomTag('📖');
   const roles = (cardsUseKidsMode()?[...kidsCardRoles]:Object.keys(roleNames)).map(key => interactiveRoleCard(key)).join('');
-  $('#app').innerHTML = `<div class="card"><div class="toolbar"><h1>📖 الأدوار والقواعد</h1><button class="btn" onclick="home()">رجوع</button></div><div class="role-gallery">${roles}</div><div class="status">🌙 ليل: القدرات السرية · ☀️ نهار: نقاش وتصويت · 🏆 القرية تفوز بإخراج المافيا، والمافيا تفوز عند مساواة بقية الأحياء.</div></div>`;
+  $('#app').innerHTML = `<div class="card"><div class="toolbar"><h1>📖 الأدوار والقواعد</h1><button class="btn" onclick="home()">رجوع</button></div>${cardsUseKidsMode()?'':duelistCardButton(false)}<div class="role-gallery">${roles}</div><div class="status">🌙 ليل: القدرات السرية · ☀️ نهار: نقاش وتصويت · 🏆 القرية تفوز بإخراج المافيا، والمافيا تفوز عند مساواة بقية الأحياء.</div></div>`;
 }

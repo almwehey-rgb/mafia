@@ -52,6 +52,7 @@ async function routeWarnPlayer(context:RoomRouteContext) {
           else roomPatch.phase = "night";
           await persist(db.from("mafia_players").update({ vote_target: null, action_target: null }).eq("room_code", code));
         }
+        Object.assign(roomPatch, await cancelDepartedDuel(room, players, settings));
         const updated = await db.from("mafia_rooms").update(roomPatch).eq("code", code);
         if (updated.error) throw updated.error;
         await promoteMafia(code);

@@ -1,0 +1,46 @@
+/* The secondary card uses the existing control row, preserving the reveal height. */
+.duelist-actions,.duelist-setting,.duelist-bonus{
+  display:flex;align-items:center;justify-content:center;gap:8px;min-width:0
+}
+.duelist-actions{grid-row:2;width:100%;min-height:44px}
+.seat-card-view .duelist-actions{margin-block-start:6px}
+body .role-presentation .turning-role[data-view=details]+.duelist-actions .brief-guide{
+  display:block;margin:0;height:44px;padding:4px 10px;cursor:pointer;line-height:1.3;
+  font:600 14px Alexandria,system-ui,sans-serif;color:var(--desk-gold);background:var(--desk-soft);
+  border:1px solid var(--desk-line);border-radius:12px
+}
+.duelist-setting>button:first-child{
+  width:44px;min-height:44px;flex:none;border:0;padding:0;cursor:pointer;background:none
+}
+.duelist-setting .studio-switch{min-width:0;flex:1}
+.duelist-setting img,.duelist-bonus img{display:block;object-fit:contain;border-radius:4px;flex:none}
+.duelist-setting img{margin:auto}
+.duelist-bonus{
+  cursor:pointer;border:1px solid var(--desk-gold);border-radius:12px;background:var(--desk-soft);
+  color:var(--desk-gold);font:600 14px/1.3 Alexandria,system-ui,sans-serif;padding:3px 9px;min-height:44px
+}
+.duelist-bonus span:last-child{font-size:22px}
+.duelist-bonus:focus-visible,.duelist-setting button:focus-visible{outline:2px solid var(--desk-gold);outline-offset:2px}
+body .game-sheet .sheet-card:has(.duelist-details){
+  padding:14px!important;max-height:94dvh;width:min(100%,730px);color:var(--desk-ink);
+  background:var(--desk-panel);border-color:var(--desk-line)
+}
+body .game-sheet .sheet-card:has(.duelist-details) .toolbar{margin:0 0 8px}
+body .game-sheet .sheet-card:has(.duelist-details) h2{margin:0;font-size:18px!important}
+.duelist-details{
+  display:grid;grid-template-columns:minmax(0,2fr) minmax(0,3fr);align-items:center;
+  gap:18px;text-align:start
+}
+.duelist-details img{display:block;margin:auto;width:100%;max-height:62dvh;height:auto;object-fit:contain}
+body .duelist-details strong{font-size:16px;color:var(--desk-gold)!important}
+body .duelist-details p{margin:8px 0 0!important;font-size:15px!important;line-height:1.6!important;color:var(--desk-ink)!important}
+@media(max-width:535px){
+  .duelist-details{grid-template-columns:1fr;gap:10px}
+  .duelist-details img{max-height:39dvh}
+}
+@media(max-height:500px),(max-width:355px){
+  .duelist-actions,.duelist-setting,.duelist-bonus{gap:5px}
+  .duelist-bonus{font-size:12px;padding-inline:5px}
+  .duelist-details{gap:9px}
+  body .duelist-details p{font-size:14px!important;line-height:1.45!important;margin-top:5px!important}
+}

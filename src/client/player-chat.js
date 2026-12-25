@@ -270,6 +270,11 @@ function investigationPanel(){
 function privateDayContent(){
   const me=game.me,t=discussionText,role=me.role;
   let info=investigationPanel();
+  if(game.phase==='day'&&me.duelist&&!game.duel){
+    if(me.canDuel)info='<button type="button" class="btn gold wide" aria-haspopup="dialog" onclick="openDuelTargets()">'+t('⚔️ المبارز · اختر خصمك','⚔️ Duelist · Choose an opponent')+'</button>'+info;
+    else if(me.duelTarget)info='<p role="status">'+t('⚔️ خصمك عند انتهاء النقاش · ','⚔️ Your opponent after discussion · ')+'<bdi>'+escapeHtml(nameOf(me.duelTarget))+'</bdi></p>'+info;
+    else if(me.duelUsed)info='<p>'+t('استُخدمت فرصة المبارزة','Duel used')+'</p>'+info;
+  }
   const swap=me.roleSwapNotice;
   if(swap?.round===game.round)info+='<p>'+ (swap.success?t('تم تبديل بطاقتك','Card swapped'):t('لم يتم التبديل. استُهلكت المحاولة.','Swap failed. Attempt used.'))+'</p>';
   if(me.inheritedRole)info+='<p>'+ (me.roleAbilityReady?t('انتقلت لك البطاقة بقدراتها المتبقية','You inherited the remaining abilities'):t('تبدأ قدرتك الليلة التالية بعد التأكيد','Available next night after confirmation'))+'</p>';
@@ -321,16 +326,25 @@ function renderDay() {
 }
 function renderVote() {
   const me = game.me;
-  const targets = alivePlayers().filter((player) => player.id !== playerId);
+  const duel=game.phase==='vote'&&game.duel?.ids;
+  if(duel&&duel.includes(me.id)){
+    $('#app').innerHTML=phaseBar()+`<section class="card hero" data-no-translate>
+      <div class="role-title">${discussionText('⚔️ تصويت المبارزة','⚔️ Duel vote')}</div>
+      <h2>${duelMatchup()}</h2>
+      <p>${discussionText('أنت طرف بالمبارزة. التصويت لبقية الأحياء فقط، والتعادل يبقيكم الاثنين.','You are in this duel. Only the other living players vote. Both of you stay on a tie.')}</p>
+    </section>`;
+    return;
+  }
+  const targets = duel?duel.map(id=>game.players.find(p=>p.alive&&p.id===id)).filter(Boolean):alivePlayers().filter((player) => player.id !== playerId);
   const nomination=game.phase==='nomination';
   const skip=me.voteTarget==='SKIP',target=game.players.find(p=>p.id===me.voteTarget);
-  const title=nomination?discussionText('ترشيح متهم','Nominate'):game.enabledRoles?.public_voting?discussionText('تصويت علني','Public vote'):discussionText('تصويت سري','Secret vote');
-  const prompt=nomination?discussionText('من تريد محاكمته؟','Who should stand trial?'):discussionText('اختر لاعبًا للاستبعاد','Choose a player to eliminate');
+  const title=(duel?discussionText('⚔️ مبارزة · ','⚔️ Duel · '):'')+(nomination?discussionText('ترشيح متهم','Nominate'):game.enabledRoles?.public_voting?discussionText('تصويت علني','Public vote'):discussionText('تصويت سري','Secret vote'));
+  const prompt=duel?discussionText('اختر من تستبعد. بالتعادل يبقون الاثنين.','Vote one out. Both stay on a tie.'):nomination?discussionText('من تريد محاكمته؟','Who should stand trial?'):discussionText('اختر لاعبًا للاستبعاد','Choose a player to eliminate');
   const current=skip?discussionText('امتنعت عن التصويت','Abstained'):target?escapeHtml(target.name):discussionText('تم تسجيل صوتك','Vote recorded');
   $('#app').innerHTML = `${phaseBar()}<div class="card seat-ballot" data-choice="vote">
     <div class="ballot-head" data-no-translate>
       <div><strong>${title}</strong><div class="seat-receipt">${me.voted?'✓ '+current+' · '+discussionText('تقدر تغيّر صوتك','Change vote'):prompt}</div></div>
-      ${game.enabledRoles?.allow_no_vote?`<button class="pick skip" aria-pressed="${skip}" data-target="SKIP" onclick="castVote('SKIP')">${discussionText('امتناع','Abstain')}</button>`:''}
+      ${!duel&&game.enabledRoles?.allow_no_vote?`<button class="pick skip" aria-pressed="${skip}" data-target="SKIP" onclick="castVote('SKIP')">${discussionText('امتناع','Abstain')}</button>`:''}
     </div>
     <div class="seat-grid">${choiceButtons(targets,'castVote',{selected:me.voteTarget})}</div></div>`;
 
@@ -338,7 +352,7 @@ function renderVote() {
 
 let actionFeedback = null;
 let playerActionPending = false;
-function actionContext(){return [game?.code,game?.matchId,game?.round,game?.phase,playerId].join(':');}
+function actionContext(){return [game?.code,game?.matchId,game?.round,game?.phase,playerId,...(game?.duel?.ids||[])].join(':');}
 function paintActionFeedback(){
   document.getElementById('actionFeedback')?.remove();
   if(!actionFeedback || actionFeedback.context!==actionContext())return;

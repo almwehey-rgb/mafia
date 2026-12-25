@@ -86,7 +86,10 @@ async function routeStartDiscussion(context:RoomRouteContext) {
       const opening = shuffleSpeakerIds(priority.map(p => p.id));
       const openingIds = new Set(opening);
       const remaining = speakers.map(p => p.id).filter(id => !openingIds.has(id));
-      const previous = room.enabled_roles?.discussion_state;
+      const prior = room.enabled_roles?.discussion_state;
+      const previous = prior?.duel
+        ? {round:prior.round, mode:'turns', order:room.enabled_roles?.duel_state?.regularOrder || []}
+        : prior;
       const compare = settings.discussion_mode === "turns" && previous?.round === room.round - 1;
       const discussionOrder = [...opening, ...drawRegularSpeakers(remaining, compare ? previous : undefined)];
       // Public claimants get one closing reply each, after every regular turn.
@@ -116,6 +119,7 @@ async function routeRequestDiscussionReply(context:RoomRouteContext) {
   const {body, code, room, players, me, host} = context;
   if (!me?.alive || me.is_bot) return out({error:'UNAUTHORIZED'},403);
   const view = discussionView(room);
+  if (view.duel) return out({error:'REPLIES_CLOSED'},409);
   if (room.phase !== 'day' || view.mode !== 'turns' || view.status !== 'active') return out({error:'INVALID_ACTION'},409);
   const saved = room.enabled_roles.discussion_state;
   if (body.discussionId !== saved.id) return out({error:'STALE_TURN'},409);

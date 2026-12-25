@@ -23,12 +23,13 @@ function startPolling(host) {
       if(!current())return;
       $('#reconnect').classList.remove('show');
       const previousPhase = game?.phase;
+      const duelStarted=next.phase==='day'&&next.duel&&!game?.duel;
       const previousChatKey=chatReadKey();
       const changed = renderStateKey(next) !== renderStateKey(game);
       if (host && next.canControl === false) { host=false;hostToken='';saveSession(false); }
       game = next;
       if(previousChatKey!==chatReadKey()){unreadChat=false;if(document.querySelector('.chat-list'))closeSheet();}
-      if (previousPhase && previousPhase !== next.phase) signalPhase();
+      if (previousPhase && (previousPhase !== next.phase||duelStarted)) signalPhase();
       if (document.querySelector('.chat-list') && !chatAllowed()) closeSheet();
       if (host) rememberEvent();
       if(!game.me?.isHost)delegatedHostMode=false;

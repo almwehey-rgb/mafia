@@ -84,7 +84,7 @@ type RoomRouteContext = RouteContext & {code:string;room:any;players:any[];me:an
 const REQUEST_ACTIONS=["persuasionVote","acknowledgeRole","act","addBot","adminState","advanceVerdict","beginNight","claimSeat","controlDiscussion","create","createAdminInvite","createReplacement","electMafiaLeader","endGame","expelPlayer","finishDiscussion","health","hostLogin","hostLogout","hostPreferences","id","jail","join","joinSpectator","kick","lastShot","lawyerProtect","leaderboard","leave","listSnapshots","messages","moderationLog","mute","ok","operationsStatus","passDiscussion","requestDiscussionReply","profile","recoverProfile","redeemAdminInvite","report","resolveNight","resolveVote","restart","restoreSnapshot","returnToLobby","revokeAdminAccess","saveWill","sendMessage","setDiscussionClaim","spectatorState","start","startDiscussion","startVote","state","systemStatus","togglePause","transferHost","vote","warnPlayer","operationsStatus"];
 REQUEST_ACTIONS.push('hostCodes');
 REQUEST_ACTIONS.push('readyPhase','readNotices');
-REQUEST_ACTIONS.push('offerRecruitment','answerRecruitment');
+REQUEST_ACTIONS.push('offerRecruitment','answerRecruitment','challengeDuel');
 // Allowlisted operational fields only. Never record headers, request bodies,
 // credentials, player names, role assignments or action targets.
 const requestTotals={requests:0,failed:0,slow:0};
@@ -182,7 +182,7 @@ const shuffle = <T>(items: T[]) => { for (let i = items.length - 1; i > 0; i--) 
 const mafiaRole = (role: string | null) => role === "mafia" || role === "mafia_boss";
 const selected = (player: any) => String(player.action_target || "").split(",").filter(Boolean);
 const results = (player: any) => { try { return JSON.parse(player.investigation_result || "[]"); } catch { return []; } };
-const defaultEnabledRoles = { doctor: true, detective: true, lawyer: true, jailer: true, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, escort: false, framed_citizen: false, tracker: false, survivor: false, judge: false, switcher: false, godfather_innocent: true, mafia_kill_start_round: 2, mafia_kill_mode: "always", mafia_kill_enabled: true, mafia_no_repeat: false, doctor_no_repeat: true, reveal_dead_roles: false, allow_no_vote: true, public_voting: false, full_trial: true, kids_mode: false, paused_phase: null };
+const defaultEnabledRoles = { doctor: true, detective: true, lawyer: true, jailer: true, vigilante: false, witch: false, serial_killer: false, jester: false, cupid: false, escort: false, framed_citizen: false, tracker: false, survivor: false, judge: false, switcher: false, duelist: true, godfather_innocent: true, mafia_kill_start_round: 2, mafia_kill_mode: "always", mafia_kill_enabled: true, mafia_no_repeat: false, doctor_no_repeat: true, reveal_dead_roles: false, allow_no_vote: true, public_voting: false, full_trial: true, kids_mode: false, paused_phase: null };
 const enabledRoles = (value: any) => {
   const legacyRound = value?.mafia_kill_mode === "disabled" || value?.mafia_kill_enabled === false ? 0 : value?.mafia_kill_mode === "after_first" ? 2 : 1;
   let mafiaKillStartRound = Number.isFinite(+value?.mafia_kill_start_round) ? Math.max(0, Math.min(10, Math.round(+value.mafia_kill_start_round))) : legacyRound;
@@ -204,6 +204,7 @@ const enabledRoles = (value: any) => {
   survivor: value?.survivor === true,
   judge: value?.judge === true,
   switcher: value?.switcher === true,
+  duelist: value?.duelist !== false && value?.kids_mode !== true,
   godfather_innocent: value?.godfather_innocent !== false,
   mafia_kill_start_round: mafiaKillStartRound,
   mafia_kill_mode: mafiaKillStartRound === 0 ? "disabled" : mafiaKillStartRound === 1 ? "always" : mafiaKillStartRound === 2 ? "after_first" : "scheduled",
@@ -291,9 +292,9 @@ function discussionTiming(saved, at) {
 }
 function discussionView(room: any, now = Date.now()) {
   const settings = enabledRoles(room.enabled_roles);
-  if(settings.automatic_game)return {status:'off',complete:true};
   const saved = room.enabled_roles?.discussion_state;
-  if (settings.discussion_mode === "off") return { status: "off", complete: true };
+  const duel = saved?.duel && saved.round === room.round && publicDuel(room);
+  if (!duel && (settings.automatic_game || settings.discussion_mode === "off")) return { status: "off", complete: true };
   if (!saved || saved.round !== room.round) return { status: "waiting", complete: false, mode: settings.discussion_mode };
   const at = saved.pausedAt || now;
   const { index, currentTurnStartedAt, deadline, turnKind } = discussionTiming(saved, at);
@@ -428,8 +429,9 @@ function botRepliesForPublicMessage(room:any, players:any[], author:any, content
 
 async function botVotes(room: any, players: any[], verdict = false) {
   const alive = players.filter((x) => x.alive);
-  for (const bot of alive.filter((x) => x.is_bot && !x.vote_target && (!verdict || x.id !== room.accused_player))) {
-    const candidates = alive.filter((x) => x.id !== bot.id);
+  const duel = publicDuel(room);
+  for (const bot of alive.filter((x) => x.is_bot && !duel?.ids.includes(x.id) && !x.vote_target && (!verdict || x.id !== room.accused_player))) {
+    const candidates = alive.filter((x) => x.id !== bot.id && (!duel || duel.ids.includes(x.id)));
     const nonMafia = candidates.filter((x) => !mafiaRole(x.role));
     const state=roleState(bot), suspicion=state.botMemory?.suspicion||{};
     const ranked=[...(mafiaRole(bot.role)?nonMafia:candidates)].sort((a,b)=>(Number(suspicion[b.id]||0)-Number(suspicion[a.id]||0)));
@@ -796,6 +798,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     phaseClock: { startedAt: new Date(room.phase_started_at).getTime(), pausedAt: room.enabled_roles?.pending_shot && room.phase !== "finished" ? (room.enabled_roles.pending_shot.startedAt || new Date(room.phase_started_at).getTime()) : room.phase_paused_at ? new Date(room.phase_paused_at).getTime() : null, seconds: phaseSeconds(room) },
     serverTime: now,
     discussion: discussionView(room, now),
+    duel: publicDuel(room),
     mafiaCount: room.mafia_count, detectiveCount: room.detective_count,
     detectiveQuestions: detectiveQuestionCount(room.detective_questions), jailerExecutions: room.jailer_executions,
     enabledRoles: { ...settings, mafia_kill_enabled: mafiaKillEnabledForRound(room) },
@@ -820,6 +823,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     me: me ? !me.alive ? { id: me.id, name: me.name, alive: false, role: me.role, isHost: host && room.host_player_id === me.id && room.enabled_roles?.controller_spectator === true } : {
       id: me.id, name: me.name, alive: me.alive, role: me.role,
       isHost: room.host_player_id === me.id,
+      ...privateDuelistView(room, players, me),
       warnings: roleState(me).warnings || [],
       discussionRepliesLeft: Math.max(0, 2 - (room.enabled_roles?.discussion_reply_usage?.[me.id] || 0)),
       promotedBoss: me.role === "mafia_boss" && roleState(me).promotedBoss === true,
@@ -872,7 +876,8 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     nightResolutionBlocked: host ? recruitmentWaiting(room) : undefined,
     lawyerReady: host ? !lawyer || Boolean(lawyer.action_target) : undefined,
     jailerReady: host ? !jailer || Boolean(room.jailed_player) : undefined,
-    voteCount: players.filter((x) => x.alive && x.vote_target).length,
+    voteCount: eligibleVoters(room, players).filter(x => x.vote_target).length,
+    voteEligibleCount: votingActive ? eligibleVoters(room, players).length : undefined,
     roleReadyCount: players.filter((x) => roleState(x).ack === true).length,
   };
 }
@@ -947,12 +952,14 @@ async function autoAdvanceSolo(code:string, room:any, players:any[]) {
   }
   if (room.phase === 'day') {
     const discussion=discussionView(room);
+    if (currentDuel(room) && discussion.complete && !requestDatabase.getStore()!.plan)
+      requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
     if (!room.enabled_roles?.discussion_state || discussion.round !== room.round) await routeStartDiscussion({...base,action:'startDiscussion'});
     ({room,players}=await load(code));
-    if (discussionView(room).complete) { await botDayActions(room,players); ({room,players}=await load(code)); await routeStartVote({...base,action:'startVote',room,players}); }
+    if (discussionView(room).complete) { if (!publicDuel(room)) await botDayActions(room,players); ({room,players}=await load(code)); await routeStartVote({...base,action:'startVote',room,players}); }
   }
   if (room.phase === 'nomination' || room.phase === 'vote' || room.phase === 'verdict') {
-    const required=room.phase==='verdict'?players.filter((p:any)=>p.alive&&p.id!==room.accused_player):players.filter((p:any)=>p.alive);
+    const required=eligibleVoters(room,players);
     if (required.every((p:any)=>p.vote_target)) await routeResolveVote({...base,action:'resolveVote',room,players});
     else if (room.phase==='trial') await routeAdvanceVerdict({...base,action:'advanceVerdict',room,players});
   }
@@ -973,18 +980,19 @@ async function autoAdvanceMatch(code:string,room:any,players:any[]) {
   if(room.phase==='reveal'&&players.length&&players.every(p=>roleState(p).ack===true))action='beginNight';
   if(room.phase==='night'&&!recruitmentWaiting(room)&&(publicView(room,players,undefined,true).nightReady||expired))action='resolveNight';
   if(['vote','nomination','verdict'].includes(room.phase)){
-    const required=alive.filter(p=>room.phase!=='verdict'||p.id!==room.accused_player);
+    const required=eligibleVoters(room,players);
     if(required.every(p=>p.vote_target)||expired)action='resolveVote';
   }
   if(room.phase==='trial'&&(roleState(players.find(p=>p.id===room.accused_player)).phaseReady===key||players.find(p=>p.id===room.accused_player)?.is_bot||expired))action='advanceVerdict';
   if(room.phase==='day'){
     const ready=alive.every(p=>p.is_bot||roleState(p).phaseReady===key);
     const abilities=alive.every(p=>p.role==='lawyer'&&roleAbilityReady(room,p)?Boolean(p.action_target)||p.is_bot:canPrepareJail(room,p)?Boolean(room.jailed_player)||p.is_bot:true);
-    if((ready&&abilities)||expired)action='startVote';
+    // Ready flags and timeouts from the previous day segment must not skip either defense.
+    if(publicDuel(room) ? discussionView(room).complete : (ready&&abilities)||expired)action='startVote';
   }
   if(!action)return {room,players};
   if(!requestDatabase.getStore()!.plan)requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
-  if(action==='startVote'){await botDayActions(room,players);({room,players}=await load(code));}
+  if(action==='startVote'&&!publicDuel(room)){await botDayActions(room,players);({room,players}=await load(code));}
   const context:any={body:{code},action,ip:'automatic-game',now:Date.now(),started:Date.now(),code,room,players,me:null,host:true,authenticatedSpectator:null};
   const handlers:any={beginNight:routeBeginNight,resolveNight:routeResolveNight,startVote:routeStartVote,resolveVote:routeResolveVote,advanceVerdict:routeAdvanceVerdict};
   const response=await handlers[action](context);
@@ -1442,6 +1450,7 @@ async function routeStart(context:RoomRouteContext) {
       const totalRoles = mafiaCount + fixed + detectiveCount;
       if (totalRoles > players.length) return out({ error: "TOO_MANY_ROLES" }, 400);
       const roles = shuffle(["mafia_boss", ...Array(Math.max(0, mafiaCount - 1)).fill("mafia"), ...Array(doctor).fill("doctor"), ...Array(lawyer).fill("lawyer"), ...Array(jailer).fill("jailer"), ...Array(vigilante).fill("vigilante"), ...Array(witch).fill("witch"), ...Array(serialKiller).fill("serial_killer"), ...Array(jester).fill("jester"), ...Array(cupid).fill("cupid"), ...Array(escort).fill("escort"), ...Array(revealer).fill("revealer"), ...Array(tracker).fill("tracker"), ...Array(survivor).fill("survivor"), ...Array(judge).fill("judge"), ...Array(switcher).fill("switcher"), ...Array(detectiveCount).fill("detective"), ...Array(framedCitizen).fill("framed_citizen"), ...Array(players.length - totalRoles).fill("citizen")]);
+      dealDuelist(selectedRoles, players, roles);
       (selectedRoles as any).match_review = {};
       (selectedRoles as any).leader_election = null;
       const assignments = players.map((player, i) => {
@@ -1536,6 +1545,7 @@ async function routeWarnPlayer(context:RoomRouteContext) {
           else roomPatch.phase = "night";
           await persist(db.from("mafia_players").update({ vote_target: null, action_target: null }).eq("room_code", code));
         }
+        Object.assign(roomPatch, await cancelDepartedDuel(room, players, settings));
         const updated = await db.from("mafia_rooms").update(roomPatch).eq("code", code);
         if (updated.error) throw updated.error;
         await promoteMafia(code);
@@ -2325,7 +2335,10 @@ async function routeStartDiscussion(context:RoomRouteContext) {
       const opening = shuffleSpeakerIds(priority.map(p => p.id));
       const openingIds = new Set(opening);
       const remaining = speakers.map(p => p.id).filter(id => !openingIds.has(id));
-      const previous = room.enabled_roles?.discussion_state;
+      const prior = room.enabled_roles?.discussion_state;
+      const previous = prior?.duel
+        ? {round:prior.round, mode:'turns', order:room.enabled_roles?.duel_state?.regularOrder || []}
+        : prior;
       const compare = settings.discussion_mode === "turns" && previous?.round === room.round - 1;
       const discussionOrder = [...opening, ...drawRegularSpeakers(remaining, compare ? previous : undefined)];
       // Public claimants get one closing reply each, after every regular turn.
@@ -2355,6 +2368,7 @@ async function routeRequestDiscussionReply(context:RoomRouteContext) {
   const {body, code, room, players, me, host} = context;
   if (!me?.alive || me.is_bot) return out({error:'UNAUTHORIZED'},403);
   const view = discussionView(room);
+  if (view.duel) return out({error:'REPLIES_CLOSED'},409);
   if (room.phase !== 'day' || view.mode !== 'turns' || view.status !== 'active') return out({error:'INVALID_ACTION'},409);
   const saved = room.enabled_roles.discussion_state;
   if (body.discussionId !== saved.id) return out({error:'STALE_TURN'},409);
@@ -2428,6 +2442,103 @@ async function routePassDiscussion(context:RoomRouteContext) {
     
   }
 }
+// This bonus belongs to a seat, independent of the card that can be traded,
+// recruited or promoted. Never copy the private settings into a public view.
+function dealDuelist(settings: any, players: any[], roles: string[]) {
+  if (!settings.duelist || players.length < 3) return;
+  const eligible = players.filter((p, i) => !p.is_bot && ['village', 'mafia'].includes(reviewKind(roles[i])));
+  if (eligible.length) settings.duelist_id = eligible[openingDrawIndex(eligible.length)].id;
+}
+
+function isDuelist(room: any, player: any) {
+  const settings = room.enabled_roles;
+  return !!(player?.alive && !player.is_bot && !player.left_at && room.phase !== 'lobby' &&
+    settings?.duelist === true && !settings.kids_mode && settings.duelist_id === player.id);
+}
+
+function canChallenge(room: any, players: any[], player: any) {
+  return isDuelist(room, player) && room.phase === 'day' && !room.enabled_roles.pending_shot &&
+    !room.enabled_roles.duel_state && players.filter(p => p.alive && !p.left_at).length >= 3;
+}
+
+function currentDuel(room: any) {
+  const duel = room.enabled_roles?.duel_state;
+  const phase = room.phase === 'paused' ? room.enabled_roles.paused_phase : room.phase;
+  return duel && duel.round === room.round && !duel.cancelled && !duel.resolved && ['day', 'vote'].includes(phase) ? duel : null;
+}
+
+function publicDuel(room: any): { ids: string[] } | undefined {
+  const duel = currentDuel(room);
+  return duel?.announced ? {ids: duel.ids} : undefined;
+}
+
+function privateDuelistView(room: any, players: any[], me: any) {
+  if (!isDuelist(room, me)) return {};
+  const duel = currentDuel(room);
+  return { duelist: true, duelUsed: Boolean(room.enabled_roles.duel_state),
+    canDuel: canChallenge(room, players, me),
+    duelTarget: duel?.ids.find((id:string) => id !== me.id) };
+}
+
+async function routeChallengeDuel(context: RoomRouteContext) {
+  const {room, players, me, body, code, host} = context;
+  if (!isDuelist(room, me)) return out({error:'UNAUTHORIZED'}, 403);
+  if (!canChallenge(room, players, me)) return out({error:'INVALID_ACTION'}, 409);
+  const target = players.find(p => p.id === body.target && p.alive && !p.left_at && p.id !== me.id);
+  if (!target) return out({error:'INVALID_ACTION'}, 400);
+  const duel = {round:room.round, ids:[me.id, target.id], announced:false};
+  // Committed as one versioned transition. Racing the opening of voting
+  // cannot queue a second opponent or move a challenge to another round.
+  await persist(db.from('mafia_rooms').update({enabled_roles:{...room.enabled_roles,duel_state:duel}}).eq('code',code));
+  const updated = await load(code);
+  return out(publicView(updated.room, updated.players, me.id, host));
+}
+
+function duelParticipantsReady(duel: any, players: any[]) {
+  const living = players.filter(p => p.alive && !p.left_at);
+  return living.length >= 3 && duel.ids.every((id:string) => living.some(p => p.id === id));
+}
+
+async function openDuel(room: any, duel: any) {
+  const ids = shuffleSpeakerIds(duel.ids);
+  const now = Date.now();
+  const settings = room.enabled_roles;
+  const previous = settings.discussion_state;
+  // Keep the actual regular order for next round's anti-repeat draw.
+  const regularOrder = previous?.round === room.round && previous.mode === 'turns'
+    ? previous.order.filter((_:string,i:number) => (previous.turnKinds?.[i] ?? 'normal') === 'normal') : undefined;
+  const discussion = { id:crypto.randomUUID(), version:0, round:room.round, mode:'turns', seconds:30,
+    order:ids, turnSeconds:[30,30], turnKinds:['normal','normal'], firstSpeakerId:ids[0],
+    roulette:null, cursor:0, turnStartedAt:now, endsAt:now+60000, pausedAt:null, finished:false, botLines:[], duel:true };
+  await persist(db.from('mafia_rooms').update({enabled_roles:{...settings, discussion_state:discussion,
+    duel_state:{...duel,ids,announced:true,regularOrder}}}).eq('code',room.code));
+}
+
+// During a duel both speakers sit out the ballot. All other votes retain the
+// original juror rule, including the ordinary trial and automatic game modes.
+function eligibleVoters(room: any, players: any[]) {
+  const duel = publicDuel(room);
+  const phase = room.phase === 'paused' ? room.enabled_roles.paused_phase : room.phase;
+  return players.filter(p => p.alive && !p.left_at && (phase !== 'verdict' || p.id !== room.accused_player)
+    && !(phase === 'vote' && duel?.ids.includes(p.id)));
+}
+
+// A departure before the reveal releases the private choice. Once the
+// challenge is public it stays spent. Discard partial duel ballots and
+// restore the ordinary vote flow without leaving a missing speaker.
+async function cancelDepartedDuel(room: any, players: any[], settings: any) {
+  const duel = currentDuel(room);
+  if (!duel || duelParticipantsReady(duel, players)) return {};
+  if (!duel.announced) { delete settings.duel_state; return {}; }
+  settings.duel_state = {...duel,cancelled:true};
+  const saved = settings.discussion_state;
+  if (saved?.duel) settings.discussion_state = {...saved, finished:true, version:saved.version+1};
+  const phase = room.phase === 'paused' ? settings.paused_phase : room.phase;
+  if (phase !== 'vote') return {};
+  await persist(db.from('mafia_players').update({vote_target:null}).eq('room_code', room.code));
+  if (room.phase === 'paused') { settings.paused_phase = 'day'; return {}; }
+  return {phase:'day'};
+}
 async function routeStartVote(context:RoomRouteContext) {
   let {body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator}=context;
   {
@@ -2438,7 +2549,14 @@ async function routeStartVote(context:RoomRouteContext) {
       if (lawyer && !lawyer.action_target && !phaseExpired(room)) return out({ error: "WAITING_LAWYER" }, 409);
       if (jailer && !room.jailed_player && !phaseExpired(room)) return out({ error: "WAITING_JAILER" }, 409);
       await persist(db.from("mafia_players").update({ vote_target: null }).eq("room_code", code));
-      const phase = enabledRoles(room.enabled_roles).full_trial ? "nomination" : "vote";
+      const duel = currentDuel(room);
+      if (duel && !duelParticipantsReady(duel, players)) return out({ error:"STALE_GAME" }, 409);
+      if (duel && !duel.announced) {
+        await openDuel(room, duel);
+        ({room, players} = await load(code));
+        return out(publicView(room, players, me?.id, host));
+      }
+      const phase = !duel && enabledRoles(room.enabled_roles).full_trial ? "nomination" : "vote";
       await persist(db.from("mafia_rooms").update({ phase, accused_player: null, last_event: null, last_deaths: [], last_eliminated: null, last_saved: false }).eq("code", code));
       ({ room, players } = await load(code));
       await botVotes(room, players);
@@ -2464,6 +2582,9 @@ async function routeVote(context:RoomRouteContext) {
   let {body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator}=context;
   {
       const target = players.find((x) => x.id === body.target);
+      const duel = publicDuel(room);
+      if (duel && (duel.ids.includes(me?.id) || !duel.ids.includes(body.target) || body.target === "SKIP"))
+        return out({error:"INVALID_VOTE"}, 400);
       const nomination = ["nomination", "vote"].includes(room.phase);
       const verdict = room.phase === "verdict";
       const skip = body.target === "SKIP" && enabledRoles(room.enabled_roles).allow_no_vote;
@@ -2487,7 +2608,11 @@ async function routeResolveVote(context:RoomRouteContext) {
       if (!host) return out({ error: "UNAUTHORIZED" }, 403);
       if (!["nomination", "vote", "verdict"].includes(room.phase)) return out({ error: "INVALID_ACTION" }, 409);
       const alive = players.filter((x) => x.alive);
-      const requiredVoters = room.phase === "verdict" ? alive.filter((x) => x.id !== room.accused_player) : alive;
+      const duel = publicDuel(room);
+      const requiredVoters = eligibleVoters(room, players);
+      if (duel) for (const p of requiredVoters) {
+        if (!duel.ids.includes(p.vote_target)) p.vote_target = null;
+      }
       if (!requiredVoters.every((x) => x.vote_target) && !phaseExpired(room)) return out({ error: "WAITING_VOTES" }, 409);
       const submitted = new Set(requiredVoters.filter(p => p.vote_target).map(p => p.id));
       // Missing votes abstain. Never invent a guilty vote on behalf of a player.
@@ -2499,11 +2624,12 @@ async function routeResolveVote(context:RoomRouteContext) {
         if (voter.vote_target === "SKIP") abstained++;
         else totals[voter.vote_target] = (totals[voter.vote_target] || 0) + 1;
       }
-      const voteSummary = { round: room.round, phase: room.phase, abstained,
+      const voteSummary = { round: room.round, phase: room.phase, abstained, ...(duel ? {duel} : {}),
         counts: Object.entries(totals).map(([id, count]) => ({ id, name: room.phase === "verdict" ? id : players.find(p => p.id === id)?.name || "", count,
           ...(enabledRoles(room.enabled_roles).public_voting ? { voters: requiredVoters.filter(p => p.vote_target === id).map(p => ({ id: p.id, name: p.name })) } : {})
         })).sort((a,b) => b.count-a.count) };
       room.enabled_roles = { ...room.enabled_roles, vote_summary: voteSummary };
+      if (duel) room.enabled_roles.duel_state = {...room.enabled_roles.duel_state, resolved:true};
       const turn = voteReviewTurn(room, players, requiredVoters, submitted);
       const saveSummary = async (eliminated?:string|null, event?:string) => {
         const target = eliminated && players.find(p => p.id === eliminated);
@@ -2575,7 +2701,9 @@ async function routeResolveVote(context:RoomRouteContext) {
       }
       if (room.phase !== "vote") return out({ error: "INVALID_ACTION" }, 400);
       const counts: Record<string, number> = {};
-      alive.forEach((x) => counts[x.vote_target] = (counts[x.vote_target] || 0) + 1);
+      // No-shows abstain. They cannot outvote an actual choice in a duel.
+      if (duel) for (const id of duel.ids) counts[id] = totals[id] || 0;
+      else alive.forEach((x) => counts[x.vote_target] = (counts[x.vote_target] || 0) + 1);
       const max = Math.max(...Object.values(counts)), top = Object.keys(counts).filter((id) => counts[id] === max);
       const lawyerTarget = players.find((x) => x.alive && x.role === "lawyer")?.action_target;
       let eliminated: string | null = null, event = "vote_tie";
@@ -2584,7 +2712,7 @@ async function routeResolveVote(context:RoomRouteContext) {
         else { eliminated = top[0]; event = "vote_eliminated"; }
       } else {
         const judge = alive.find((x) => x.role === "judge" && roleAbilityReady(room,x) && !roleState(x).judgeUsed && top.includes(x.vote_target));
-        if (judge && top.length > 1 && !top.includes("SKIP")) {
+        if (!duel && judge && top.length > 1 && !top.includes("SKIP")) {
           turn.highlights!.push({id:judge.id, kind:judge.vote_target === lawyerTarget ? "judge_saved" : "judge"});
           eliminated = judge.vote_target;
           event = eliminated === lawyerTarget ? "judge_tiebreak_saved" : "judge_tiebreak";
@@ -2658,7 +2786,7 @@ async function handleRequest(request:Request) {
     // additionally check this value again under the database room lock.
     const generationFree = ["state","adminState","messages","spectatorState","join","joinSpectator","claimSeat","redeemAdminInvite","moderationLog","listSnapshots","systemStatus","leave"];
     if (!generationFree.includes(action) && (!Number.isSafeInteger(body.lifecycleVersion) || body.lifecycleVersion !== (room.lifecycle_version || 0))) return out({error:"STALE_GAME"},409);
-    if(['resolveNight','resolveVote','beginNight','startVote','advanceVerdict','lastShot','expelPlayer','endGame','transferHost','electMafiaLeader','offerRecruitment','answerRecruitment'].includes(action) || (enabledRoles(room.enabled_roles).mafia_recruitment&&['act','togglePause'].includes(action))) {
+    if(['resolveNight','resolveVote','beginNight','startVote','advanceVerdict','lastShot','expelPlayer','endGame','transferHost','electMafiaLeader','offerRecruitment','answerRecruitment','challengeDuel'].includes(action) || (enabledRoles(room.enabled_roles).mafia_recruitment&&['act','togglePause'].includes(action))) {
       requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
     }
     let authenticatedSpectator:any=null;
@@ -2675,7 +2803,7 @@ async function handleRequest(request:Request) {
     if (["createAdminInvite", "revokeAdminAccess"].includes(action)) return await routeCreateAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "redeemAdminInvite") return await routeRedeemAdminInvite({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "adminState") return await routeAdminState({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
-    if (room.enabled_roles?.pending_shot && room.phase !== "finished" && ["act","offerRecruitment","answerRecruitment","vote","resolveVote","resolveNight","startVote","startDiscussion","requestDiscussionReply","passDiscussion","finishDiscussion","advanceVerdict","togglePause","jail","lawyerProtect"].includes(action)) return out({ error: "WAITING_LAST_SHOT" }, 409);
+    if (room.enabled_roles?.pending_shot && room.phase !== "finished" && ["act","offerRecruitment","answerRecruitment","vote","resolveVote","resolveNight","startVote","startDiscussion","requestDiscussionReply","challengeDuel","passDiscussion","finishDiscussion","advanceVerdict","togglePause","jail","lawyerProtect"].includes(action)) return out({ error: "WAITING_LAST_SHOT" }, 409);
     if (action === "persuasionVote") return await castPersuasion(room,players,me,body);
     if (action === "lastShot") return await routeLastShot({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
 
@@ -2725,7 +2853,7 @@ async function handleRequest(request:Request) {
     if (action === "electMafiaLeader") return await routeElectMafiaLeader({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "acknowledgeRole") return await routeAcknowledgeRole({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if(action==='readyPhase'){
-      if(!room.enabled_roles?.automatic_game||!me?.alive||!['day','trial'].includes(room.phase)||(room.phase==='trial'&&me.id!==room.accused_player))return out({error:'INVALID_ACTION'},409);
+      if(publicDuel(room)||!room.enabled_roles?.automatic_game||!me?.alive||!['day','trial'].includes(room.phase)||(room.phase==='trial'&&me.id!==room.accused_player))return out({error:'INVALID_ACTION'},409);
       await patchRoleState(code,me,{phaseReady:`${room.round}:${room.phase}`});
       ({room,players}=await load(code));return out(publicView(room,players,me.id,host));
     }
@@ -2746,6 +2874,7 @@ async function handleRequest(request:Request) {
     if (action === 'requestDiscussionReply') return await routeRequestDiscussionReply({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "controlDiscussion") return await routeControlDiscussion({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "passDiscussion" || action === "finishDiscussion") return await routePassDiscussion({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
+    if (action === "challengeDuel") return await routeChallengeDuel({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "startVote") return await routeStartVote({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "advanceVerdict") return await routeAdvanceVerdict({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "vote") return await routeVote({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
@@ -2763,7 +2892,8 @@ async function reconcileDeparture(room:any,players:any[]) {
   if(!room.enabled_roles?.departure_pending)return false;
   requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
   const settings={...room.enabled_roles};delete settings.departure_pending;
-  await persist(db.from('mafia_rooms').update({enabled_roles:settings}).eq('code',room.code));
+  const duelPatch = await cancelDepartedDuel(room,players,settings);
+  await persist(db.from('mafia_rooms').update({enabled_roles:settings,...duelPatch}).eq('code',room.code));
   if(!['lobby','finished'].includes(room.phase)){
     await promoteMafia(room.code);await checkWin(room.code);
   }

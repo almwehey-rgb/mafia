@@ -91,6 +91,7 @@
     "src/server/routes/startDiscussion.ts",
     "src/server/routes/controlDiscussion.ts",
     "src/server/routes/passDiscussion.ts",
+    "src/server/routes/duel.ts",
     "src/server/routes/startVote.ts",
     "src/server/routes/advanceVerdict.ts",
     "src/server/routes/vote.ts",

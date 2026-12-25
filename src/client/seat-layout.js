@@ -142,14 +142,17 @@ function syncPrivateNotice(){
 }
 function privateDayButton(withChat=true){
   const unread=hasNewPrivateNotice();
-  const label=unread?discussionText('وصلتك نتيجة · عرض','New result · View'):discussionText('معلوماتي الخاصة','My private info');
+  const hasOption=game.phase==='day'&&game.me.canDuel&&!game.duel;
+  const label=unread?discussionText('وصلتك نتيجة · عرض','New result · View'):hasOption?discussionText('معلوماتي الخاصة · خيار متاح','My private info · Action'):discussionText('معلوماتي الخاصة','My private info');
   const info=`<button class="seat-private${unread?' new-result':''}" data-no-translate type="button" aria-haspopup="dialog" onclick="openSeatPrivate()"><svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></svg>${label}</button>`;
   if(!withChat||!chatAllowed())return info;
   return `<div class="seat-inbox">${info}<button class="seat-chat-shortcut" type="button" data-no-translate aria-haspopup="dialog" aria-label="${discussionText('المحادثة','Chat')}" onclick="openChat()"><svg width="23" height="23" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 19H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7l-5 3Z"/><path d="M7 9h10M7 13h6"/></svg><i hidden></i></button></div>`;
 }
 function fillPrivateInfo(box){
   const swap=game.phase==='reveal';
-  const html=swap?'<div class="private-status"></div>'+choiceButtons(alivePlayers().filter(p=>p.id!==game.me.id),'switchRoleDuringReveal'):privateDayContent();
+  const choosing=box.dataset?.duelTargets==='1';
+  if(choosing&&(!game.me?.canDuel||game.duel)){closeSheet();return;}
+  const html=choosing?duelTargetsContent():swap?'<div class="private-status"></div>'+choiceButtons(alivePlayers().filter(p=>p.id!==game.me.id),'switchRoleDuringReveal'):privateDayContent();
   const limit=innerHeight<=500?4:innerHeight<700?6:10;
   if(box.html===html&&box.limit===limit)return;
   box.html=html;
@@ -183,6 +186,16 @@ function openSwapTargets(){
   if(game?.phase!=='reveal'||game.me?.role!=='switcher'||game.me.switcherUsed||disclosedCard!==cardAssignment())return;
   seatSheet(discussionText('تبديل البطاقة مرة واحدة','One-time swap'),'<div class="private-day" data-no-translate></div>');
   syncSeatSheet();
+}
+function openDuelTargets(){
+  if(game.phase!=='day'||!game.me?.canDuel||game.duel||!canReadSeatInfo())return;
+  seatSheet(discussionText('⚔️ اختر خصمك','⚔️ Choose an opponent'),'<div class="private-day" data-duel-targets="1" data-no-translate></div>');
+  syncSeatSheet();
+}
+function duelTargetsContent(){
+  return '<p>'+discussionText('مرة واحدة بالقيم. بعد النقاش، لكل واحد فيكم ٣٠ ثانية يدافع عن نفسه، والباقي يصوّتون لاستبعاد واحد منكم. ما راح نعلن منو طلب المبارزة.',
+    'Once per game. After discussion, you each have 30 seconds to defend yourselves. The others vote one of you out. The challenger stays anonymous.')+'</p>'+
+    choiceButtons(alivePlayers().filter(p=>p.id!==game.me.id),'confirmDuel',{icon:'⚔️'});
 }
 function viewSeatCard(){
   if(!game?.me?.alive||!roleAcknowledged())return;

@@ -44,6 +44,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     phaseClock: { startedAt: new Date(room.phase_started_at).getTime(), pausedAt: room.enabled_roles?.pending_shot && room.phase !== "finished" ? (room.enabled_roles.pending_shot.startedAt || new Date(room.phase_started_at).getTime()) : room.phase_paused_at ? new Date(room.phase_paused_at).getTime() : null, seconds: phaseSeconds(room) },
     serverTime: now,
     discussion: discussionView(room, now),
+    duel: publicDuel(room),
     mafiaCount: room.mafia_count, detectiveCount: room.detective_count,
     detectiveQuestions: detectiveQuestionCount(room.detective_questions), jailerExecutions: room.jailer_executions,
     enabledRoles: { ...settings, mafia_kill_enabled: mafiaKillEnabledForRound(room) },
@@ -68,6 +69,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     me: me ? !me.alive ? { id: me.id, name: me.name, alive: false, role: me.role, isHost: host && room.host_player_id === me.id && room.enabled_roles?.controller_spectator === true } : {
       id: me.id, name: me.name, alive: me.alive, role: me.role,
       isHost: room.host_player_id === me.id,
+      ...privateDuelistView(room, players, me),
       warnings: roleState(me).warnings || [],
       discussionRepliesLeft: Math.max(0, 2 - (room.enabled_roles?.discussion_reply_usage?.[me.id] || 0)),
       promotedBoss: me.role === "mafia_boss" && roleState(me).promotedBoss === true,
@@ -120,7 +122,8 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     nightResolutionBlocked: host ? recruitmentWaiting(room) : undefined,
     lawyerReady: host ? !lawyer || Boolean(lawyer.action_target) : undefined,
     jailerReady: host ? !jailer || Boolean(room.jailed_player) : undefined,
-    voteCount: players.filter((x) => x.alive && x.vote_target).length,
+    voteCount: eligibleVoters(room, players).filter(x => x.vote_target).length,
+    voteEligibleCount: votingActive ? eligibleVoters(room, players).length : undefined,
     roleReadyCount: players.filter((x) => roleState(x).ack === true).length,
   };
 }

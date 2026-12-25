@@ -109,6 +109,7 @@ function detailedRoleProperties(role, personal=false) {
  return `${personal?`<header class="private-role-heading"><small>خصائص دورك</small><h2>${escapeHtml(title)}</h2></header>`:''}<div class="role-rule-sections">${sections.map(([heading,text])=>`<section class="role-rule-item"><h3>${escapeHtml(heading)}</h3><p>${escapeHtml(text)}</p></section>`).join('')}</div>`;
 }
 function roleLabel(role){
+  if(role==='duelist')return discussionText('المبارز · قدرة إضافية','Duelist · Bonus ability');
   if(!game?.enabledRoles?.kids_mode)return roleNames[role]||role;
   return ({mafia_boss:'🕵️ قائد الفريق الغامض',mafia:'🕵️ الفريق الغامض',doctor:'🛡️ الحارس',detective:'🔎 المحقق',citizen:'🙂 الأصدقاء',framed_citizen:'🙂 المواطن المشبوه'})[role]||roleNames[role]||role;
 }

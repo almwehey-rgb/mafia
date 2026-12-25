@@ -2,6 +2,9 @@ async function routeVote(context:RoomRouteContext) {
   let {body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator}=context;
   {
       const target = players.find((x) => x.id === body.target);
+      const duel = publicDuel(room);
+      if (duel && (duel.ids.includes(me?.id) || !duel.ids.includes(body.target) || body.target === "SKIP"))
+        return out({error:"INVALID_VOTE"}, 400);
       const nomination = ["nomination", "vote"].includes(room.phase);
       const verdict = room.phase === "verdict";
       const skip = body.target === "SKIP" && enabledRoles(room.enabled_roles).allow_no_vote;

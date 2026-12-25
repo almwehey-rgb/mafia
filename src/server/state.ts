@@ -17,12 +17,14 @@ async function autoAdvanceSolo(code:string, room:any, players:any[]) {
   }
   if (room.phase === 'day') {
     const discussion=discussionView(room);
+    if (currentDuel(room) && discussion.complete && !requestDatabase.getStore()!.plan)
+      requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
     if (!room.enabled_roles?.discussion_state || discussion.round !== room.round) await routeStartDiscussion({...base,action:'startDiscussion'});
     ({room,players}=await load(code));
-    if (discussionView(room).complete) { await botDayActions(room,players); ({room,players}=await load(code)); await routeStartVote({...base,action:'startVote',room,players}); }
+    if (discussionView(room).complete) { if (!publicDuel(room)) await botDayActions(room,players); ({room,players}=await load(code)); await routeStartVote({...base,action:'startVote',room,players}); }
   }
   if (room.phase === 'nomination' || room.phase === 'vote' || room.phase === 'verdict') {
-    const required=room.phase==='verdict'?players.filter((p:any)=>p.alive&&p.id!==room.accused_player):players.filter((p:any)=>p.alive);
+    const required=eligibleVoters(room,players);
     if (required.every((p:any)=>p.vote_target)) await routeResolveVote({...base,action:'resolveVote',room,players});
     else if (room.phase==='trial') await routeAdvanceVerdict({...base,action:'advanceVerdict',room,players});
   }
@@ -43,18 +45,19 @@ async function autoAdvanceMatch(code:string,room:any,players:any[]) {
   if(room.phase==='reveal'&&players.length&&players.every(p=>roleState(p).ack===true))action='beginNight';
   if(room.phase==='night'&&!recruitmentWaiting(room)&&(publicView(room,players,undefined,true).nightReady||expired))action='resolveNight';
   if(['vote','nomination','verdict'].includes(room.phase)){
-    const required=alive.filter(p=>room.phase!=='verdict'||p.id!==room.accused_player);
+    const required=eligibleVoters(room,players);
     if(required.every(p=>p.vote_target)||expired)action='resolveVote';
   }
   if(room.phase==='trial'&&(roleState(players.find(p=>p.id===room.accused_player)).phaseReady===key||players.find(p=>p.id===room.accused_player)?.is_bot||expired))action='advanceVerdict';
   if(room.phase==='day'){
     const ready=alive.every(p=>p.is_bot||roleState(p).phaseReady===key);
     const abilities=alive.every(p=>p.role==='lawyer'&&roleAbilityReady(room,p)?Boolean(p.action_target)||p.is_bot:canPrepareJail(room,p)?Boolean(room.jailed_player)||p.is_bot:true);
-    if((ready&&abilities)||expired)action='startVote';
+    // Ready flags and timeouts from the previous day segment must not skip either defense.
+    if(publicDuel(room) ? discussionView(room).complete : (ready&&abilities)||expired)action='startVote';
   }
   if(!action)return {room,players};
   if(!requestDatabase.getStore()!.plan)requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
-  if(action==='startVote'){await botDayActions(room,players);({room,players}=await load(code));}
+  if(action==='startVote'&&!publicDuel(room)){await botDayActions(room,players);({room,players}=await load(code));}
   const context:any={body:{code},action,ip:'automatic-game',now:Date.now(),started:Date.now(),code,room,players,me:null,host:true,authenticatedSpectator:null};
   const handlers:any={beginNight:routeBeginNight,resolveNight:routeResolveNight,startVote:routeStartVote,resolveVote:routeResolveVote,advanceVerdict:routeAdvanceVerdict};
   const response=await handlers[action](context);

@@ -67,13 +67,25 @@ function playSettings(){
     </section>
   </div>`;
 }
+function duelistSetting(){
+  if(enabledRoles.kids_mode)return '';
+  const t=discussionText;
+  const label=game.players.length<3?t('المبارز · ٣ لاعبين فأكثر','Duelist · 3+ players'):t('المبارز · قدرة إضافية','Duelist · Bonus');
+  return `<div class="duelist-setting">
+    <button type="button" aria-haspopup="dialog" aria-label="${t('شرح قدرة المبارز','About the Duelist bonus')}" onclick="showDuelistCard(false)">
+      <img src="${roleCardAsset('duelist',true)}" alt="" width="28" height="42">
+    </button>
+    ${setupSwitch('duelist',label,enabledRoles.duelist!==false)}
+  </div>`;
+}
 function ruleSettings(){
   const t=discussionText,e=enabledRoles;
   return `<div class="studio-grid">
     ${setupBox(setupChoices(t('المحاكمة','Trial'),[
       [t('تصويت مباشر','Direct vote'),!e.full_trial,"toggleTrial(false)"],[t('محاكمة كاملة','Full trial'),e.full_trial,"toggleTrial(true)"]]),
       setupSwitch('public_voting',t('التصويت العلني','Public ballots'),e.public_voting,'setVotingVisibility('+!e.public_voting+')'),
-      setupSwitch('allow_no_vote',t('السماح بالامتناع','Allow abstention')))}
+      setupSwitch('allow_no_vote',t('السماح بالامتناع','Allow abstention')),
+      duelistSetting())}
     ${setupBox(setupSwitch('godfather_innocent',t('العرّاب يظهر بريئًا','Godfather appears innocent'),e.godfather_innocent,'toggleGodfatherReveal()'),
       setupSwitch('reveal_dead_roles',t('كشف دور المستبعد','Reveal eliminated roles')),
       setupSwitch('mafia_no_repeat',t('منع تكرار الاغتيال ليلتين','No repeat kill target')),
