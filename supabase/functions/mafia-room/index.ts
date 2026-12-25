@@ -2754,16 +2754,6 @@ async function routeResolveVote(context:RoomRouteContext) {
       if (duel) for (const id of duel.ids) counts[id] = totals[id] || 0;
       else alive.forEach((x) => counts[x.vote_target] = (counts[x.vote_target] || 0) + 1);
       const max = Math.max(...Object.values(counts)), top = Object.keys(counts).filter((id) => counts[id] === max);
-      if (duel && top.length > 1) {
-        // A tied duel (including 0-0) spends the bonus without ending the day.
-        // Keep its summary independent of the upcoming ordinary ballot.
-        const day = await restoreDayAfterDuel(room, players, room.enabled_roles);
-        await saveSummary();
-        await persist(db.from("mafia_rooms").update({...day, last_event:"duel_tie",
-          last_deaths:[], last_eliminated:null, last_saved:false}).eq("code",code));
-        ({room,players}=await load(code));
-        return out({...publicView(room,players,me?.id,host),tie:true});
-      }
       const lawyerTarget = players.find((x) => x.alive && x.role === "lawyer")?.action_target;
       let eliminated: string | null = null, event = "vote_tie";
       if (top.length === 1 && top[0] !== "SKIP") {
@@ -2779,6 +2769,17 @@ async function routeResolveVote(context:RoomRouteContext) {
           judge.role_state = { ...roleState(judge), judgeUsed: true };
           await persist(db.from("mafia_players").update({ role_state: judge.role_state }).eq("room_code", code).eq("id", judge.id));
         }
+      }
+      // Only a duel without an elimination reopens this day. A save counts
+      // for the lawyer in match review and remains distinct from a tied vote.
+      if (duel && eliminated === null) {
+        const saved = event === "lawyer_saved";
+        const day = await restoreDayAfterDuel(room, players, room.enabled_roles);
+        await saveSummary(null,event);
+        await persist(db.from("mafia_rooms").update({...day, last_event:saved ? event : "duel_tie",
+          last_deaths:[], last_eliminated:null, last_saved:saved}).eq("code",code));
+        ({room,players}=await load(code));
+        return out({...publicView(room,players,me?.id,host),tie:top.length > 1});
       }
       await saveSummary(eliminated,event);
       const voteDeaths: string[] = eliminated ? [eliminated] : [];

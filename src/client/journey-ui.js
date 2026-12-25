@@ -123,6 +123,12 @@ function publicExitLabel(reason) {
   };
   return Object.hasOwn(causes,reason)?causes[reason]:causes.eliminated;
 }
+function duelLawyerSave(){
+  return game.lastEvent==='lawyer_saved' && game.voteSummary?.duel && game.voteSummary.round===game.round;
+}
+function duelSaveMessage(){
+  return discussionText('المحامي أنقذ أحد المتبارزين. نرجع للنقاش والتصويت العادي بنفس الجولة.','The lawyer saved a duelist. Regular discussion and voting resume this round.');
+}
 function publicSaves(){
   const labels={
     doctor_saved:game.enabledRoles?.kids_mode?['حمى الحارس لاعبًا','The guardian protected a player']:['أنقذ الطبيب لاعبًا','The doctor saved a player'],
@@ -131,7 +137,7 @@ function publicSaves(){
     lawyer_saved:['أنقذ المحامي لاعبًا','The lawyer saved a player'],
     judge_tiebreak_saved:['حسم القاضي التعادل ومنعت الحماية الخروج','Protection prevented elimination after a tie-break']
   };
-  return [...new Set(String(game.lastEvent||'').split(','))].filter(key=>Object.hasOwn(labels,key)).map(key=>({key,title:discussionText(...labels[key])}));
+  return [...new Set(String(game.lastEvent||'').split(','))].filter(key=>Object.hasOwn(labels,key)).map(key=>({key,title:key==='lawyer_saved'&&duelLawyerSave()?duelSaveMessage():discussionText(...labels[key])}));
 }
 function publicExits(){
   const visible=visibleEliminations();
@@ -236,11 +242,12 @@ function voteSummaryCard(expanded=false) {
   const counts=duel?duel.map(id=>summary.counts.find(row=>row.id===id)||{id,name:nameOf(id),count:0}):summary.counts;
   const heading=duel?title:discussionText('نتائج التصويت — الجولة','Voting results — round');
   const tie=duel&&counts.length===2&&counts[0].count===counts[1].count;
-  return `<section id="voteSummaryDetail" class="card" data-no-translate data-result-key="${escapeHtml(voteSummaryKey(summary))}"><h3>${heading} ${escapeHtml(summary.round)}</h3>${tie?`<p>${discussionText('تعادل، بقي اللاعبان.','Tie. Both players stayed.')}</p>`:''}${counts.map(item=>voteCountRow(label(item.name),item.count,item.voters,`result-${voteSummaryKey(summary)}-${item.id||item.name}`)).join('')}${voteCountRow(duel?discussionText('لم يصوّت','Did not vote'):discussionText('امتناع / لم يصوّت','Abstained / did not vote'),summary.abstained,null,'')}</section>`;
+  const outcome = tie ? discussionText('تعادل، بقي اللاعبان.','Tie. Both players stayed.') : duelLawyerSave() ? duelSaveMessage() : '';
+  return `<section id="voteSummaryDetail" class="card" data-no-translate data-result-key="${escapeHtml(voteSummaryKey(summary))}"><h3>${heading} ${escapeHtml(summary.round)}</h3>${outcome?`<p>${outcome}</p>`:''}${counts.map(item=>voteCountRow(label(item.name),item.count,item.voters,`result-${voteSummaryKey(summary)}-${item.id||item.name}`)).join('')}${voteCountRow(duel?discussionText('لم يصوّت','Did not vote'):discussionText('امتناع / لم يصوّت','Abstained / did not vote'),summary.abstained,null,'')}</section>`;
 }
 let votePreviewTimer, voteFoldTimer, votePreviewKey='';
 const votePreviewsSeen=new Set();
-// A tied duel and the ordinary ballot may both be 'vote' in the same round.
+// A duel and the ordinary ballot may both be 'vote' in the same round.
 function voteSummaryKey(summary){
  return summary?[game.code,game.matchId,summary.round,summary.phase,summary.duel?'duel':'regular'].join(':'):'';
 }
@@ -248,7 +255,7 @@ function voteResultPreviewKey(){
  const summary=game?.voteSummary;
  if(!summary||['vote','nomination','verdict','finished','lobby','paused'].includes(game.phase))return '';
  // The previous vote stays available on demand at dawn without interrupting private results or chat.
- // The inline tie notice leaves the new speaker and their clock visible.
+ // The inline duel result leaves the new speaker and their clock visible.
  if(game.phase==='day'&&(summary.round<game.round||summary.duel))return '';
  return voteSummaryKey(summary);
 }
@@ -429,7 +436,7 @@ function setupSummary(roles){
   items.push([discussionText('كشف الأدوار','Role visibility'),settings.reveal_dead_roles?discussionText('دور اللاعب المستبعد يظهر حسب إعداد الغرفة.','Eliminated roles are revealed under this room setting.'):discussionText('دور اللاعب المستبعد مخفي أثناء المباراة.','Eliminated roles remain hidden during the match.')]);
   if(roles.detectives>0)items.push([discussionText('فحص العرّاب','Godfather investigation'),settings.godfather_innocent?discussionText('قد يظهر العرّاب بريئًا للمحقق.','The Godfather may appear innocent to a detective.'):discussionText('يظهر العرّاب مافيا للمحقق.','The Godfather appears as Mafia to a detective.')]);
   if(roles.switcher>0)items.push([discussionText('المبدّل','Switcher'),discussionText('التبديل مرة واحدة أثناء كشف الأدوار قبل أول ليلة، ويؤكد اللاعبان بطاقتيهما.','One swap during role reveal before the first night; both players confirm their cards.')]);
-  if(settings.duelist)items.push([discussionText('المبارز · قدرة إضافية','Duelist · Bonus'),game.players.length<3?discussionText('تحتاج إلى ٣ لاعبين على الأقل.','Requires at least 3 players.'):discussionText('لاعب واحد عشوائي من الشعب أو المافيا يقدر يتحدى خصمًا سرًا مرة بالقيم. من الجولة الثانية، عنده ١٠ ثوانٍ بعد إعلان الصباح وقبل النقاش. لكل طرف ٣٠ ثانية للدفاع ثم يصوّت الباقون. إذا تعادلوا، يبقون الاثنين ونرجع للنقاش والتصويت العادي بنفس الجولة.','One random Village or Mafia player may secretly challenge once per match. Starting in round 2, they have 10 seconds at dawn before discussion. Each side gets 30 seconds to speak, then the others vote. A tie spares both and restores regular discussion and voting in the same round.')]);
+  if(settings.duelist)items.push([discussionText('المبارز · قدرة إضافية','Duelist · Bonus'),game.players.length<3?discussionText('تحتاج إلى ٣ لاعبين على الأقل.','Requires at least 3 players.'):discussionText('لاعب واحد عشوائي من الشعب أو المافيا يقدر يتحدى خصمًا سرًا مرة بالقيم. من الجولة الثانية، عنده ١٠ ثوانٍ بعد إعلان الصباح وقبل النقاش. لكل طرف ٣٠ ثانية للدفاع ثم يصوّت الباقون. إذا تعادلوا أو أنقذ المحامي أحدهم، يبقون الاثنين ونرجع للنقاش والتصويت العادي بنفس الجولة.','One random Village or Mafia player may secretly challenge once per match. Starting in round 2, they have 10 seconds at dawn before discussion. Each side gets 30 seconds to speak, then the others vote. If the vote ties or the lawyer saves a duelist, both stay and regular discussion and voting resume in the same round.')]);
   if(roles.jester>0&&settings.mafia_recruit_all_roles)items.push([discussionText('المهرّج المنتقل','Inherited Jester'),discussionText('يفوز بخروجه بالتصويت بعد تأكيد بطاقته وبدء الليلة التالية.','Can win by vote elimination after confirming the card and the next night begins.')]);
   const phaseLabel=settings.automatic_game&&!settings.action_deadline?discussionText('الإجراءات بدون مهلة','Actions have no deadline'):`${discussionText('مهلة المرحلة','Phase time')}: <b>${phaseDuration}</b> ${discussionText('ثانية','seconds')}`;
   items.unshift([discussionText('كشف البطاقات','Card reveal'),discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')]);

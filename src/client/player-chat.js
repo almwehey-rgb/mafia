@@ -331,7 +331,7 @@ function renderVote() {
     $('#app').innerHTML=phaseBar()+`<section class="card hero" data-no-translate>
       <div class="role-title">${discussionText('⚔️ تصويت المبارزة','⚔️ Duel vote')}</div>
       <h2>${duelMatchup()}</h2>
-      <p>${discussionText('أنت طرف بالمبارزة. باقي الأحياء يصوّتون. إذا تعادلتوا، تبقون الاثنين ونرجع للنقاش والتصويت العادي.','You are in this duel. Only the other living players vote. On a tie you both stay, then everyone discusses and votes as usual.')}</p>
+      <p>${discussionText('أنت طرف بالمبارزة. باقي الأحياء يصوّتون. إذا تعادلتوا أو أنقذ المحامي واحد منكم، تبقون الاثنين ونرجع للنقاش والتصويت العادي.','You are in this duel. Only the other living players vote. On a tie or a lawyer save, you both stay and everyone discusses and votes as usual.')}</p>
     </section>`;
     return;
   }
@@ -339,7 +339,7 @@ function renderVote() {
   const nomination=game.phase==='nomination';
   const skip=me.voteTarget==='SKIP',target=game.players.find(p=>p.id===me.voteTarget);
   const title=(duel?discussionText('⚔️ مبارزة · ','⚔️ Duel · '):'')+(nomination?discussionText('ترشيح متهم','Nominate'):game.enabledRoles?.public_voting?discussionText('تصويت علني','Public vote'):discussionText('تصويت سري','Secret vote'));
-  const prompt=duel?discussionText('اختر من تستبعد. بالتعادل نرجع للنقاش والتصويت العادي.','Vote one out. A tie starts normal discussion and voting.'):nomination?discussionText('من تريد محاكمته؟','Who should stand trial?'):discussionText('اختر لاعبًا للاستبعاد','Choose a player to eliminate');
+  const prompt=duel?discussionText('اختر من تستبعد. إذا تعادلوا أو أنقذ المحامي أحدهم، نرجع للنقاش والتصويت العادي.','Vote one out. A tie or a lawyer save restarts regular discussion and voting.'):nomination?discussionText('من تريد محاكمته؟','Who should stand trial?'):discussionText('اختر لاعبًا للاستبعاد','Choose a player to eliminate');
   const current=skip?discussionText('امتنعت عن التصويت','Abstained'):target?escapeHtml(target.name):discussionText('تم تسجيل صوتك','Vote recorded');
   $('#app').innerHTML = `${phaseBar()}<div class="card seat-ballot" data-choice="vote">
     <div class="ballot-head" data-no-translate>

@@ -231,7 +231,7 @@ function renderHostContent() {
     $('#app').innerHTML = `${phaseBar()}<section class="card hero morning-host">
       <div class="morning-content">
         <div class="morning-main">
-          <section class="morning-results" tabindex="0" aria-label="${game.lastEvent==='duel_tie'?t('نتيجة المبارزة','Duel result'):t('نتيجة الليل','Night results')}">
+          <section class="morning-results" tabindex="0" aria-label="${game.lastEvent==='duel_tie'||duelLawyerSave()?t('نتيجة المبارزة','Duel result'):t('نتيجة الليل','Night results')}">
             ${game.duel?`<div class="status" data-no-translate><strong>${duelMatchup()}</strong> · ${t('٣٠ ثانية لكل طرف','30 seconds each')}</div>`:''}
             ${eliminationNotice()}${deaths}${game.duel?'':calm+eventCards()}
             ${!game.duel&&!game.duelWindow&&(lawyerState||jailerState)?`<div class="morning-role-status">${lawyerState}${jailerState}</div>`:''}
@@ -276,7 +276,7 @@ function renderHostContent() {
           <div class="role-title">${t('تصويت المبارزة','Duel vote')}</div>
           <h2>${duelMatchup()}</h2>
           <div class="counter"><bdi dir="ltr">${game.voteCount} / ${alive}</bdi></div>
-          <p>${t('يصوّت باقي الأحياء. إذا تعادلوا يبقون الاثنين ونرجع للنقاش والتصويت العادي.','Only the other living players vote. A tie spares both and brings everyone back to regular discussion and voting.')}</p>
+          <p>${t('يصوّت باقي الأحياء. إذا تعادلوا أو أنقذ المحامي أحدهم، نرجع للنقاش والتصويت العادي.','Only the other living players vote. A tie or a lawyer save brings everyone back to regular discussion and voting.')}</p>
           <button class="btn red wide" ${game.voteCount<alive&&!phaseTimeExpired()?'disabled':''} data-timeout-action="resolveVote" onclick="hostAction('resolveVote')">${t('كشف النتيجة','Reveal result')}</button>
         </div>
         <div class="card"><h2 data-no-translate>${t('اللاعبون','Players')}</h2><div class="players">${playerList(false)}</div></div>

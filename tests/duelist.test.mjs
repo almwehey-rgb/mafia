@@ -504,17 +504,93 @@ test('A bot voter ignores stronger suspicion against a third player during a due
   assert.ok(['a', 'b'].includes(f.players[3].vote_target));
 });
 
-test('A lawyer can still protect a contestant from an otherwise decisive elimination', async () => {
+test('A lawyer save reopens full discussion, and a second save in the ordinary vote ends the day', async () => {
+  const f = day('turns');
+  f.players[0].role = 'jailer';
+  f.players[3].role = 'lawyer';
+  Object.assign(f.rooms[0].enabled_roles, {lawyer:true, jailer:true, full_trial:false, match_review:{}});
+  await ok(f, 'jail', {...auth('a'), target:'c'});
+  await ok(f, 'lawyerProtect', {...auth('d'), target: 'b'});
+  const ballot = await votePhase(f);
+  for (const id of ['c', 'd']) await ok(f, 'vote', {...auth(id), target: 'b'});
+  const result = await ok(f, 'resolveVote');
+  assert.equal(result.phase, 'day');
+  assert.equal(result.round, 2);
+  assert.equal(result.lastEvent, 'lawyer_saved');
+  assert.equal(result.tie, false);
+  assert.equal(result.lastSaved, true);
+  assert.equal(result.lastEliminated, null);
+  assert.deepEqual(result.lastDeaths, []);
+  assert.deepEqual(result.voteSummary.duel, ballot.duel);
+  assert.deepEqual(result.voteSummary.counts.map(row => [row.id, row.count]), [['b', 2]]);
+  assert.ok(!result.duel && !result.duelWindow && !result.discussion.duel);
+  assert.equal(result.discussion.status, 'waiting');
+  assert.ok(f.players.every(p => p.alive && !p.vote_target));
+  assert.equal(f.players[3].action_target, 'b');
+  assert.equal(f.rooms[0].jailed_player, 'c');
+  const review = f.rooms[0].enabled_roles.match_review['2:duel'];
+  assert.deepEqual(review.highlights, [{id:'d',kind:'lawyer'}]);
+  assert.equal(review.actions[0].event, 'defend');
+  assert.equal(review.actions[0].targetName, 'b');
+  assert.ok(!review.eliminatedId);
+  const holder = await ok(f, 'state', auth('a'));
+  assert.ok(holder.me.duelUsed && !holder.me.canDuel);
+  await denied(f, 'challengeDuel', challenge('c'));
+  await denied(f, 'startVote');
+  const {discussion} = await ok(f, 'startDiscussion');
+  assert.notEqual(discussion.id, ballot.discussion.id);
+  assert.equal(discussion.remainingMs, 90000);
+  assert.deepEqual([...discussion.order].sort(), ['a','b','c','d']);
+  await ok(f, 'finishDiscussion', {...f.host, discussionId:discussion.id});
+  const normal = await ok(f, 'startVote');
+  assert.equal(normal.phase, 'vote');
+  assert.equal(normal.voteEligibleCount, 4);
+  assert.equal(normal.voteCount, 0);
+  assert.ok(!normal.duel && !normal.voteSummary && !normal.lastSaved);
+  for (const id of ['a','b','c','d']) await ok(f, 'vote', {...auth(id), target:id === 'b' ? 'a' : 'b'});
+  const closed = await ok(f, 'resolveVote');
+  assert.equal(closed.lastEvent, 'lawyer_saved');
+  assert.equal(closed.phase, 'night');
+  assert.equal(closed.round, 3);
+  assert.ok(!closed.voteSummary.duel);
+  assert.ok(closed.players.every(p => p.alive));
+});
+
+test('Automatic rooms await fresh readiness and nomination after a lawyer saves the challenger', async () => {
+  const f = day();
+  Object.assign(f.rooms[0].enabled_roles, {automatic_game:true, action_deadline:false, lawyer:true});
+  f.players[3].role = 'lawyer';
+  await ok(f, 'challengeDuel', challenge());
+  await ok(f, 'lawyerProtect', {...auth('d'), target:'a'});
+  f.advance(60000);
+  assert.equal((await ok(f, 'state', auth('a'))).phase, 'vote');
+  for (const id of ['c','d']) await ok(f, 'vote', {...auth(id), target:'a'});
+  for (const p of f.players) p.role_state.phaseReady = '2:day';
+  const saved = await ok(f, 'state', auth('a'));
+  assert.equal(saved.phase, 'day');
+  assert.equal(saved.round, 2);
+  assert.equal(saved.lastEvent, 'lawyer_saved');
+  assert.ok(saved.lastSaved && !saved.me.phaseReady && saved.me.duelUsed);
+  for (const id of ['a','b','c']) await ok(f, 'readyPhase', auth(id));
+  assert.equal((await ok(f, 'state', auth('c'))).phase, 'day');
+  await ok(f, 'readyPhase', auth('d'));
+  const regular = await ok(f, 'state', auth('b'));
+  assert.equal(regular.phase, 'nomination');
+  assert.equal(regular.voteCount, 0);
+  assert.equal(regular.voteEligibleCount, 4);
+});
+
+test('Protecting the other contestant does not turn a decisive elimination into a save', async () => {
   const f = day();
   f.players[3].role = 'lawyer';
   f.rooms[0].enabled_roles.lawyer = true;
-  await ok(f, 'lawyerProtect', {...auth('d'), target: 'b'});
+  await ok(f, 'lawyerProtect', {...auth('d'), target:'a'});
   await votePhase(f);
-  for (const id of ['c', 'd']) await ok(f, 'vote', {...auth(id), target: 'b'});
+  for (const id of ['c','d']) await ok(f, 'vote', {...auth(id), target:'b'});
   const result = await ok(f, 'resolveVote');
-  assert.equal(result.lastSaved, true);
-  assert.deepEqual(result.lastDeaths, []);
-  assert.ok(f.players.every(p => p.alive));
+  assert.equal(result.lastEliminated, 'b');
+  assert.equal(result.lastSaved, false);
+  assert.equal(result.phase, 'night');
 });
 
 test('Automatic games give both contestants their full turn and wait for only the eligible voters', async () => {

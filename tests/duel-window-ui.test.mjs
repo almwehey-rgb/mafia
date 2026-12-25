@@ -97,3 +97,29 @@ test('A tied duel shows its result inline and does not block or replace the regu
   assert.notEqual(c.voteResultPreviewKey(),prior);
   assert.doesNotMatch(c.voteSummaryCard(true),/Duel/);
 });
+
+test('A lawyer save identifies the duel result and reopens discussion without announcing a tie',()=>{
+  for(const lang of ['ar','en']){
+    const {c,game,app}=setup(lang);
+    delete game.duelWindow;
+    game.discussion={status:'waiting',mode:'turns',complete:false};
+    game.lastEvent='lawyer_saved';
+    game.lastSaved=true;
+    game.voteSummary={phase:'vote',round:2,duel:{ids:['a','b']},abstained:0,
+      counts:[{id:'a',name:'A',count:7},{id:'b',name:'B',count:3}]};
+    const message=lang==='ar'?/المحامي أنقذ أحد المتبارزين.*نرجع للنقاش والتصويت العادي/:/lawyer saved a duelist.*Regular discussion and voting resume/;
+    c.renderHostContent();
+    assert.match(app.innerHTML,message);
+    assert.match(app.innerHTML,/startDiscussion/);
+    assert.doesNotMatch(app.innerHTML,/calm-night|duel_tie|Duel tied|تعادلت المبارزة/);
+    assert.equal(c.voteResultPreviewKey(),'');
+    assert.match(c.voteSummaryCard(true),message);
+    assert.doesNotMatch(c.voteSummaryCard(true),/Tie\.|تعادل،/);
+    game.phase='night';
+    game.round=3;
+    delete game.voteSummary.duel;
+    assert.doesNotMatch(c.eliminationNotice(),message);
+    assert.doesNotMatch(c.voteSummaryCard(true),message);
+    assert.match(c.eliminationNotice(),lang==='ar'?/أنقذ المحامي لاعبًا/:/The lawyer saved a player/);
+  }
+});
