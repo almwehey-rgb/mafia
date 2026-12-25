@@ -26,7 +26,7 @@ async function routeResolveVote(context:RoomRouteContext) {
         })).sort((a,b) => b.count-a.count) };
       room.enabled_roles = { ...room.enabled_roles, vote_summary: voteSummary };
       if (duel) room.enabled_roles.duel_state = {...room.enabled_roles.duel_state, resolved:true};
-      const turn = voteReviewTurn(room, players, requiredVoters, submitted);
+      const turn = voteReviewTurn(room, players, requiredVoters, submitted, duel ? "duel" : room.phase);
       const saveSummary = async (eliminated?:string|null, event?:string) => {
         const target = eliminated && players.find(p => p.id === eliminated);
         if (target) {
@@ -101,6 +101,16 @@ async function routeResolveVote(context:RoomRouteContext) {
       if (duel) for (const id of duel.ids) counts[id] = totals[id] || 0;
       else alive.forEach((x) => counts[x.vote_target] = (counts[x.vote_target] || 0) + 1);
       const max = Math.max(...Object.values(counts)), top = Object.keys(counts).filter((id) => counts[id] === max);
+      if (duel && top.length > 1) {
+        // A tied duel (including 0-0) spends the bonus without ending the day.
+        // Keep its summary independent of the upcoming ordinary ballot.
+        const day = await restoreDayAfterDuel(room, players, room.enabled_roles);
+        await saveSummary();
+        await persist(db.from("mafia_rooms").update({...day, last_event:"duel_tie",
+          last_deaths:[], last_eliminated:null, last_saved:false}).eq("code",code));
+        ({room,players}=await load(code));
+        return out({...publicView(room,players,me?.id,host),tie:true});
+      }
       const lawyerTarget = players.find((x) => x.alive && x.role === "lawyer")?.action_target;
       let eliminated: string | null = null, event = "vote_tie";
       if (top.length === 1 && top[0] !== "SKIP") {

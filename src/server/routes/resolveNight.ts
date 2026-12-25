@@ -204,7 +204,7 @@ async function routeResolveNight(context:RoomRouteContext) {
         await patchRoleState(code, member, { lastMafiaTarget: victim?.id || null });
       }
       await persist(db.from("mafia_players").update({ action_target: null, vote_target: null }).eq("room_code", code));
-      await persist(db.from("mafia_rooms").update({ enabled_roles:room.enabled_roles, phase: "day", jailed_player: null, jailer_executions: executions, doctor_last_target: doctorTarget || null, linked_players: linkedPlayers, last_event: events.join(","), last_deaths: deaths, last_eliminated: deaths[0] || null, last_saved: events.some((x) => x.endsWith("saved")) }).eq("code", code));
+      await persist(db.from("mafia_rooms").update({ enabled_roles:room.enabled_roles, phase: "day", phase_started_at:new Date(Date.now()).toISOString(), phase_paused_at:null, jailed_player: null, jailer_executions: executions, doctor_last_target: doctorTarget || null, linked_players: linkedPlayers, last_event: events.join(","), last_deaths: deaths, last_eliminated: deaths[0] || null, last_saved: events.some((x) => x.endsWith("saved")) }).eq("code", code));
       await prepareLastShot(code, causes, "day", room.round);
       await promoteMafia(code);
       const nightWinner = await checkWin(code);

@@ -22,6 +22,12 @@ function discussionTiming(saved, at) {
   return { index, currentTurnStartedAt, deadline, turnKind: saved.turnKinds?.[index] || 'normal' };
 }
 function clientDiscussion(now = Date.now() + discussionClockOffset) {
+  const dawn = game?.duelWindow;
+  if (dawn) {
+    // Only a fresh server view can unlock discussion or reveal the two seats.
+    return {status:'duel_window', complete:false, seconds:10, pausedAt:dawn.pausedAt,
+      remainingMs:Math.max(0, dawn.endsAt-(dawn.pausedAt ?? now))};
+  }
   const saved = game?.discussion;
   if (!saved) return { status: 'off', complete: true };
   if (!saved.id) return saved;
@@ -122,6 +128,14 @@ function discussionPanel(controller) {
   const duel=game.phase==='day'&&game.duel?.ids?.length===2;
   const view = clientDiscussion();
   const privateButton=!controller&&game.me?.alive&&game.phase==='day'&&typeof privateDayButton==='function'?privateDayButton():'';
+  if (view.status === 'duel_window') {
+    const t=discussionText;
+    return `<section class="discussion-panel" data-no-translate data-controller="${controller}">
+      <h2 aria-live="polite">${t('قبل النقاش','Before discussion')}</h2>
+      <strong class="discussion-speaker">${t('مهلة طلب المبارزة','Duel challenge window')}</strong>
+      <div class="discussion-clock" role="timer" aria-label="${t('الوقت المتبقي لطلب المبارزة','Time left to challenge')}">${formatDiscussionTime(view.remainingMs)}</div>
+      ${privateButton}</section>`;
+  }
   if (view.status === 'off') return privateButton;
   if(openingDrawActive(view))return `<section class="discussion-panel draw-in-progress" data-no-translate data-controller="${controller}">${discussionRoulette(view)}<p class="draw-wait-note">${discussionText('يبدأ وقت الكلام بعد القرعة.','Speaking time starts after the draw.')}</p>${privateButton}</section>`;
   const active = view.status === 'active';
@@ -153,6 +167,7 @@ function updateDiscussionClocks() {
   const panel = document.querySelector('.discussion-panel');
   if (!game) return;
   const view = clientDiscussion();
+  if(game.duelWindow&&typeof updatePrivateDuelClock==='function')updatePrivateDuelClock();
   const vote = document.querySelector('[data-discussion-vote]');
   if (vote) vote.disabled = !(view.complete && (game.duel || (game.lawyerReady && game.jailerReady) || phaseTimeExpired()));
   if (!panel) return;
@@ -180,7 +195,7 @@ function updateDiscussionClocks() {
     clock.style?.setProperty('--time-left',Math.min(100,Math.max(0,view.remainingMs/(total*10)))+'%'); }
 }
 async function discussionAction(action, operation) {
-  if (discussionRequestPending) return;
+  if (discussionRequestPending || game?.duelWindow) return;
   discussionRequestPending = true;
   const view = clientDiscussion();
   try {

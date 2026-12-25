@@ -271,9 +271,9 @@ function privateDayContent(){
   const me=game.me,t=discussionText,role=me.role;
   let info=investigationPanel();
   if(game.phase==='day'&&me.duelist&&!game.duel){
-    if(me.canDuel)info='<button type="button" class="btn gold wide" aria-haspopup="dialog" onclick="openDuelTargets()">'+t('⚔️ المبارز · اختر خصمك','⚔️ Duelist · Choose an opponent')+'</button>'+info;
-    else if(me.duelTarget)info='<p role="status">'+t('⚔️ خصمك عند انتهاء النقاش · ','⚔️ Your opponent after discussion · ')+'<bdi>'+escapeHtml(nameOf(me.duelTarget))+'</bdi></p>'+info;
+    if(canChooseDuel())info=duelTargetsContent()+info;
     else if(me.duelUsed)info='<p>'+t('استُخدمت فرصة المبارزة','Duel used')+'</p>'+info;
+    else if(game.round===1)info='<p>'+t('تقدر تطلب المبارزة من الجولة الثانية، بأول ١٠ ثواني بعد نتائج الليل.','From round 2, you can challenge in the first 10 seconds after the night results.')+'</p>'+info;
   }
   const swap=me.roleSwapNotice;
   if(swap?.round===game.round)info+='<p>'+ (swap.success?t('تم تبديل بطاقتك','Card swapped'):t('لم يتم التبديل. استُهلكت المحاولة.','Swap failed. Attempt used.'))+'</p>';
@@ -322,7 +322,7 @@ function privateDayContent(){
 }
 function renderDay() {
   const events=eventCards();
-  $('#app').innerHTML=discussionPanel(false)+(events?`<div class="card hero player-day-status">${events}</div>`:'')+(game.enabledRoles?.automatic_game?'':`<div class="card player-day-status"><p>${discussionText('انتظر المضيف لبدء التصويت.','Wait for the host to start voting.')}</p></div>`);
+  $('#app').innerHTML=discussionPanel(false)+(events?`<div class="card hero player-day-status">${events}</div>`:'')+(game.enabledRoles?.automatic_game||game.duelWindow||game.duel?'':`<div class="card player-day-status"><p>${discussionText('انتظر المضيف لبدء التصويت.','Wait for the host to start voting.')}</p></div>`);
 }
 function renderVote() {
   const me = game.me;
@@ -331,7 +331,7 @@ function renderVote() {
     $('#app').innerHTML=phaseBar()+`<section class="card hero" data-no-translate>
       <div class="role-title">${discussionText('⚔️ تصويت المبارزة','⚔️ Duel vote')}</div>
       <h2>${duelMatchup()}</h2>
-      <p>${discussionText('أنت طرف بالمبارزة. التصويت لبقية الأحياء فقط، والتعادل يبقيكم الاثنين.','You are in this duel. Only the other living players vote. Both of you stay on a tie.')}</p>
+      <p>${discussionText('أنت طرف بالمبارزة. باقي الأحياء يصوّتون. إذا تعادلتوا، تبقون الاثنين ونرجع للنقاش والتصويت العادي.','You are in this duel. Only the other living players vote. On a tie you both stay, then everyone discusses and votes as usual.')}</p>
     </section>`;
     return;
   }
@@ -339,7 +339,7 @@ function renderVote() {
   const nomination=game.phase==='nomination';
   const skip=me.voteTarget==='SKIP',target=game.players.find(p=>p.id===me.voteTarget);
   const title=(duel?discussionText('⚔️ مبارزة · ','⚔️ Duel · '):'')+(nomination?discussionText('ترشيح متهم','Nominate'):game.enabledRoles?.public_voting?discussionText('تصويت علني','Public vote'):discussionText('تصويت سري','Secret vote'));
-  const prompt=duel?discussionText('اختر من تستبعد. بالتعادل يبقون الاثنين.','Vote one out. Both stay on a tie.'):nomination?discussionText('من تريد محاكمته؟','Who should stand trial?'):discussionText('اختر لاعبًا للاستبعاد','Choose a player to eliminate');
+  const prompt=duel?discussionText('اختر من تستبعد. بالتعادل نرجع للنقاش والتصويت العادي.','Vote one out. A tie starts normal discussion and voting.'):nomination?discussionText('من تريد محاكمته؟','Who should stand trial?'):discussionText('اختر لاعبًا للاستبعاد','Choose a player to eliminate');
   const current=skip?discussionText('امتنعت عن التصويت','Abstained'):target?escapeHtml(target.name):discussionText('تم تسجيل صوتك','Vote recorded');
   $('#app').innerHTML = `${phaseBar()}<div class="card seat-ballot" data-choice="vote">
     <div class="ballot-head" data-no-translate>

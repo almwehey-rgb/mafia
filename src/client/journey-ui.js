@@ -148,7 +148,12 @@ function eliminationNotice(excludeId=null) {
   const saves=publicSaves().map(({title})=>`<article class="elimination-row elimination-save">
     <span class="elimination-mark" aria-hidden="true">${exitSymbol('save')}</span><div><strong>${title}</strong></div>
   </article>`).join('');
-  const rows=saves+publicExits().filter(p=>!excludeId||p.id!==excludeId).map(p=>{
+  const tie=game.lastEvent==='duel_tie'?`<article class="elimination-row elimination-save">
+    <span class="elimination-mark" aria-hidden="true">⚔️</span>
+    <div><strong>${discussionText('تعادلت المبارزة وما طلع أحد','Duel tied. Both players stay.')}</strong>
+      <p class="elimination-cause">${discussionText('نرجع للنقاش والتصويت العادي بنفس الجولة.','Regular discussion and voting resume this round.')}</p></div>
+  </article>`:'';
+  const rows=tie+saves+publicExits().filter(p=>!excludeId||p.id!==excludeId).map(p=>{
     const theme=exitTheme(p.reason);
     const label=publicExitLabel(p.reason);
     const number=typeof seatNumber==='function'?seatNumber(p.id):'';
@@ -224,22 +229,28 @@ function voteSummaryCard(expanded=false) {
   if(['vote','nomination','verdict'].includes(game?.phase==='paused'?game.enabledRoles?.paused_phase:game?.phase))return '';
   const summary=game?.voteSummary;
   if(!summary)return '';
-  if(!expanded)return `<section id="voteSummaryNotice" class="vote-summary-launch"><button class="btn wide" onclick="openSheet('نتائج التصويت',voteSummaryCard(true))">${discussionText('نتائج تصويت الجولة','Voting results, round')} ${escapeHtml(summary.round)} <span aria-hidden="true">⌄</span></button></section>`;
+  const title=summary.duel?discussionText('نتيجة المبارزة · الجولة','Duel result · Round'):discussionText('نتائج تصويت الجولة','Voting results, round');
+  if(!expanded)return `<section id="voteSummaryNotice" class="vote-summary-launch"><button class="btn wide" onclick="openSheet(discussionText('نتائج التصويت','Voting results'),voteSummaryCard(true))">${title} ${escapeHtml(summary.round)} <span aria-hidden="true">⌄</span></button></section>`;
   const label=name=>summary.phase==='verdict'?(name==='GUILTY'?discussionText('مذنب','Guilty'):discussionText('بريء','Innocent')):name;
   const duel=summary.duel?.ids;
   const counts=duel?duel.map(id=>summary.counts.find(row=>row.id===id)||{id,name:nameOf(id),count:0}):summary.counts;
-  const heading=duel?discussionText('نتيجة المبارزة · الجولة','Duel result · Round'):discussionText('نتائج التصويت — الجولة','Voting results — round');
+  const heading=duel?title:discussionText('نتائج التصويت — الجولة','Voting results — round');
   const tie=duel&&counts.length===2&&counts[0].count===counts[1].count;
-  return `<section id="voteSummaryNotice" class="card" data-no-translate><h3>${heading} ${escapeHtml(summary.round)}</h3>${tie?`<p>${discussionText('تعادل، بقي اللاعبان.','Tie. Both players stayed.')}</p>`:''}${counts.map(item=>voteCountRow(label(item.name),item.count,item.voters,`result-${game.matchId}-${summary.round}-${summary.phase}-${item.id||item.name}`)).join('')}${voteCountRow(duel?discussionText('لم يصوّت','Did not vote'):discussionText('امتناع / لم يصوّت','Abstained / did not vote'),summary.abstained,null,'')}</section>`;
+  return `<section id="voteSummaryDetail" class="card" data-no-translate data-result-key="${escapeHtml(voteSummaryKey(summary))}"><h3>${heading} ${escapeHtml(summary.round)}</h3>${tie?`<p>${discussionText('تعادل، بقي اللاعبان.','Tie. Both players stayed.')}</p>`:''}${counts.map(item=>voteCountRow(label(item.name),item.count,item.voters,`result-${voteSummaryKey(summary)}-${item.id||item.name}`)).join('')}${voteCountRow(duel?discussionText('لم يصوّت','Did not vote'):discussionText('امتناع / لم يصوّت','Abstained / did not vote'),summary.abstained,null,'')}</section>`;
 }
 let votePreviewTimer, voteFoldTimer, votePreviewKey='';
 const votePreviewsSeen=new Set();
+// A tied duel and the ordinary ballot may both be 'vote' in the same round.
+function voteSummaryKey(summary){
+ return summary?[game.code,game.matchId,summary.round,summary.phase,summary.duel?'duel':'regular'].join(':'):'';
+}
 function voteResultPreviewKey(){
  const summary=game?.voteSummary;
  if(!summary||['vote','nomination','verdict','finished','lobby','paused'].includes(game.phase))return '';
  // The previous vote stays available on demand at dawn without interrupting private results or chat.
- if(game.phase==='day'&&summary.round<game.round)return '';
- return [game.code,game.matchId,summary.round,summary.phase].join(':');
+ // The inline tie notice leaves the new speaker and their clock visible.
+ if(game.phase==='day'&&(summary.round<game.round||summary.duel))return '';
+ return voteSummaryKey(summary);
 }
 function queueVoteResultPreview(){
  const key=voteResultPreviewKey();
@@ -251,7 +262,7 @@ function queueVoteResultPreview(){
   if(voteResultPreviewKey()!==key){votePreviewKey='';return;}
   if(document.getElementById('eliminationEffect')||document.getElementById('victoryEffect')||document.querySelector('.game-sheet')){votePreviewTimer=setTimeout(show,600);return;}
   votePreviewsSeen.add(key);votePreviewKey='';
-  openSheet('نتائج التصويت',voteSummaryCard(true));
+  openSheet(discussionText('نتائج التصويت','Voting results'),voteSummaryCard(true));
   const sheet=document.querySelector('.game-sheet');
   clearTimeout(voteFoldTimer);voteFoldTimer=setTimeout(()=>{if(sheet?.isConnected)closeSheet();},6000);
   sheet?.addEventListener('pointerdown',()=>clearTimeout(voteFoldTimer),{once:true});
@@ -262,6 +273,8 @@ function queueVoteResultPreview(){
 function publicVotesCard() { return ''; }
 function renderWithNotices(content,controller=false) {
   if(typeof trackPublicRounds==='function')trackPublicRounds();
+  const openResult=document.querySelector('.game-sheet [data-result-key]');
+  if(openResult&&(['vote','nomination','verdict'].includes(game?.phase)||openResult.dataset.resultKey!==voteSummaryKey(game?.voteSummary)))closeSheet();
   const app=$('#app'), focused=document.activeElement;
   const focusPhase=[game?.matchId,game?.phase,game?.round].join('|');
   const changedPhase=app?.dataset?.focusPhase&&app.dataset.focusPhase!==focusPhase;
@@ -304,7 +317,7 @@ function renderWithNotices(content,controller=false) {
     }
     if(document.getElementById('recapDisplay') || document.getElementById('reviewDetail'))syncRecapDisplay();
     if(!showVictoryEffect())showEliminationEffect();
-    if(game?.enabledRoles?.automatic_game&&game.me?.alive&&!game.duel&&['day','trial'].includes(game.phase)){
+    if(game?.enabledRoles?.automatic_game&&game.me?.alive&&!game.duel&&!game.duelWindow&&['day','trial'].includes(game.phase)){
       const canReady=game.phase==='day'||game.me.id===game.accusedPlayer;
       if(canReady)app.insertAdjacentHTML('beforeend',`<section class="card auto-ready"><h3>${discussionText('المباراة تلقائية','Automatic game')}</h3><p>${game.enabledRoles.action_deadline===false?discussionText('ننتظر اختيار الجميع بدون مهلة.','Waiting for everyone without a deadline.'):discussionText('ننتقل بعد اختيار الجميع أو انتهاء المهلة.','Advances when everyone is ready or the timer ends.')}</p><button class="btn gold wide" ${game.me.phaseReady?'disabled':''} onclick="readyAutomaticPhase()">${game.me.phaseReady?discussionText('تم التأكيد — بانتظار البقية','Confirmed — waiting for others'):discussionText(game.phase==='trial'?'انتهيت من الدفاع':'انتهيت من النقاش','I am ready')}</button></section>`);
     }
@@ -317,7 +330,7 @@ function renderWithNotices(content,controller=false) {
     if(changedPhase && !controller && typeof window!=='undefined')window.scrollTo?.({top:0,left:0,behavior:'instant'});
   }
 }
-async function readyAutomaticPhase(){try{game=await api({action:'readyPhase',code:game.code,id:playerId,playerToken,hostToken});renderPlayer();}catch{alert('تعذر تأكيد الجاهزية، حاول مجددًا.');}}
+async function readyAutomaticPhase(){if(game?.duelWindow||game?.duel)return;try{game=await api({action:'readyPhase',code:game.code,id:playerId,playerToken,hostToken});renderPlayer();}catch{alert('تعذر تأكيد الجاهزية، حاول مجددًا.');}}
 let automaticSetupPending=false;
 async function setAutomaticGame(value){
  if(automaticSetupPending)return;
@@ -416,7 +429,7 @@ function setupSummary(roles){
   items.push([discussionText('كشف الأدوار','Role visibility'),settings.reveal_dead_roles?discussionText('دور اللاعب المستبعد يظهر حسب إعداد الغرفة.','Eliminated roles are revealed under this room setting.'):discussionText('دور اللاعب المستبعد مخفي أثناء المباراة.','Eliminated roles remain hidden during the match.')]);
   if(roles.detectives>0)items.push([discussionText('فحص العرّاب','Godfather investigation'),settings.godfather_innocent?discussionText('قد يظهر العرّاب بريئًا للمحقق.','The Godfather may appear innocent to a detective.'):discussionText('يظهر العرّاب مافيا للمحقق.','The Godfather appears as Mafia to a detective.')]);
   if(roles.switcher>0)items.push([discussionText('المبدّل','Switcher'),discussionText('التبديل مرة واحدة أثناء كشف الأدوار قبل أول ليلة، ويؤكد اللاعبان بطاقتيهما.','One swap during role reveal before the first night; both players confirm their cards.')]);
-  if(settings.duelist)items.push([discussionText('المبارز · قدرة إضافية','Duelist · Bonus'),game.players.length<3?discussionText('تحتاج إلى ٣ لاعبين على الأقل.','Requires at least 3 players.'):discussionText('لاعب واحد عشوائي من الشعب أو المافيا يقدر يتحدى خصمًا سرًا مرة بالقيم. لكل طرف ٣٠ ثانية للدفاع، ثم يصوّت الباقون لإخراج أحدهما.','One random Village or Mafia player may secretly challenge an opponent once per match. Each has 30 seconds to speak, then the others vote one out.')]);
+  if(settings.duelist)items.push([discussionText('المبارز · قدرة إضافية','Duelist · Bonus'),game.players.length<3?discussionText('تحتاج إلى ٣ لاعبين على الأقل.','Requires at least 3 players.'):discussionText('لاعب واحد عشوائي من الشعب أو المافيا يقدر يتحدى خصمًا سرًا مرة بالقيم. من الجولة الثانية، عنده ١٠ ثوانٍ بعد إعلان الصباح وقبل النقاش. لكل طرف ٣٠ ثانية للدفاع ثم يصوّت الباقون. إذا تعادلوا، يبقون الاثنين ونرجع للنقاش والتصويت العادي بنفس الجولة.','One random Village or Mafia player may secretly challenge once per match. Starting in round 2, they have 10 seconds at dawn before discussion. Each side gets 30 seconds to speak, then the others vote. A tie spares both and restores regular discussion and voting in the same round.')]);
   if(roles.jester>0&&settings.mafia_recruit_all_roles)items.push([discussionText('المهرّج المنتقل','Inherited Jester'),discussionText('يفوز بخروجه بالتصويت بعد تأكيد بطاقته وبدء الليلة التالية.','Can win by vote elimination after confirming the card and the next night begins.')]);
   const phaseLabel=settings.automatic_game&&!settings.action_deadline?discussionText('الإجراءات بدون مهلة','Actions have no deadline'):`${discussionText('مهلة المرحلة','Phase time')}: <b>${phaseDuration}</b> ${discussionText('ثانية','seconds')}`;
   items.unshift([discussionText('كشف البطاقات','Card reveal'),discussionText('يؤكد الجميع أدوارهم قبل بداية اللعب.','Everyone confirms their role before play begins.')]);
@@ -541,6 +554,9 @@ function updateHostProgress() {
     status = discussionText('أكد دوره ' + (game.roleReadyCount || 0) + ' من ' + game.players.length,(game.roleReadyCount || 0) + ' of ' + game.players.length + ' roles confirmed');
   } else if (game.phase === 'paused') {
     status = discussionText('استكمل من المرحلة نفسها.','Resume from the same phase.');
+  } else if (game.phase==='day'&&game.duelWindow) {
+    title=discussionText('قبل النقاش','Before discussion');
+    status=discussionText('بانتظار انتهاء مهلة المبارزة.','Waiting for the challenge window to close.');
   } else if (!button.disabled) {
     status = discussionText('جاهز للمتابعة','Ready to continue');
   } else if (game.phase === 'night') {

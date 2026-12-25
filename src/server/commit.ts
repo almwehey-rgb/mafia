@@ -30,6 +30,15 @@ async function commitRequest(request:Request) {
       ? (plan.room.enabled_roles.pending_shot.startedAt || body.phaseClock.startedAt)
       : saved.data.phase_paused_at ? new Date(saved.data.phase_paused_at).getTime() : null;
     body.serverTime = Date.now();
+    // ResolveNight and resume can change the actual opening deadline in SQL.
+    // Deliver one consistent window to the host and players on the first frame.
+    if (plan.room.phase === 'day' || (plan.room.phase === 'paused' && plan.room.enabled_roles?.paused_phase === 'day')) {
+      const committed = {...plan.room,phase_started_at:saved.data.phase_started_at,phase_paused_at:saved.data.phase_paused_at};
+      body.duelWindow = duelWindow(committed, body.serverTime, plan.players);
+      body.discussion = discussionView(committed, body.serverTime, plan.players);
+      if (body.me?.duelist) body.me.canDuel = canChallenge(committed, plan.players,
+        plan.players.find((p:any) => p.id === body.me.id), body.serverTime);
+    }
   }
   return out(body);
   } catch { return out({error:'SERVER_ERROR'},500); }

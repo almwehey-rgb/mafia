@@ -95,7 +95,11 @@ async function patchRoleState(code: string, player: any, patch: Record<string, a
   throw new Error("STALE_ACTION");
 }
 const validPlayerId = (id: unknown) => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
-const phaseSeconds = (room: any) => [30,60,90].includes(+room.enabled_roles?.phase_seconds) ? +room.enabled_roles.phase_seconds : 60;
+const phaseSeconds = (room: any) => {
+  const seconds = [30,60,90].includes(+room.enabled_roles?.phase_seconds) ? +room.enabled_roles.phase_seconds : 60;
+  // An unused dawn window must not shorten the normal automatic day.
+  return seconds + (room.enabled_roles?.automatic_game && hasDuelPeriod(room) ? duelWindowMs / 1000 : 0);
+};
 const phaseDeadline = (room: any) => new Date(room.phase_started_at).getTime() + phaseSeconds(room) * 1000;
 const phaseExpired = (room: any) => !(room.enabled_roles?.automatic_game && room.enabled_roles?.action_deadline === false) && room.phase !== "paused" && !room.enabled_roles?.pending_shot && Number.isFinite(phaseDeadline(room)) && Date.now() >= phaseDeadline(room);
 
@@ -110,7 +114,8 @@ function discussionTiming(saved, at) {
   const deadline = saved.mode === 'group' ? saved.endsAt : currentTurnStartedAt + (index < saved.order.length ? duration(index) : 0);
   return { index, currentTurnStartedAt, deadline, turnKind: saved.turnKinds?.[index] || 'normal' };
 }
-function discussionView(room: any, now = Date.now()) {
+function discussionView(room: any, now = Date.now(), players?: any[]) {
+  if (duelWindow(room, now, players)) return { status: 'duel_window', complete: false };
   const settings = enabledRoles(room.enabled_roles);
   const saved = room.enabled_roles?.discussion_state;
   const duel = saved?.duel && saved.round === room.round && publicDuel(room);

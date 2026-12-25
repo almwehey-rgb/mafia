@@ -34,7 +34,7 @@ let pendingActionConfirmation=null;
 function sensitiveActionCopy(kind,target){
   const name=target&&target!=='EXECUTE'?nameOf(String(target).replace(/^(SAVE|POISON):/,'')):'';
   const copies={
-    duel:[discussionText('تأكيد المبارزة','Confirm duel'),discussionText('بتستخدم فرصتك الوحيدة ضد ','Use your only duel against ')+name+discussionText('؟ ما تقدر تغيّر اختيارك، وكل واحد فيكم معرّض للخروج.','? This choice locks in and either of you could be eliminated.'),discussionText('أبارزه','Challenge')],
+    duel:[discussionText('تأكيد المبارزة','Confirm duel'),discussionText('تبي تبارز ','Challenge ')+name+discussionText('؟ بتبدأ الحين وبتستهلك فرصتك الوحيدة. ممكن يطلّعون أي واحد فيكم.','? The duel starts now and uses your only chance. Either of you could be voted out.'),discussionText('أبارزه الحين','Challenge now')],
     recruit:[discussionText('تأكيد ليلة الخيانة','Confirm Betrayal Night'),discussionText('ستستهلك محاولة التجنيد الوحيدة على ','Your only recruitment attempt will target ')+name+discussionText('، وبدون اغتيال الليلة حتى لو رفض.','; there is no kill tonight even if they refuse.'),discussionText('تجنيد بدل الاغتيال','Recruit instead of kill')],
     joinMafia:[discussionText('تغيير فريقك','Change your team'),discussionText('إذا بقيت حيًا ونجحت المحاولة، تصبح مافيا عند الصباح وتفقد دورك القديم وتفوز معهم.','If you survive and recruitment succeeds, you become Mafia at dawn, lose your old role, and win with them.'),discussionText('أوافق على الانضمام','Accept membership')],
     declineMafia:[discussionText('رفض العرض','Refuse offer'),discussionText('ستبقى بدورك وفريقك. لا يمكن تغيير القرار بعد الإرسال.','You keep your role and team. This decision cannot be changed.'),discussionText('أرفض العرض','Refuse offer')],
@@ -49,20 +49,23 @@ function sensitiveActionCopy(kind,target){
 function confirmSensitiveAction(action,target,kind='kill'){
   if(playerActionPending)return;
   const [title,message,label]=sensitiveActionCopy(kind,target);
-  pendingActionConfirmation={context:actionContext(),action,target};
-  const show=kind==='duel'?seatSheet:openSheet;
-  show(title,`<div class="action-confirmation" data-no-translate><p>${escapeHtml(message)}</p><div class="actions"><button class="btn" onclick="cancelSensitiveAction()">${discussionText('إلغاء','Cancel')}</button><button class="btn danger" onclick="commitSensitiveAction()">${escapeHtml(label)}</button></div></div>`);
+  const duel=kind==='duel';
+  pendingActionConfirmation={context:actionContext(),action,target,duelDeadline:duel?game.duelWindow?.endsAt:undefined};
+  const show=duel?seatSheet:openSheet;
+  show(title,`<div class="action-confirmation" data-no-translate>${duel?privateDuelClock():''}<p>${escapeHtml(message)}</p><div class="actions"><button class="btn" onclick="cancelSensitiveAction()">${discussionText('إلغاء','Cancel')}</button><button class="btn danger" onclick="commitSensitiveAction()">${escapeHtml(label)}</button></div></div>`);
+  if(duel)updatePrivateDuelClock();
 }
 function cancelSensitiveAction(){pendingActionConfirmation=null;closeSheet()}
 async function commitSensitiveAction(){
   const pending=pendingActionConfirmation;
-  if(!pending||pending.context!==actionContext()||(pending.action==='challengeDuel'&&!game.me?.canDuel)){cancelSensitiveAction();return;}
+  if(!pending||pending.context!==actionContext()||(pending.action==='challengeDuel'&&
+      (!canChooseDuel(pending.target)||pending.duelDeadline!==game.duelWindow?.endsAt))){cancelSensitiveAction();return;}
   pendingActionConfirmation=null;closeSheet();
   await playerAction(pending.action,pending.target);
-  if(pending.action==='challengeDuel' && pending.context===actionContext() && !document.hidden && !document.querySelector('.game-sheet'))openSeatPrivate();
+  if(pending.action==='challengeDuel' && pending.context===actionContext() && canChooseDuel() && !document.hidden && !document.querySelector('.game-sheet'))openSeatPrivate();
 }
 function confirmDuel(target){
-  if(game.phase!=='day'||!game.me?.canDuel||game.duel||target===game.me.id||!alivePlayers().some(p=>p.id===target))return;
+  if(target===undefined||!canChooseDuel(target))return;
   confirmSensitiveAction('challengeDuel',target,'duel');
 }
 function confirmNightTarget(target){confirmSensitiveAction('act',target,'kill')}

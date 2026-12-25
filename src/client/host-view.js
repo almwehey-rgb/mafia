@@ -73,7 +73,7 @@ function lobbyPaneTabs() {
 }
 function eventCards() {
   const detailedCauses=new Set([...publicExits().map(player=>player.reason),...publicSaves().map(save=>save.key)]);
-  const events = String(game.lastEvent || '').split(',').filter(event=>event&&event!=='detective_only_night'&&!detailedCauses.has(event));
+  const events = String(game.lastEvent || '').split(',').filter(event=>event&&event!=='detective_only_night'&&event!=='duel_tie'&&!detailedCauses.has(event));
   const kids={mafia_kill:'🌙 اختار الفريق الغامض لاعبًا للخروج.',mafia_skipped:'🌙 لم يختر الفريق الغامض أحدًا.',mafia_disabled:'🌙 هذه اللعبة بدون اختيار ليلي للفريق الغامض.',mafia_delayed:'🌙 تبدأ اختيارات الفريق الغامض من الليلة الثانية.',doctor_saved:'🛡️ حمى الحارس اللاعب.',vote_eliminated:'🗳️ خرج اللاعب باختيار المجموعة.'};
   return events.map((event) => { const delayed = event === 'mafia_delayed' ? `🌙 لا يوجد اغتيال مافيا هذه الليلة. يبدأ من الليلة ${game.enabledRoles?.mafia_kill_start_round || 1}.` : null; return `<div class="event announcement-event ${event.endsWith('saved')?'announcement-saved':''}" role="status">${delayed || (game.enabledRoles?.kids_mode&&(kids[event])?kids[event]:(eventText[event] || escapeHtml(event)))}</div>`; }).join('');
 }
@@ -220,21 +220,21 @@ function renderHostContent() {
   }
   if (game.phase === 'day') {
     const hasLawyer=game.players.some(player=>player.alive&&player.role==='lawyer'),hasJailer=game.players.some(player=>player.alive&&player.role==='jailer');
-    const ready = (game.duel || (game.lawyerReady && game.jailerReady) || phaseTimeExpired()) && clientDiscussion().complete;
+    const ready = !game.duelWindow && (game.duel || (game.lawyerReady && game.jailerReady) || phaseTimeExpired()) && clientDiscussion().complete;
     const listed=new Set(visibleEliminations().map(p=>p.id));
     const deaths = (game.lastDeaths || []).filter(id=>!listed.has(id)).map((id) => `<div class="event danger-text">☠️ ${escapeHtml(nameOf(id))}</div>`).join('');
     const lawyerState=hasLawyer?`<div class="status ${game.lawyerReady ? '' : 'wait'}">${game.lawyerReady ? 'المحامي جاهز ✅' : 'بانتظار حماية المحامي…'}</div>`:'';
     const jailerState=hasJailer?`<div class="status ${game.jailerReady ? '' : 'wait'}">${game.jailerReady ? 'السجّان اختار السجين ✅' : 'بانتظار اختيار السجّان…'}</div>`:'';
     const living=alivePlayers(), t=discussionText;
     const key=escapeHtml(JSON.stringify([game.code,game.matchId,game.round]));
-    const calm=!listed.size&&!deaths&&!publicSaves().length?'<div class="status calm-night">🛡️ '+t('لم يُستبعد أحد هذه الليلة','No one was eliminated tonight')+'</div>':'';
+    const calm=game.lastEvent!=='duel_tie'&&!listed.size&&!deaths&&!publicSaves().length?'<div class="status calm-night">🛡️ '+t('لم يُستبعد أحد هذه الليلة','No one was eliminated tonight')+'</div>':'';
     $('#app').innerHTML = `${phaseBar()}<section class="card hero morning-host">
       <div class="morning-content">
         <div class="morning-main">
-          <section class="morning-results" tabindex="0" aria-label="${t('نتيجة الليل','Night results')}">
+          <section class="morning-results" tabindex="0" aria-label="${game.lastEvent==='duel_tie'?t('نتيجة المبارزة','Duel result'):t('نتيجة الليل','Night results')}">
             ${game.duel?`<div class="status" data-no-translate><strong>${duelMatchup()}</strong> · ${t('٣٠ ثانية لكل طرف','30 seconds each')}</div>`:''}
             ${eliminationNotice()}${deaths}${game.duel?'':calm+eventCards()}
-            ${!game.duel&&(lawyerState||jailerState)?`<div class="morning-role-status">${lawyerState}${jailerState}</div>`:''}
+            ${!game.duel&&!game.duelWindow&&(lawyerState||jailerState)?`<div class="morning-role-status">${lawyerState}${jailerState}</div>`:''}
           </section>
           <div class="morning-discussion">${discussionPanel(true)}</div>
           <footer class="morning-footer"><button class="btn gold wide" data-discussion-vote ${ready?'':'disabled'} onclick="hostAction('startVote')">${game.duel?t('تصويت المبارزة','Duel vote'):t('بدء التصويت','Start voting')}</button></footer>
@@ -276,7 +276,7 @@ function renderHostContent() {
           <div class="role-title">${t('تصويت المبارزة','Duel vote')}</div>
           <h2>${duelMatchup()}</h2>
           <div class="counter"><bdi dir="ltr">${game.voteCount} / ${alive}</bdi></div>
-          <p>${t('التصويت لبقية الأحياء. بالتعادل يبقون الاثنين.','Only the other living players vote. Both stay on a tie.')}</p>
+          <p>${t('يصوّت باقي الأحياء. إذا تعادلوا يبقون الاثنين ونرجع للنقاش والتصويت العادي.','Only the other living players vote. A tie spares both and brings everyone back to regular discussion and voting.')}</p>
           <button class="btn red wide" ${game.voteCount<alive&&!phaseTimeExpired()?'disabled':''} data-timeout-action="resolveVote" onclick="hostAction('resolveVote')">${t('كشف النتيجة','Reveal result')}</button>
         </div>
         <div class="card"><h2 data-no-translate>${t('اللاعبون','Players')}</h2><div class="players">${playerList(false)}</div></div>

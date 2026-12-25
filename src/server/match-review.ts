@@ -18,14 +18,14 @@ function saveReviewTurn(room:any, turn:ReviewTurn) {
   room.enabled_roles = {...room.enabled_roles, match_review:{...review, [key]:turn}};
 }
 
-function voteReviewTurn(room:any, players:any[], voters:any[], submitted:Set<string>):ReviewTurn {
-  return {phase:room.phase, round:room.round, accused:room.accused_player || undefined,
+function voteReviewTurn(room:any, players:any[], voters:any[], submitted:Set<string>, phase=room.phase):ReviewTurn {
+  return {phase, round:room.round, accused:room.accused_player || undefined,
     accusedKind:room.accused_player ? reviewKind(players.find(p=>p.id===room.accused_player)?.role) : undefined,
     accusedName:players.find(p => p.id===room.accused_player)?.name,
     ballots:voters.map(p => {
       const target = players.find(x => x.id === p.vote_target);
       return {voter:p.id, choice:p.vote_target, submitted:submitted.has(p.id), side:reviewKind(p.role),
-        changes:p.role_state?.reviewVote?.key===room.round+":"+room.phase ? p.role_state.reviewVote.changes : 0,
+        changes:p.role_state?.reviewVote?.key===room.round+":"+phase ? p.role_state.reviewVote.changes : 0,
         targetName:target?.name, targetKind:target ? reviewKind(target.role) : undefined};
     }), highlights:[]};
 }
@@ -120,7 +120,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
   const votes = {total:0, mafia:0, serial:0, abstained:0};
   const exits = {total:0, mafia:0, serial:0, jester:0};
   // JSONB can reorder object keys. Resolve evidence chronologically, including after recruitment.
-  const phases=["night","nomination","vote","verdict","shot"];
+  const phases=["night","duel","nomination","vote","verdict","shot"];
   const turns = (Object.values(review) as ReviewTurn[]).sort((a,b)=>a.round-b.round || phases.indexOf(a.phase)-phases.indexOf(b.phase));
   const roster = [...players, ...turns.flatMap(turn => turn.former ? [turn.former] : [])];
   const rows = roster.map(reviewRow);
@@ -135,7 +135,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
     if(host) (hostEvents[row.id] ||= []).push(turn.phase==="night" || turn.phase==="shot" ? event : "");
     if(row.id===viewer) myDecisions.push({...item,targetName,changes});
     // Private targets, verdicts and investigation results stay with the original player.
-    const ballot=["vote","nomination","verdict"].includes(turn.phase) && event!=="defend";
+    const ballot=["duel","vote","nomination","verdict"].includes(turn.phase) && event!=="defend";
     const visible=ballot ? publicVoting && event!=="misled" : ["protect","defend","missed"].includes(event);
     row.decisions.push(visible ? item : {...item,event:ballot?"ballot":"ability",value:ballot?0:value});
   };
@@ -163,7 +163,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
     const accused=turn.phase==="nomination" ? turns.find(t=>t.round===turn.round&&t.phase==="verdict")?.accused : null;
     for(const b of ballots) {
       const info=evidence.get(b.voter);
-      if(!info || turn.phase==="verdict")continue;
+      if(!info || turn.phase==="verdict" || turn.phase==="duel")continue;
       if(b.side==="mafia")info.exposure++;
       if(b.submitted && ["mafia","serial_killer"].includes(b.side) && ballots.some(x=>x.submitted && x.side==="village" && x.choice!=="SKIP")){
         info.attempts++;

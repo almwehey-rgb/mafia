@@ -43,7 +43,8 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     canControl: host, hostPlayerId: room.host_player_id || null,
     phaseClock: { startedAt: new Date(room.phase_started_at).getTime(), pausedAt: room.enabled_roles?.pending_shot && room.phase !== "finished" ? (room.enabled_roles.pending_shot.startedAt || new Date(room.phase_started_at).getTime()) : room.phase_paused_at ? new Date(room.phase_paused_at).getTime() : null, seconds: phaseSeconds(room) },
     serverTime: now,
-    discussion: discussionView(room, now),
+    discussion: discussionView(room, now, players),
+    duelWindow: duelWindow(room, now, players),
     duel: publicDuel(room),
     mafiaCount: room.mafia_count, detectiveCount: room.detective_count,
     detectiveQuestions: detectiveQuestionCount(room.detective_questions), jailerExecutions: room.jailer_executions,
@@ -69,7 +70,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     me: me ? !me.alive ? { id: me.id, name: me.name, alive: false, role: me.role, isHost: host && room.host_player_id === me.id && room.enabled_roles?.controller_spectator === true } : {
       id: me.id, name: me.name, alive: me.alive, role: me.role,
       isHost: room.host_player_id === me.id,
-      ...privateDuelistView(room, players, me),
+      ...privateDuelistView(room, players, me, now),
       warnings: roleState(me).warnings || [],
       discussionRepliesLeft: Math.max(0, 2 - (room.enabled_roles?.discussion_reply_usage?.[me.id] || 0)),
       promotedBoss: me.role === "mafia_boss" && roleState(me).promotedBoss === true,

@@ -12,6 +12,7 @@ const eventText = {
   lawyer_saved: '⚖️ أنقذ المحامي اللاعب من نتيجة التصويت.',
   vote_eliminated: '🗳️ تم استبعاد اللاعب صاحب أعلى تصويت.',
   vote_tie: '🤝 تعادل التصويت ولم يُستبعد أحد.',
+  get duel_tie() { return discussionText('⚔️ تعادلت المبارزة. رجعنا للنقاش والتصويت العادي.','⚔️ Duel tied. Regular discussion and voting resume.'); },
   judge_tiebreak: '⚖️ حُسم التعادل وأُقصي أحد المتعادلين.',
   judge_tiebreak_saved: '⚖️ حُسم التعادل، لكن حماية أوقفت الاستبعاد.',
   serial_kill: '🩸 نفّذ القاتل المتسلسل جريمته.',

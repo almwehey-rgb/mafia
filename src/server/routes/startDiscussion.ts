@@ -60,6 +60,7 @@ async function routeStartDiscussion(context:RoomRouteContext) {
   {
       if (!host) return out({ error: "UNAUTHORIZED" }, 403);
       if (room.phase !== "day") return out({ error: "INVALID_ACTION" }, 409);
+      if (duelWindow(room, Date.now(), players)) return out({error:'WAITING_DISCUSSION'},409);
       const settings = enabledRoles(room.enabled_roles);
       if (settings.discussion_mode === "off") return out({ error: "DISCUSSION_DISABLED" }, 409);
       if (room.enabled_roles?.discussion_state?.round === room.round) return out(publicView(room, players, me?.id, host));
@@ -87,9 +88,10 @@ async function routeStartDiscussion(context:RoomRouteContext) {
       const openingIds = new Set(opening);
       const remaining = speakers.map(p => p.id).filter(id => !openingIds.has(id));
       const prior = room.enabled_roles?.discussion_state;
-      const previous = prior?.duel
-        ? {round:prior.round, mode:'turns', order:room.enabled_roles?.duel_state?.regularOrder || []}
-        : prior;
+      const lastDuel = room.enabled_roles?.duel_state;
+      const previous = (!prior || prior.duel) && lastDuel?.regularOrder
+        ? {round:lastDuel.regularRound ?? lastDuel.round, mode:'turns', order:lastDuel.regularOrder}
+        : prior?.duel ? undefined : prior;
       const compare = settings.discussion_mode === "turns" && previous?.round === room.round - 1;
       const discussionOrder = [...opening, ...drawRegularSpeakers(remaining, compare ? previous : undefined)];
       // Public claimants get one closing reply each, after every regular turn.

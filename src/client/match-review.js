@@ -129,7 +129,7 @@ function ratingCards(players,source=players,page=null) {
 function recapHistory(review) {
   const t=discussionText;
   const choices = {SKIP:t('امتناع','Abstained'), TIMEOUT:t('انتهت المهلة','Timed out'), GUILTY:t('مذنب','Guilty'), INNOCENT:t('بريء','Innocent')};
-  const phases = {vote:t('تصويت','Vote'),nomination:t('ترشيح','Nomination'),verdict:t('حكم','Verdict')};
+  const phases = {duel:t('مبارزة','Duel'),vote:t('تصويت','Vote'),nomination:t('ترشيح','Nomination'),verdict:t('حكم','Verdict')};
   const personal = review.personal.map(v => {
     const name = id => escapeHtml(game.players.find(p => p.id===id)?.name || t('لاعب غادر','Former player'));
     const choice = Object.hasOwn(choices,v.choice) ? choices[v.choice] : (v.targetName ? escapeHtml(v.targetName) : name(v.choice));
@@ -167,7 +167,7 @@ function recapRounds(review){
     const phases=rounds.get(d.round)||new Set();
     phases.add(d.phase);rounds.set(d.round,phases);
   }
-  const phases={night:t('الليل','Night'),vote:t('التصويت','Voting'),nomination:t('الترشيح','Nomination'),verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Final shot'),outcome:t('النهاية','Result')};
+  const phases={night:t('الليل','Night'),duel:t('المبارزة','Duel'),vote:t('التصويت','Voting'),nomination:t('الترشيح','Nomination'),verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Final shot'),outcome:t('النهاية','Result')};
   return [...rounds].sort(([a],[b])=>a-b).map(([round,seen])=>`<li><b>${t('الجولة','Round')} ${round}</b>${Object.keys(phases).filter(key=>seen.has(key)).map(key=>phases[key]).join(' · ')}</li>`).join('');
 }
 function recapControls(){
@@ -421,7 +421,7 @@ function reviewPlayer(review,p,personal) {
     ability:t('قرار خاص بالدور','Role decision'),defend:t('منع خروج لاعب','Prevented an elimination'),
     trace:t('رصد استخدام قدرة هجومية','Detected an attack'),win:t('حقّق شرط الفوز','Met the win condition')
   };
-  const phases={reveal:t('كشف البطاقات','Reveal'),night:t('الليل','Night'),vote:t('التصويت','Vote'),nomination:t('الترشيح','Nomination'),
+  const phases={reveal:t('كشف البطاقات','Reveal'),night:t('الليل','Night'),duel:t('المبارزة','Duel'),vote:t('التصويت','Vote'),nomination:t('الترشيح','Nomination'),
     verdict:t('الحكم','Verdict'),shot:t('الطلقة الأخيرة','Last shot'),outcome:t('النتيجة','Result')};
   const metrics=review.weights?[]:[
     [t('دقّة القرارات','Decision accuracy'),p.correct,p.judged,35],

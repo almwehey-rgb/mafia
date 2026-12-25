@@ -275,7 +275,11 @@ async function patchRoleState(code: string, player: any, patch: Record<string, a
   throw new Error("STALE_ACTION");
 }
 const validPlayerId = (id: unknown) => typeof id === "string" && /^[A-Za-z0-9_-]{1,80}$/.test(id);
-const phaseSeconds = (room: any) => [30,60,90].includes(+room.enabled_roles?.phase_seconds) ? +room.enabled_roles.phase_seconds : 60;
+const phaseSeconds = (room: any) => {
+  const seconds = [30,60,90].includes(+room.enabled_roles?.phase_seconds) ? +room.enabled_roles.phase_seconds : 60;
+  // An unused dawn window must not shorten the normal automatic day.
+  return seconds + (room.enabled_roles?.automatic_game && hasDuelPeriod(room) ? duelWindowMs / 1000 : 0);
+};
 const phaseDeadline = (room: any) => new Date(room.phase_started_at).getTime() + phaseSeconds(room) * 1000;
 const phaseExpired = (room: any) => !(room.enabled_roles?.automatic_game && room.enabled_roles?.action_deadline === false) && room.phase !== "paused" && !room.enabled_roles?.pending_shot && Number.isFinite(phaseDeadline(room)) && Date.now() >= phaseDeadline(room);
 
@@ -290,7 +294,8 @@ function discussionTiming(saved, at) {
   const deadline = saved.mode === 'group' ? saved.endsAt : currentTurnStartedAt + (index < saved.order.length ? duration(index) : 0);
   return { index, currentTurnStartedAt, deadline, turnKind: saved.turnKinds?.[index] || 'normal' };
 }
-function discussionView(room: any, now = Date.now()) {
+function discussionView(room: any, now = Date.now(), players?: any[]) {
+  if (duelWindow(room, now, players)) return { status: 'duel_window', complete: false };
   const settings = enabledRoles(room.enabled_roles);
   const saved = room.enabled_roles?.discussion_state;
   const duel = saved?.duel && saved.round === room.round && publicDuel(room);
@@ -481,14 +486,14 @@ function saveReviewTurn(room:any, turn:ReviewTurn) {
   room.enabled_roles = {...room.enabled_roles, match_review:{...review, [key]:turn}};
 }
 
-function voteReviewTurn(room:any, players:any[], voters:any[], submitted:Set<string>):ReviewTurn {
-  return {phase:room.phase, round:room.round, accused:room.accused_player || undefined,
+function voteReviewTurn(room:any, players:any[], voters:any[], submitted:Set<string>, phase=room.phase):ReviewTurn {
+  return {phase, round:room.round, accused:room.accused_player || undefined,
     accusedKind:room.accused_player ? reviewKind(players.find(p=>p.id===room.accused_player)?.role) : undefined,
     accusedName:players.find(p => p.id===room.accused_player)?.name,
     ballots:voters.map(p => {
       const target = players.find(x => x.id === p.vote_target);
       return {voter:p.id, choice:p.vote_target, submitted:submitted.has(p.id), side:reviewKind(p.role),
-        changes:p.role_state?.reviewVote?.key===room.round+":"+room.phase ? p.role_state.reviewVote.changes : 0,
+        changes:p.role_state?.reviewVote?.key===room.round+":"+phase ? p.role_state.reviewVote.changes : 0,
         targetName:target?.name, targetKind:target ? reviewKind(target.role) : undefined};
     }), highlights:[]};
 }
@@ -583,7 +588,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
   const votes = {total:0, mafia:0, serial:0, abstained:0};
   const exits = {total:0, mafia:0, serial:0, jester:0};
   // JSONB can reorder object keys. Resolve evidence chronologically, including after recruitment.
-  const phases=["night","nomination","vote","verdict","shot"];
+  const phases=["night","duel","nomination","vote","verdict","shot"];
   const turns = (Object.values(review) as ReviewTurn[]).sort((a,b)=>a.round-b.round || phases.indexOf(a.phase)-phases.indexOf(b.phase));
   const roster = [...players, ...turns.flatMap(turn => turn.former ? [turn.former] : [])];
   const rows = roster.map(reviewRow);
@@ -598,7 +603,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
     if(host) (hostEvents[row.id] ||= []).push(turn.phase==="night" || turn.phase==="shot" ? event : "");
     if(row.id===viewer) myDecisions.push({...item,targetName,changes});
     // Private targets, verdicts and investigation results stay with the original player.
-    const ballot=["vote","nomination","verdict"].includes(turn.phase) && event!=="defend";
+    const ballot=["duel","vote","nomination","verdict"].includes(turn.phase) && event!=="defend";
     const visible=ballot ? publicVoting && event!=="misled" : ["protect","defend","missed"].includes(event);
     row.decisions.push(visible ? item : {...item,event:ballot?"ballot":"ability",value:ballot?0:value});
   };
@@ -626,7 +631,7 @@ function finishedReview(room:any, players:any[], viewer?:string, host=false) {
     const accused=turn.phase==="nomination" ? turns.find(t=>t.round===turn.round&&t.phase==="verdict")?.accused : null;
     for(const b of ballots) {
       const info=evidence.get(b.voter);
-      if(!info || turn.phase==="verdict")continue;
+      if(!info || turn.phase==="verdict" || turn.phase==="duel")continue;
       if(b.side==="mafia")info.exposure++;
       if(b.submitted && ["mafia","serial_killer"].includes(b.side) && ballots.some(x=>x.submitted && x.side==="village" && x.choice!=="SKIP")){
         info.attempts++;
@@ -797,7 +802,8 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     canControl: host, hostPlayerId: room.host_player_id || null,
     phaseClock: { startedAt: new Date(room.phase_started_at).getTime(), pausedAt: room.enabled_roles?.pending_shot && room.phase !== "finished" ? (room.enabled_roles.pending_shot.startedAt || new Date(room.phase_started_at).getTime()) : room.phase_paused_at ? new Date(room.phase_paused_at).getTime() : null, seconds: phaseSeconds(room) },
     serverTime: now,
-    discussion: discussionView(room, now),
+    discussion: discussionView(room, now, players),
+    duelWindow: duelWindow(room, now, players),
     duel: publicDuel(room),
     mafiaCount: room.mafia_count, detectiveCount: room.detective_count,
     detectiveQuestions: detectiveQuestionCount(room.detective_questions), jailerExecutions: room.jailer_executions,
@@ -823,7 +829,7 @@ function publicView(room: any, players: any[], meId?: string, host = false) {
     me: me ? !me.alive ? { id: me.id, name: me.name, alive: false, role: me.role, isHost: host && room.host_player_id === me.id && room.enabled_roles?.controller_spectator === true } : {
       id: me.id, name: me.name, alive: me.alive, role: me.role,
       isHost: room.host_player_id === me.id,
-      ...privateDuelistView(room, players, me),
+      ...privateDuelistView(room, players, me, now),
       warnings: roleState(me).warnings || [],
       discussionRepliesLeft: Math.max(0, 2 - (room.enabled_roles?.discussion_reply_usage?.[me.id] || 0)),
       promotedBoss: me.role === "mafia_boss" && roleState(me).promotedBoss === true,
@@ -942,7 +948,7 @@ function actorRateLimited(key:string,now:number) {
 }
 async function autoAdvanceSolo(code:string, room:any, players:any[]) {
   if(room.enabled_roles?.automatic_game)return await autoAdvanceMatch(code,room,players);
-  if (!room.enabled_roles?.solo_mode || ['lobby','finished','paused'].includes(room.phase)) return {room,players};
+  if (!room.enabled_roles?.solo_mode || ['lobby','finished','paused'].includes(room.phase) || room.enabled_roles?.pending_shot || duelWindow(room,Date.now(),players)) return {room,players};
   const base:any={body:{hostToken:room.host_token,code},action:'auto',ip:'solo-manager',now:Date.now(),started:Date.now(),code,room,players,me:null,host:true,authenticatedSpectator:null};
   if (room.phase === 'reveal') {
     for (const bot of players.filter((p:any)=>p.is_bot && roleState(p).ack !== true)) await db.from('mafia_players').update({role_state:{...roleState(bot),ack:true}}).eq('room_code',code).eq('id',bot.id);
@@ -951,17 +957,25 @@ async function autoAdvanceSolo(code:string, room:any, players:any[]) {
     return await load(code);
   }
   if (room.phase === 'day') {
-    const discussion=discussionView(room);
+    const discussion=discussionView(room,Date.now(),players);
     if (currentDuel(room) && discussion.complete && !requestDatabase.getStore()!.plan)
       requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
     if (!room.enabled_roles?.discussion_state || discussion.round !== room.round) await routeStartDiscussion({...base,action:'startDiscussion'});
     ({room,players}=await load(code));
-    if (discussionView(room).complete) { if (!publicDuel(room)) await botDayActions(room,players); ({room,players}=await load(code)); await routeStartVote({...base,action:'startVote',room,players}); }
+    if (discussionView(room,Date.now(),players).complete) {
+      if (!publicDuel(room)) await botDayActions(room,players);
+      ({room,players}=await load(code));
+      await routeStartVote({...base,action:'startVote',room,players});
+      return await load(code);
+    }
   }
   if (room.phase === 'nomination' || room.phase === 'vote' || room.phase === 'verdict') {
     const required=eligibleVoters(room,players);
-    if (required.every((p:any)=>p.vote_target)) await routeResolveVote({...base,action:'resolveVote',room,players});
-    else if (room.phase==='trial') await routeAdvanceVerdict({...base,action:'advanceVerdict',room,players});
+    if (required.every((p:any)=>p.vote_target) || (publicDuel(room) && phaseExpired(room))) {
+      if (publicDuel(room) && !requestDatabase.getStore()!.plan) requestDatabase.getStore()!.plan=new TransitionPlan(room,players);
+      await routeResolveVote({...base,action:'resolveVote',room,players});
+      return await load(code);
+    }
   }
   if (room.phase === 'trial' && room.accused_player) { await routeAdvanceVerdict({...base,action:'advanceVerdict',room,players}); }
   if (room.phase === 'night') {
@@ -985,6 +999,7 @@ async function autoAdvanceMatch(code:string,room:any,players:any[]) {
   }
   if(room.phase==='trial'&&(roleState(players.find(p=>p.id===room.accused_player)).phaseReady===key||players.find(p=>p.id===room.accused_player)?.is_bot||expired))action='advanceVerdict';
   if(room.phase==='day'){
+    if(duelWindow(room,Date.now(),players))return {room,players};
     const ready=alive.every(p=>p.is_bot||roleState(p).phaseReady===key);
     const abilities=alive.every(p=>p.role==='lawyer'&&roleAbilityReady(room,p)?Boolean(p.action_target)||p.is_bot:canPrepareJail(room,p)?Boolean(room.jailed_player)||p.is_bot:true);
     // Ready flags and timeouts from the previous day segment must not skip either defense.
@@ -2221,7 +2236,7 @@ async function routeResolveNight(context:RoomRouteContext) {
         await patchRoleState(code, member, { lastMafiaTarget: victim?.id || null });
       }
       await persist(db.from("mafia_players").update({ action_target: null, vote_target: null }).eq("room_code", code));
-      await persist(db.from("mafia_rooms").update({ enabled_roles:room.enabled_roles, phase: "day", jailed_player: null, jailer_executions: executions, doctor_last_target: doctorTarget || null, linked_players: linkedPlayers, last_event: events.join(","), last_deaths: deaths, last_eliminated: deaths[0] || null, last_saved: events.some((x) => x.endsWith("saved")) }).eq("code", code));
+      await persist(db.from("mafia_rooms").update({ enabled_roles:room.enabled_roles, phase: "day", phase_started_at:new Date(Date.now()).toISOString(), phase_paused_at:null, jailed_player: null, jailer_executions: executions, doctor_last_target: doctorTarget || null, linked_players: linkedPlayers, last_event: events.join(","), last_deaths: deaths, last_eliminated: deaths[0] || null, last_saved: events.some((x) => x.endsWith("saved")) }).eq("code", code));
       await prepareLastShot(code, causes, "day", room.round);
       await promoteMafia(code);
       const nightWinner = await checkWin(code);
@@ -2309,6 +2324,7 @@ async function routeStartDiscussion(context:RoomRouteContext) {
   {
       if (!host) return out({ error: "UNAUTHORIZED" }, 403);
       if (room.phase !== "day") return out({ error: "INVALID_ACTION" }, 409);
+      if (duelWindow(room, Date.now(), players)) return out({error:'WAITING_DISCUSSION'},409);
       const settings = enabledRoles(room.enabled_roles);
       if (settings.discussion_mode === "off") return out({ error: "DISCUSSION_DISABLED" }, 409);
       if (room.enabled_roles?.discussion_state?.round === room.round) return out(publicView(room, players, me?.id, host));
@@ -2336,9 +2352,10 @@ async function routeStartDiscussion(context:RoomRouteContext) {
       const openingIds = new Set(opening);
       const remaining = speakers.map(p => p.id).filter(id => !openingIds.has(id));
       const prior = room.enabled_roles?.discussion_state;
-      const previous = prior?.duel
-        ? {round:prior.round, mode:'turns', order:room.enabled_roles?.duel_state?.regularOrder || []}
-        : prior;
+      const lastDuel = room.enabled_roles?.duel_state;
+      const previous = (!prior || prior.duel) && lastDuel?.regularOrder
+        ? {round:lastDuel.regularRound ?? lastDuel.round, mode:'turns', order:lastDuel.regularOrder}
+        : prior?.duel ? undefined : prior;
       const compare = settings.discussion_mode === "turns" && previous?.round === room.round - 1;
       const discussionOrder = [...opening, ...drawRegularSpeakers(remaining, compare ? previous : undefined)];
       // Public claimants get one closing reply each, after every regular turn.
@@ -2456,9 +2473,30 @@ function isDuelist(room: any, player: any) {
     settings?.duelist === true && !settings.kids_mode && settings.duelist_id === player.id);
 }
 
-function canChallenge(room: any, players: any[], player: any) {
-  return isDuelist(room, player) && room.phase === 'day' && !room.enabled_roles.pending_shot &&
-    !room.enabled_roles.duel_state && players.filter(p => p.alive && !p.left_at).length >= 3;
+const duelWindowMs = 10000;
+
+function hasDuelPeriod(room: any) {
+  const settings = room.enabled_roles;
+  const phase = room.phase === 'paused' ? settings?.paused_phase : room.phase;
+  return phase === 'day' && room.round >= 2 && settings?.duelist === true &&
+    settings.duelist_id && !settings.kids_mode && !settings.duel_state;
+}
+
+// Use the committed day clock, including the time frozen by a room pause.
+// Keep the public countdown independent of the holder's survival so a night
+// death cannot reveal who held the bonus.
+function duelWindow(room: any, now = Date.now(), players?: any[]) {
+  const settings = room.enabled_roles;
+  const paused = room.phase === 'paused';
+  if (!hasDuelPeriod(room) || settings.pending_shot || settings.discussion_state?.round === room.round ||
+      (players && players.filter(p => p.alive && !p.left_at).length < 3)) return undefined;
+  const pausedAt = paused && room.phase_paused_at ? new Date(room.phase_paused_at).getTime() : null;
+  const endsAt = new Date(room.phase_started_at).getTime() + duelWindowMs;
+  return (pausedAt ?? now) < endsAt ? {endsAt, pausedAt} : undefined;
+}
+
+function canChallenge(room: any, players: any[], player: any, now = Date.now()) {
+  return isDuelist(room, player) && room.phase === 'day' && Boolean(duelWindow(room, now, players));
 }
 
 function currentDuel(room: any) {
@@ -2472,11 +2510,11 @@ function publicDuel(room: any): { ids: string[] } | undefined {
   return duel?.announced ? {ids: duel.ids} : undefined;
 }
 
-function privateDuelistView(room: any, players: any[], me: any) {
+function privateDuelistView(room: any, players: any[], me: any, now = Date.now()) {
   if (!isDuelist(room, me)) return {};
   const duel = currentDuel(room);
   return { duelist: true, duelUsed: Boolean(room.enabled_roles.duel_state),
-    canDuel: canChallenge(room, players, me),
+    canDuel: canChallenge(room, players, me, now),
     duelTarget: duel?.ids.find((id:string) => id !== me.id) };
 }
 
@@ -2486,10 +2524,9 @@ async function routeChallengeDuel(context: RoomRouteContext) {
   if (!canChallenge(room, players, me)) return out({error:'INVALID_ACTION'}, 409);
   const target = players.find(p => p.id === body.target && p.alive && !p.left_at && p.id !== me.id);
   if (!target) return out({error:'INVALID_ACTION'}, 400);
-  const duel = {round:room.round, ids:[me.id, target.id], announced:false};
-  // Committed as one versioned transition. Racing the opening of voting
-  // cannot queue a second opponent or move a challenge to another round.
-  await persist(db.from('mafia_rooms').update({enabled_roles:{...room.enabled_roles,duel_state:duel}}).eq('code',code));
+  // Commit the draw, spent ability and opening defense together. There is no
+  // intervening discussion or moment where the public pair is in request order.
+  await openDuel(room, {round:room.round, ids:[me.id, target.id]});
   const updated = await load(code);
   return out(publicView(updated.room, updated.players, me.id, host));
 }
@@ -2504,14 +2541,15 @@ async function openDuel(room: any, duel: any) {
   const now = Date.now();
   const settings = room.enabled_roles;
   const previous = settings.discussion_state;
-  // Keep the actual regular order for next round's anti-repeat draw.
-  const regularOrder = previous?.round === room.round && previous.mode === 'turns'
+  // Preserve the previous ordinary draw for a tie, never use the two defense
+  // speakers as the comparison order for the full discussion.
+  const regularOrder = previous?.mode === 'turns' && !previous.duel
     ? previous.order.filter((_:string,i:number) => (previous.turnKinds?.[i] ?? 'normal') === 'normal') : undefined;
   const discussion = { id:crypto.randomUUID(), version:0, round:room.round, mode:'turns', seconds:30,
     order:ids, turnSeconds:[30,30], turnKinds:['normal','normal'], firstSpeakerId:ids[0],
     roulette:null, cursor:0, turnStartedAt:now, endsAt:now+60000, pausedAt:null, finished:false, botLines:[], duel:true };
   await persist(db.from('mafia_rooms').update({enabled_roles:{...settings, discussion_state:discussion,
-    duel_state:{...duel,ids,announced:true,regularOrder}}}).eq('code',room.code));
+    duel_state:{...duel,ids,announced:true,regularOrder,regularRound:previous?.round}}}).eq('code',room.code));
 }
 
 // During a duel both speakers sit out the ballot. All other votes retain the
@@ -2523,34 +2561,45 @@ function eligibleVoters(room: any, players: any[]) {
     && !(phase === 'vote' && duel?.ids.includes(p.id)));
 }
 
-// A departure before the reveal releases the private choice. Once the
-// challenge is public it stays spent. Discard partial duel ballots and
-// restore the ordinary vote flow without leaving a missing speaker.
+// Return to the same morning. Retain lawyer/jailer choices and reply budgets,
+// but no defense turn, readiness or ballot may carry over to the normal day.
+async function restoreDayAfterDuel(room: any, players: any[], settings: any) {
+  if (settings.discussion_state?.duel) delete settings.discussion_state;
+  await persist(db.from('mafia_players').update({vote_target:null}).eq('room_code', room.code));
+  for (const p of players) {
+    if (roleState(p).phaseReady === room.round + ':day')
+      await patchRoleState(room.code, p, {phaseReady:null});
+  }
+  const clock = new Date(Date.now()).toISOString();
+  if (room.phase === 'paused') {
+    settings.paused_phase = 'day';
+    return {phase_started_at:clock, phase_paused_at:clock, accused_player:null};
+  }
+  return {phase:'day', phase_started_at:clock, phase_paused_at:null, accused_player:null};
+}
+
+// Pending challenges from the old rules may still exist during rollout.
+// An announced challenge remains spent even if a contestant leaves.
 async function cancelDepartedDuel(room: any, players: any[], settings: any) {
   const duel = currentDuel(room);
   if (!duel || duelParticipantsReady(duel, players)) return {};
   if (!duel.announced) { delete settings.duel_state; return {}; }
   settings.duel_state = {...duel,cancelled:true};
-  const saved = settings.discussion_state;
-  if (saved?.duel) settings.discussion_state = {...saved, finished:true, version:saved.version+1};
-  const phase = room.phase === 'paused' ? settings.paused_phase : room.phase;
-  if (phase !== 'vote') return {};
-  await persist(db.from('mafia_players').update({vote_target:null}).eq('room_code', room.code));
-  if (room.phase === 'paused') { settings.paused_phase = 'day'; return {}; }
-  return {phase:'day'};
+  return await restoreDayAfterDuel(room, players, settings);
 }
 async function routeStartVote(context:RoomRouteContext) {
   let {body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator}=context;
   {
       if (!host) return out({ error: "UNAUTHORIZED" }, 403);
       if (room.phase !== "day") return out({ error: "INVALID_ACTION" }, 409);
-      if (!discussionView(room).complete) return out({ error: "WAITING_DISCUSSION" }, 409);
-      const lawyer = players.find((x) => x.alive && x.role === "lawyer" && roleAbilityReady(room,x)), jailer = players.find((x) => canPrepareJail(room,x));
-      if (lawyer && !lawyer.action_target && !phaseExpired(room)) return out({ error: "WAITING_LAWYER" }, 409);
-      if (jailer && !room.jailed_player && !phaseExpired(room)) return out({ error: "WAITING_JAILER" }, 409);
-      await persist(db.from("mafia_players").update({ vote_target: null }).eq("room_code", code));
+      if (!discussionView(room, Date.now(), players).complete) return out({ error: "WAITING_DISCUSSION" }, 409);
       const duel = currentDuel(room);
+      const lawyer = players.find((x) => x.alive && x.role === "lawyer" && roleAbilityReady(room,x)), jailer = players.find((x) => canPrepareJail(room,x));
+      if (!duel && lawyer && !lawyer.action_target && !phaseExpired(room)) return out({ error: "WAITING_LAWYER" }, 409);
+      if (!duel && jailer && !room.jailed_player && !phaseExpired(room)) return out({ error: "WAITING_JAILER" }, 409);
+      await persist(db.from("mafia_players").update({ vote_target: null }).eq("room_code", code));
       if (duel && !duelParticipantsReady(duel, players)) return out({ error:"STALE_GAME" }, 409);
+      // Finish any challenge already queued by the preceding server version.
       if (duel && !duel.announced) {
         await openDuel(room, duel);
         ({room, players} = await load(code));
@@ -2593,7 +2642,7 @@ async function routeVote(context:RoomRouteContext) {
       const choice = verdict ? body.target : skip ? "SKIP" : target!.id;
       const change = me.vote_target && me.vote_target !== choice && room.enabled_roles?.match_review;
       const state = roleState(me);
-      const key = room.round+":"+room.phase;
+      const key = room.round+":"+(duel ? "duel" : room.phase);
       const changes = state.reviewVote?.key === key ? state.reviewVote.changes + 1 : 1;
       await persist(db.from("mafia_players").update({ vote_target: choice,
         ...(change ? {role_state:{...state,reviewVote:{key,changes}}} : {}) }).eq("room_code", code).eq("id", me.id));
@@ -2630,7 +2679,7 @@ async function routeResolveVote(context:RoomRouteContext) {
         })).sort((a,b) => b.count-a.count) };
       room.enabled_roles = { ...room.enabled_roles, vote_summary: voteSummary };
       if (duel) room.enabled_roles.duel_state = {...room.enabled_roles.duel_state, resolved:true};
-      const turn = voteReviewTurn(room, players, requiredVoters, submitted);
+      const turn = voteReviewTurn(room, players, requiredVoters, submitted, duel ? "duel" : room.phase);
       const saveSummary = async (eliminated?:string|null, event?:string) => {
         const target = eliminated && players.find(p => p.id === eliminated);
         if (target) {
@@ -2705,6 +2754,16 @@ async function routeResolveVote(context:RoomRouteContext) {
       if (duel) for (const id of duel.ids) counts[id] = totals[id] || 0;
       else alive.forEach((x) => counts[x.vote_target] = (counts[x.vote_target] || 0) + 1);
       const max = Math.max(...Object.values(counts)), top = Object.keys(counts).filter((id) => counts[id] === max);
+      if (duel && top.length > 1) {
+        // A tied duel (including 0-0) spends the bonus without ending the day.
+        // Keep its summary independent of the upcoming ordinary ballot.
+        const day = await restoreDayAfterDuel(room, players, room.enabled_roles);
+        await saveSummary();
+        await persist(db.from("mafia_rooms").update({...day, last_event:"duel_tie",
+          last_deaths:[], last_eliminated:null, last_saved:false}).eq("code",code));
+        ({room,players}=await load(code));
+        return out({...publicView(room,players,me?.id,host),tie:true});
+      }
       const lawyerTarget = players.find((x) => x.alive && x.role === "lawyer")?.action_target;
       let eliminated: string | null = null, event = "vote_tie";
       if (top.length === 1 && top[0] !== "SKIP") {
@@ -2853,7 +2912,7 @@ async function handleRequest(request:Request) {
     if (action === "electMafiaLeader") return await routeElectMafiaLeader({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if (action === "acknowledgeRole") return await routeAcknowledgeRole({body, action, ip, now, started, code, room, players, me, host, authenticatedSpectator});
     if(action==='readyPhase'){
-      if(publicDuel(room)||!room.enabled_roles?.automatic_game||!me?.alive||!['day','trial'].includes(room.phase)||(room.phase==='trial'&&me.id!==room.accused_player))return out({error:'INVALID_ACTION'},409);
+      if(duelWindow(room,Date.now(),players)||publicDuel(room)||!room.enabled_roles?.automatic_game||!me?.alive||!['day','trial'].includes(room.phase)||(room.phase==='trial'&&me.id!==room.accused_player))return out({error:'INVALID_ACTION'},409);
       await patchRoleState(code,me,{phaseReady:`${room.round}:${room.phase}`});
       ({room,players}=await load(code));return out(publicView(room,players,me.id,host));
     }
@@ -2920,6 +2979,15 @@ async function commitRequest(request:Request) {
       ? (plan.room.enabled_roles.pending_shot.startedAt || body.phaseClock.startedAt)
       : saved.data.phase_paused_at ? new Date(saved.data.phase_paused_at).getTime() : null;
     body.serverTime = Date.now();
+    // ResolveNight and resume can change the actual opening deadline in SQL.
+    // Deliver one consistent window to the host and players on the first frame.
+    if (plan.room.phase === 'day' || (plan.room.phase === 'paused' && plan.room.enabled_roles?.paused_phase === 'day')) {
+      const committed = {...plan.room,phase_started_at:saved.data.phase_started_at,phase_paused_at:saved.data.phase_paused_at};
+      body.duelWindow = duelWindow(committed, body.serverTime, plan.players);
+      body.discussion = discussionView(committed, body.serverTime, plan.players);
+      if (body.me?.duelist) body.me.canDuel = canChallenge(committed, plan.players,
+        plan.players.find((p:any) => p.id === body.me.id), body.serverTime);
+    }
   }
   return out(body);
   } catch { return out({error:'SERVER_ERROR'},500); }

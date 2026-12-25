@@ -70,7 +70,7 @@ function updatePhaseTimer() {
   const discussion=clientDiscussion(now);
   const offer=game.me?.recruitmentOffer;
   const clocks=[phaseLeft];
-  if(discussion.status==='active')clocks.push(discussion.remainingMs);
+  if(discussion.status==='active'||discussion.status==='duel_window')clocks.push(discussion.remainingMs);
   if(offer?.open)clocks.push(offer.deadline-now);
   let delay=1000;
   if(game.phase!=='paused'){

@@ -7,6 +7,15 @@ function renderStateKey(state) {
   return JSON.stringify({ ...view, discussion: stableDiscussion });
 }
 
+// A quiet room may have no realtime event when a challenge expires.
+// Read the server again at that boundary rather than losing a polling interval.
+function roomPollDelay(fallback) {
+  const normal=globalThis.deviceLink?.interval() || fallback;
+  const dawn=game?.duelWindow;
+  if(!dawn||game.phase!=='day'||dawn.pausedAt!=null)return normal;
+  const left=dawn.endsAt-(Date.now()+discussionClockOffset);
+  return left < -500 ? normal : Math.min(normal,Math.max(200,left+60));
+}
 function startPolling(host) {
   clearTimeout(pollTimer);
   const epoch=++pollingEpoch;
@@ -49,7 +58,7 @@ function startPolling(host) {
     } finally {
       reading=false;
       if(epoch===pollingEpoch){
-        pollTimer=setTimeout(tick,again?120:(globalThis.deviceLink?.interval() || (game?.phase==='lobby'?1500:2000)));
+        pollTimer=setTimeout(tick,again?120:roomPollDelay(game?.phase==='lobby'?1500:2000));
         again=false;
       }
     }

@@ -5132,6 +5132,12 @@ body:has(#app>.seat-nav) main.shell #app:has(>.seat-nav)>.discussion-panel.draw-
 }
 
 /* The secondary card uses the existing control row, preserving the reveal height. */
+.game-sheet .private-duel{
+  display:grid;gap:8px;min-width:0;padding-block-end:10px;border-bottom:1px solid var(--desk-line)
+}
+.game-sheet [data-private-duel-clock]{
+  font-weight:700;font-variant-numeric:tabular-nums;color:var(--desk-gold)!important
+}
 .duelist-actions,.duelist-setting,.duelist-bonus{
   display:flex;align-items:center;justify-content:center;gap:8px;min-width:0
 }
